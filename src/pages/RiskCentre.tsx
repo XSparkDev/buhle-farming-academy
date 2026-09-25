@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { DEMO_RISKS } from "../data/demoData";
+import { useLiveRisks } from "../data/useLiveKpis";
 import { StatusBadge } from "../components/kpi/StatusBadge";
 import type { Department, RiskCategory, RiskLevel } from "../types";
 
@@ -9,17 +9,18 @@ const levelTitle: Record<RiskLevel, string> = { red: "Critical Risks", amber: "E
 export function RiskCentre() {
   const [department, setDepartment] = useState<Department | "all">("all");
   const [category, setCategory] = useState<RiskCategory | "all">("all");
+  const liveRisks = useLiveRisks();
 
   const departments = useMemo(
-    () => Array.from(new Set(DEMO_RISKS.map((r) => r.department))) as Department[],
-    []
+    () => Array.from(new Set(liveRisks.map((r) => r.department))) as Department[],
+    [liveRisks]
   );
   const categories = useMemo(
-    () => Array.from(new Set(DEMO_RISKS.map((r) => r.category))) as RiskCategory[],
-    []
+    () => Array.from(new Set(liveRisks.map((r) => r.category))) as RiskCategory[],
+    [liveRisks]
   );
 
-  const filtered = DEMO_RISKS.filter(
+  const filtered = liveRisks.filter(
     (r) => (department === "all" || r.department === department) && (category === "all" || r.category === category)
   );
 

@@ -1,5 +1,6 @@
-import type { Department } from "../../types";
-import { DEMO_KPIS, DEMO_RISKS, DEMO_ACTIONS } from "../../data/demoData";
+import type { Department, Kpi } from "../../types";
+import { DEMO_ACTIONS } from "../../data/demoData";
+import { useLiveKpis, useLiveRisks } from "../../data/useLiveKpis";
 import { KpiCard } from "../kpi/KpiCard";
 import { StatusBadge } from "../kpi/StatusBadge";
 import { DataFreshnessTag } from "../common/DataFreshnessTag";
@@ -12,8 +13,10 @@ export function DepartmentDashboard({
   department: Department;
   description: string;
 }) {
-  const kpis = DEMO_KPIS.filter((k) => k.department === department);
-  const risks = DEMO_RISKS.filter((r) => r.department === department && r.status !== "Resolved");
+  const liveKpis = useLiveKpis();
+  const kpis = liveKpis.filter((k) => k.department === department);
+  const liveRisks = useLiveRisks();
+  const risks = liveRisks.filter((r) => r.department === department && r.status !== "Resolved");
   const actionMap = new Map(DEMO_ACTIONS.map((a) => [a.riskId, a]));
 
   return (
@@ -81,8 +84,8 @@ export function DepartmentDashboard({
   );
 }
 
-export function departmentHealthCounts(department: Department) {
-  const kpis = DEMO_KPIS.filter((k) => k.department === department);
+export function departmentHealthCounts(department: Department, allKpis: Kpi[]) {
+  const kpis = allKpis.filter((k) => k.department === department);
   return {
     green: kpis.filter((k) => getStatus(k) === "green").length,
     amber: kpis.filter((k) => getStatus(k) === "amber").length,

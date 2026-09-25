@@ -1,4 +1,5 @@
-import { DEMO_ACTIONS, DEMO_KPIS, DEMO_RISKS } from "../data/demoData";
+import { DEMO_ACTIONS } from "../data/demoData";
+import { useLiveKpis, useLiveRisks } from "../data/useLiveKpis";
 import { KpiCard } from "../components/kpi/KpiCard";
 import { StatusBadge } from "../components/kpi/StatusBadge";
 import { CircularRing } from "../components/kpi/CircularRing";
@@ -7,6 +8,7 @@ import { getStatus } from "../data/kpiEngine";
 import { DataFreshnessTag } from "../components/common/DataFreshnessTag";
 import { Link } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
+import type { Kpi, Risk } from "../types";
 
 const STRATEGIC_KPI_IDS = [
   "kpi-revenue",
@@ -17,10 +19,10 @@ const STRATEGIC_KPI_IDS = [
   "kpi-completion",
 ];
 
-function generateExecutiveInsight(): string[] {
+function generateExecutiveInsight(kpis: Kpi[]): string[] {
   // Rule-based summary generation — NOT AI-generated. Picks the most material
   // red/amber KPIs and states variance in plain language.
-  const flagged = DEMO_KPIS.filter((k) => getStatus(k) !== "green").sort(
+  const flagged = kpis.filter((k) => getStatus(k) !== "green").sort(
     (a, b) => Math.abs(b.currentValue - b.target) / b.target - Math.abs(a.currentValue - a.target) / a.target
   );
   return flagged.slice(0, 4).map((k) => k.insight);
@@ -28,15 +30,17 @@ function generateExecutiveInsight(): string[] {
 
 export function ExecutiveOverview() {
   const { user } = useAuth();
-  const strategicKpis = STRATEGIC_KPI_IDS.map((id) => DEMO_KPIS.find((k) => k.id === id)!).filter(Boolean);
+  const liveKpis = useLiveKpis();
+  const strategicKpis = STRATEGIC_KPI_IDS.map((id) => liveKpis.find((k) => k.id === id)!).filter(Boolean);
   const counts = { green: 0, amber: 0, red: 0 };
-  DEMO_KPIS.forEach((k) => counts[getStatus(k)]++);
-  const total = DEMO_KPIS.length;
+  liveKpis.forEach((k) => counts[getStatus(k)]++);
+  const total = liveKpis.length;
   const score = Math.round(((counts.green * 100 + counts.amber * 55 + counts.red * 10) / (total * 100)) * 100);
 
-  const criticalRisks = DEMO_RISKS.filter((r) => r.level === "red" && r.status !== "Resolved");
-  const emergingRisks = DEMO_RISKS.filter((r) => r.level === "amber" && r.status !== "Resolved");
-  const resolvedRisks = DEMO_RISKS.filter((r) => r.status === "Resolved").slice(0, 3);
+  const liveRisks = useLiveRisks();
+  const criticalRisks = liveRisks.filter((r) => r.level === "red" && r.status !== "Resolved");
+  const emergingRisks = liveRisks.filter((r) => r.level === "amber" && r.status !== "Resolved");
+  const resolvedRisks = liveRisks.filter((r) => r.status === "Resolved").slice(0, 3);
 
   const today = new Date("2026-09-12");
   const overdue = DEMO_ACTIONS.filter((a) => a.status === "Overdue");
@@ -47,8 +51,8 @@ export function ExecutiveOverview() {
   });
   const completedCount = DEMO_ACTIONS.filter((a) => a.status === "Completed").length;
 
-  const insights = generateExecutiveInsight();
-  const revenueKpi = DEMO_KPIS.find((k) => k.id === "kpi-revenue")!;
+  const insights = generateExecutiveInsight(liveKpis);
+  const revenueKpi = liveKpis.find((k) => k.id === "kpi-revenue")!;
 
   return (
     <div className="flex flex-col gap-6">
@@ -110,7 +114,7 @@ export function ExecutiveOverview() {
         <div className="rounded-3xl bg-ink p-6 text-white shadow-sm">
           <div className="flex items-center justify-between">
             <p className="text-sm font-semibold">Risk Pulse</p>
-            <span className="text-xs text-white/50">{DEMO_RISKS.filter((r) => r.status !== "Resolved").length} active</span>
+            <span className="text-xs text-white/50">{liveRisks.filter((r) => r.status !== "Resolved").length} active</span>
           </div>
           <div className="mt-4 flex h-3 overflow-hidden rounded-full bg-white/10">
             <div className="bg-rose-400" style={{ width: `${(criticalRisks.length / total) * 100}%` }} />
@@ -214,7 +218,7 @@ function BigStat({ value, label }: { value: number; label: string }) {
   );
 }
 
-function DarkRiskGroup({ title, items, level }: { title: string; items: typeof DEMO_RISKS; level: "red" | "amber" | "green" }) {
+function DarkRiskGroup({ title, items, level }: { title: string; items: Risk[]; level: "red" | "amber" | "green" }) {
   return (
     <div>
       <p className="mb-1.5 text-xs font-semibold text-white/50">

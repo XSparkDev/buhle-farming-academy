@@ -148,15 +148,24 @@ export const DEMO_KPIS: Kpi[] = [
     insight: "Absenteeism has crossed the red threshold, driven by increased sick leave in the farm labour team.",
   },
   {
+    // Target/thresholds corrected to match [HD-Q3] "KPI Calc 2026" R5's
+    // documented goal of 0.12 (12%) — the previous target of 8% did not
+    // match any source document. greenThreshold set to the source's exact
+    // goal figure (12%); amberThreshold (15%) has no source basis and is a
+    // judgment call to preserve a graduated amber band above target — noted
+    // here since the source only states a single goal, not separate bands.
+    // currentValue/previousValue/history are overwritten at runtime by
+    // buildLiveHrKpis() in hrStore.ts; the values below are the fallback
+    // shown only if that live calculation is ever bypassed.
     id: "kpi-turnover",
     name: "Staff Turnover Rate",
     department: "Human Resources",
     unit: "percent",
     currentValue: 11,
     previousValue: 10.5,
-    target: 8,
-    greenThreshold: 9,
-    amberThreshold: 12,
+    target: 12,
+    greenThreshold: 12,
+    amberThreshold: 15,
     lowerIsBetter: true,
     history: hist(9, [0.3, 0.2, 0.4, 0.3, 0.2, 0.3]),
     measurementFrequency: "quarterly",

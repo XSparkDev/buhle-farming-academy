@@ -176,7 +176,7 @@ describe("MobileNavDrawer", () => {
 
   it("offers the combined BD and Marketing role both dashboards, without Administration", async () => {
     const user = userEvent.setup();
-    renderDrawer("u11"); // Zamo
+    renderDrawer("u11"); // Zano Shongwe
     const panel = await open(user);
 
     expect(within(panel).getByRole("link", { name: "Business Development" })).not.toBeNull();

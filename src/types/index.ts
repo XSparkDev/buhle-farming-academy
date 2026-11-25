@@ -13,6 +13,7 @@ export type Role =
   | "hr"
   | "marketing"
   | "alumni" | "business_development"
+  | "business_development_marketing"
   | "admin";
 
 export interface AppUser {

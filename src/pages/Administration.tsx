@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { DEMO_USERS } from "../data/demoData";
+import { ROLE_LABELS } from "../auth/permissions";
 import { useDataStore } from "../data/DataStoreContext";
 import {
   COST_CENTRES,
@@ -1327,7 +1328,7 @@ export function Administration() {
                 <tr key={u.id} className="border-b border-ink/5 last:border-0">
                   <td className="px-4 py-2 text-ink">{u.name}</td>
                   <td className="px-4 py-2 text-ink-soft/50">{u.email}</td>
-                  <td className="px-4 py-2 capitalize text-ink-soft/70">{u.role.replace("_", " ")}</td>
+                  <td className="px-4 py-2 text-ink-soft/70">{ROLE_LABELS[u.role] ?? u.role.replace("_", " ")}</td>
                   <td className="px-4 py-2 text-ink-soft/70">{u.department ?? "-"}</td>
                 </tr>
               ))}

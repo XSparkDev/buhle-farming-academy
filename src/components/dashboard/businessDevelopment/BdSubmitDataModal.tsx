@@ -69,7 +69,8 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
   const toast = useToast();
 
   const cycle = useMemo(() => getOpenBdCycle(cycles), [cycles]);
-  const canOverrideDate = user?.role === "admin" || user?.role === "executive";
+  const canOverrideDate =
+    user?.role === "admin" || user?.role === "executive" || user?.role === "business_development_marketing";
   const [report, setReport] = useState<BdReport | null>(null);
   const [step, setStep] = useState<Step>("leads");
   const [showReview, setShowReview] = useState(false);

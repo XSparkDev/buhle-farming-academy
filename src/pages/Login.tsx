@@ -1,20 +1,9 @@
 import { useState, type FormEvent } from "react";
 import { useAuth } from "../auth/AuthContext";
+import { ROLE_LABELS } from "../auth/permissions";
 import buhleWordmark from "../assets/buhle-wordmark.png";
 import { BUILD_VERSION } from "../data/version";
 import { BuiltByBadge } from "../components/common/BuiltByBadge";
-
-const roleLabels: Record<string, string> = {
-  executive: "Executive Management",
-  finance: "Finance",
-  operations: "Operations / Academic",
-  farm: "Farm Management",
-  hr: "Human Resources",
-  marketing: "Marketing",
-  alumni: "Academy & Alumni",
-  business_development: "Business Development",
-  admin: "System Administrator",
-};
 
 export function Login() {
   const { users, login } = useAuth();
@@ -106,7 +95,7 @@ export function Login() {
                   <span className="block text-xs text-ink-soft/40">{u.department ?? "Cross-functional"}</span>
                 </span>
                 <span className="rounded-full bg-ink/5 px-2 py-1 text-xs font-medium text-ink-soft/70">
-                  {roleLabels[u.role]}
+                  {ROLE_LABELS[u.role]}
                 </span>
               </button>
             ))}

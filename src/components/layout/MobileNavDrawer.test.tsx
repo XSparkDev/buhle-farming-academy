@@ -174,6 +174,18 @@ describe("MobileNavDrawer", () => {
     expect(screen.queryByRole("dialog", { name: "Navigation menu" })).toBeNull();
   });
 
+  it("offers the combined BD and Marketing role both dashboards, without Administration", async () => {
+    const user = userEvent.setup();
+    renderDrawer("u11"); // Zamo
+    const panel = await open(user);
+
+    expect(within(panel).getByRole("link", { name: "Business Development" })).not.toBeNull();
+    expect(within(panel).getByRole("link", { name: "Marketing" })).not.toBeNull();
+    expect(within(panel).queryByRole("link", { name: "Settings" })).toBeNull();
+    expect(within(panel).queryByRole("link", { name: "Executive Overview" })).toBeNull();
+    expect(within(panel).getByRole("link", { name: "Reports" })).not.toBeNull();
+  });
+
   it("does not offer a Finance user the departments they cannot see", async () => {
     const user = userEvent.setup();
     renderDrawer("u3"); // Finance

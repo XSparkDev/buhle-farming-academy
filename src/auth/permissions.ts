@@ -15,35 +15,51 @@ export const NAV_ITEMS: NavItem[] = [
   { path: "/operations", label: "Operations", shortLabel: "Operations", roles: ["executive", "operations", "admin"] },
   { path: "/farming", label: "Commercial Farming", shortLabel: "Farming", roles: ["executive", "farm", "admin"] },
   { path: "/hr", label: "Human Resources", shortLabel: "HR", roles: ["executive", "hr", "admin"] },
-  { path: "/marketing", label: "Marketing", shortLabel: "Marketing", roles: ["executive", "marketing", "admin"] },
+  { path: "/marketing", label: "Marketing", shortLabel: "Marketing", roles: ["executive", "marketing", "business_development_marketing", "admin"] },
   { path: "/alumni", label: "Academy & Alumni", shortLabel: "Academy & Alumni", roles: ["executive", "alumni", "admin"] },
-  { path: "/business-development", label: "Business Development", shortLabel: "BD", roles: ["executive", "business_development", "admin"] },
+  { path: "/business-development", label: "Business Development", shortLabel: "BD", roles: ["executive", "business_development", "business_development_marketing", "admin"] },
   {
     path: "/risk-centre",
     label: "Early Warning / Risk Centre",
     shortLabel: "Risk Centre",
-    roles: ["executive", "finance", "operations", "farm", "hr", "marketing", "alumni", "business_development", "admin"],
+    roles: ["executive", "finance", "operations", "farm", "hr", "marketing", "alumni", "business_development", "business_development_marketing", "admin"],
   },
   {
     path: "/actions",
     label: "Corrective Actions",
     shortLabel: "Actions",
-    roles: ["executive", "finance", "operations", "farm", "hr", "marketing", "alumni", "business_development", "admin"],
+    roles: ["executive", "finance", "operations", "farm", "hr", "marketing", "alumni", "business_development", "business_development_marketing", "admin"],
   },
   {
     path: "/reports",
     label: "Reports",
     shortLabel: "Reports",
-    roles: ["executive", "finance", "operations", "farm", "hr", "marketing", "alumni", "business_development", "admin"],
+    roles: ["executive", "finance", "operations", "farm", "hr", "marketing", "alumni", "business_development", "business_development_marketing", "admin"],
   },
   {
     path: "/data",
     label: "Data / Submissions",
     shortLabel: "Data",
-    roles: ["executive", "finance", "operations", "farm", "hr", "marketing", "alumni", "business_development", "admin"],
+    roles: ["executive", "finance", "operations", "farm", "hr", "marketing", "alumni", "business_development", "business_development_marketing", "admin"],
   },
   { path: "/admin", label: "Administration", shortLabel: "Settings", roles: ["admin"] },
 ];
+
+/** Readable role names, shared by the login picker and the Administration user
+ *  table so a multi-word role never prints with raw underscores. */
+export const ROLE_LABELS: Record<Role, string> = {
+  executive: "Executive Management",
+  department_manager: "Department Manager",
+  finance: "Finance",
+  operations: "Operations / Academic",
+  farm: "Farm Management",
+  hr: "Human Resources",
+  marketing: "Marketing",
+  alumni: "Academy & Alumni",
+  business_development: "Business Development",
+  business_development_marketing: "Business Development & Marketing",
+  admin: "System Administrator",
+};
 
 export function canAccess(role: Role, path: string): boolean {
   const item = NAV_ITEMS.find((n) => n.path === path);
@@ -66,6 +82,7 @@ export function canAccess(role: Role, path: string): boolean {
 // dashboard back in front of this role.
 const ROLE_HOME_OVERRIDES: Partial<Record<Role, string>> = {
   business_development: "/business-development",
+  business_development_marketing: "/business-development",
 };
 
 export function getHomePath(role: Role): string {

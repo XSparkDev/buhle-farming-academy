@@ -104,7 +104,8 @@ export function MarketingSubmitDataModal({ open, onClose }: { open: boolean; onC
   const toast = useToast();
 
   const cycle = useMemo(() => getOpenMarketingCycle(cycles), [cycles]);
-  const canOverrideDate = user?.role === "admin" || user?.role === "executive";
+  const canOverrideDate =
+    user?.role === "admin" || user?.role === "executive" || user?.role === "business_development_marketing";
   const [report, setReport] = useState<MarketingReport | null>(null);
   const [step, setStep] = useState<Step>("enquiries");
   const [showReview, setShowReview] = useState(false);

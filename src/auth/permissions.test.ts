@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NAV_ITEMS, canAccess, getHomePath } from "./permissions";
+import { NAV_ITEMS, ROLE_LABELS, canAccess, getHomePath } from "./permissions";
 import type { Role } from "../types";
 
 const ROLES: Role[] = [
@@ -12,6 +12,7 @@ const ROLES: Role[] = [
   "marketing",
   "alumni",
   "business_development",
+  "business_development_marketing",
   "admin",
 ];
 
@@ -45,7 +46,27 @@ describe("post-login landing page", () => {
     expect(getHomePath("marketing")).toBe("/marketing");
     expect(getHomePath("alumni")).toBe("/alumni");
     expect(getHomePath("business_development")).toBe("/business-development");
+    expect(getHomePath("business_development_marketing")).toBe("/business-development");
     expect(getHomePath("admin")).toBe("/");
+  });
+
+  it("gives every role a readable label, including the combined role", () => {
+    for (const role of ROLES) {
+      expect(ROLE_LABELS[role]).toBeTruthy();
+      expect(ROLE_LABELS[role]).not.toContain("_");
+    }
+  });
+
+  it("opens both dashboards for the combined BD and Marketing role but not Administration", () => {
+    const role = "business_development_marketing";
+    expect(canAccess(role, "/business-development")).toBe(true);
+    expect(canAccess(role, "/marketing")).toBe(true);
+    for (const shared of ["/risk-centre", "/actions", "/reports", "/data"]) {
+      expect(canAccess(role, shared)).toBe(true);
+    }
+    expect(canAccess(role, "/admin")).toBe(false);
+    expect(canAccess(role, "/")).toBe(false);
+    expect(canAccess(role, "/alumni")).toBe(false);
   });
 
   it("keeps Academy & Alumni out of the Business Development role", () => {

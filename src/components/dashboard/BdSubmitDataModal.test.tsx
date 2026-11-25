@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useEffect } from "react";
 import { MemoryRouter } from "react-router-dom";
@@ -62,6 +62,29 @@ describe("Business Development dashboard", () => {
     expect(screen.getByTestId("bd-section-coverage")).not.toBeNull();
     expect(screen.getByText("Active project value")).not.toBeNull();
     expect(screen.getByRole("button", { name: "Submit BD Data" })).not.toBeNull();
+  });
+
+  it("shows the derived client list and the Project Tracker placeholder in Active Projects", async () => {
+    renderPage();
+    await user.click(screen.getByRole("button", { name: "Submit BD Data" }));
+    await user.click(await screen.findByRole("button", { name: /^Active Projects/ }));
+
+    expect(screen.getByText("Client list (derived from active projects)")).not.toBeNull();
+    expect(screen.getByText("Project Tracker (coming soon)")).not.toBeNull();
+  });
+
+  it("shows a project value history line with the demo-session note after an edit", async () => {
+    renderPage();
+    await user.click(screen.getByRole("button", { name: "Submit BD Data" }));
+    await user.click(await screen.findByRole("button", { name: /^Active Projects/ }));
+
+    const row = screen.getByRole("group", { name: /Row 1/ });
+    const field = within(row).getByLabelText(/^Project value/);
+    await user.clear(field);
+    await user.type(field, "900000");
+
+    expect(within(row).getByText(/R ?900 ?000/)).not.toBeNull();
+    expect(within(row).getAllByText(/Kept for this demo session only/).length).toBeGreaterThan(0);
   });
 
   it("moves a converted lead into Active Projects once", async () => {

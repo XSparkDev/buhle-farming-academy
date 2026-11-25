@@ -90,7 +90,6 @@ describe("Business Development engine rules", () => {
         owner: "Thabo Molefe",
         status: "Under Review",
         won: null,
-        lostReason: "",
         notes: "",
       },
     ];
@@ -119,10 +118,28 @@ describe("Business Development engine rules", () => {
     expect(compute(draft, config).entries.find((e) => e.kpiId === BD_KPI_IDS.awaitingFundingOverdue)?.value).toBe(1);
   });
 
-  it("keeps the seeded warning's recommended action when EWS reconciles the KPI", () => {
-    const kpi = { ...BD_SUBMISSION_KPIS.find((k) => k.id === BD_KPI_IDS.awaitingFundingOverdue)!, currentValue: 2 };
+  it("grades the awaiting-funding KPI with its proposed default thresholds", () => {
+    const kpi = BD_SUBMISSION_KPIS.find((k) => k.id === BD_KPI_IDS.awaitingFundingOverdue)!;
+    expect(kpi.greenThreshold).toBe(0);
+    expect(kpi.amberThreshold).toBe(2);
+    expect(kpi.lowerIsBetter).toBe(true);
+    expect(kpi.thresholdApproval).toBe("proposed");
+    expect(previewBdStatus(kpi, 0).status).toBe("green");
+    expect(previewBdStatus(kpi, 1).status).toBe("amber");
+    expect(previewBdStatus(kpi, 3).status).toBe("red");
+  });
+
+  it("raises the seeded warning with the agreed action for an overdue Awaiting funding project", () => {
+    const config: BdConfig = { ...DEFAULT_BD_CONFIG, awaitingFundingMaxDays: 60 };
+    const computation = compute(createDemoBdDraft(), config);
+    const value = computation.entries.find((e) => e.kpiId === BD_KPI_IDS.awaitingFundingOverdue)!.value;
+    expect(value).toBe(1); // Siyazisiza started 2026-07-15, 84 days before the test clock
+    const kpi = { ...BD_SUBMISSION_KPIS.find((k) => k.id === BD_KPI_IDS.awaitingFundingOverdue)!, currentValue: value };
+    expect(previewBdStatus(kpi, value).status).toBe("amber");
+
     const { risks } = reconcileRiskForKpi(kpi, "amber", DEMO_RISKS);
     const risk = risks.find((r) => r.kpiId === kpi.id);
+    expect(risk?.status).toBe("Active");
     expect(risk?.recommendedAction).toBe("Consider moving this project back to Leads.");
   });
 
@@ -272,6 +289,13 @@ describe("Business Development validation", () => {
     };
     const result = validateBdReport(report, { config: DEFAULT_BD_CONFIG, today: TODAY });
     expect(result.issues.some((i) => i.message.includes("not an approved stage"))).toBe(true);
+  });
+
+  it("accepts a Lost proposal with no lost reason", () => {
+    const report = createDemoBdDraft();
+    report.proposals.proposals[0] = { ...report.proposals.proposals[0], status: "Lost", won: false, lostReason: undefined };
+    const result = validateBdReport(report, { config: DEFAULT_BD_CONFIG, today: TODAY });
+    expect(result.valid).toBe(true);
   });
 
   it("refuses an unapproved lead next action", () => {

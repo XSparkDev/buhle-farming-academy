@@ -114,6 +114,15 @@ describe("Marketing submission modal", () => {
     }
   });
 
+  it("offers the relabelled Walk-in / Campus visit channel on an enquiry", async () => {
+    renderModal();
+    await goToSection(/^Enquiries/);
+    await user.click(screen.getByRole("button", { name: /Add enquiry/ }));
+    const row = screen.getByRole("group", { name: /Row 1/ });
+    const channel = within(row).getByLabelText(/^Channel/);
+    expect(within(channel).getByRole("option", { name: "Walk-in / Campus visit" })).toBeTruthy();
+  });
+
   it("offers no field in which a conversion rate could be typed", async () => {
     renderModal();
     await goToSection(/^Enquiries/);

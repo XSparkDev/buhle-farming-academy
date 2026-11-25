@@ -127,10 +127,10 @@ function validateOpportunities(report: BdReport, options: ValidateBdOptions): Bd
 
     const open = r.stage !== "Project close-out";
     if (r.estimatedValue === null && open) {
-      issues.push(missing("opportunities", `${n} - Estimated value`));
+      issues.push(missing("opportunities", `${n} - Project value`));
     }
     if (isNegative(r.estimatedValue)) {
-      issues.push(inconsistent("opportunities", `${n} - Estimated value`, "Estimated value cannot be negative"));
+      issues.push(inconsistent("opportunities", `${n} - Project value`, "Project value cannot be negative"));
     }
     (r.valueHistory ?? []).forEach((change, i) => {
       if (isNegative(change.value)) {
@@ -215,9 +215,6 @@ function validateProposals(report: BdReport, options: ValidateBdOptions): BdVali
     }
     if (r.won === true && r.status !== "Won") {
       issues.push(inconsistent("proposals", `${n} - Status`, "Marked as won, so the status must be Won"));
-    }
-    if (r.status === "Lost" && isBlank(r.lostReason)) {
-      issues.push(missing("proposals", `${n} - Lost reason`));
     }
   });
 

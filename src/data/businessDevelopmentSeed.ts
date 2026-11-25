@@ -149,7 +149,6 @@ export const blankProposal = (): Proposal => ({
   status: "Draft",
   won: null,
   whatWasWon: "",
-  lostReason: "",
   notes: "",
 });
 
@@ -355,12 +354,14 @@ export const BD_SUBMISSION_KPIS: Kpi[] = [
     currentValue: 1,
     previousValue: 0,
     target: 0,
-    greenThreshold: null,
-    amberThreshold: null,
+    // Proposed default thresholds, pending approval. Lower is better: 0 is
+    // green, 1-2 amber, 3 or more red. Marked "proposed" by the shared base.
+    greenThreshold: 0,
+    amberThreshold: 2,
     lowerIsBetter: true,
     history: hist([0, 0, 1, 1, 0, 1]),
     insight:
-      "Active projects still in Awaiting funding beyond the configured limit. Consider moving this project back to Leads. No approved threshold yet, so this is monitored rather than graded.",
+      "Active projects still in Awaiting funding beyond the configured limit. Consider moving this project back to Leads. Proposed default thresholds: 0 green, 1-2 amber, 3 or more red - pending approval.",
     sourceSystem: "BD submission - active project register",
   },
   {
@@ -458,7 +459,6 @@ const proposal = (
   status,
   won: status === "Won" ? true : status === "Lost" ? false : null,
   whatWasWon: status === "Won" ? "Contract awarded" : "",
-  lostReason: "",
   notes: "",
   ...extra,
 });
@@ -536,9 +536,7 @@ export function createDemoBdDraft(): BdReport {
         proposal("Thornhill Agri Services", "2026-09-18", 850000, "Won"),
         proposal("AgriSETA", "2026-09-30", 1200000, "Under Review"),
         proposal("Mvezo Ventures", "2026-10-02", 260000, "Submitted"),
-        proposal("Drakensberg Trails", "2026-07-22", 220000, "Lost", {
-          lostReason: "Chose a cheaper provider.",
-        }),
+        proposal("Drakensberg Trails", "2026-07-22", 220000, "Lost"),
         proposal("Waterfall Estate", "2026-10-05", 180000, "Draft"),
       ],
     },

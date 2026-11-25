@@ -454,10 +454,10 @@ export function OpportunitySection({ report, data, onChange, kpis, config, actor
             },
             {
               key: "estimatedValue",
-              label: "Estimated value",
+              label: "Project value",
               render: (row, patch) => (
                 <NumberField
-                  label="Estimated value"
+                  label="Project value"
                   prefix="R"
                   value={row.estimatedValue}
                   required={row.stage !== "Project close-out"}
@@ -777,8 +777,8 @@ export function ProposalSection({ report, data, onChange, kpis, config, onCarryF
                 <TextField
                   label="Lost reason"
                   value={row.lostReason ?? ""}
-                  required={row.status === "Lost"}
                   onChange={(v) => patch({ lostReason: v } as never)}
+                  hint="Optional for every status."
                 />
               ),
             },

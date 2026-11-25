@@ -215,6 +215,9 @@ function validateCampaigns(report: MarketingReport, options: ValidateMarketingOp
     if (isNegative(r.budget)) issues.push(inconsistent("campaigns", `Campaign ${n} - Budget`, "Budget cannot be negative"));
     if (isNegative(r.spend)) issues.push(inconsistent("campaigns", `Campaign ${n} - Spend`, "Spend cannot be negative"));
     if (isNegative(r.reach)) issues.push(inconsistent("campaigns", `Campaign ${n} - Reach`, "Reach cannot be negative"));
+    if (isNegative(r.likes)) issues.push(inconsistent("campaigns", `Campaign ${n} - Likes`, "Likes cannot be negative"));
+    if (isNegative(r.comments)) issues.push(inconsistent("campaigns", `Campaign ${n} - Comments`, "Comments cannot be negative"));
+    if (isNegative(r.shares)) issues.push(inconsistent("campaigns", `Campaign ${n} - Shares`, "Shares cannot be negative"));
 
     if (r.startDate && r.endDate && new Date(r.endDate).getTime() < new Date(r.startDate).getTime()) {
       issues.push(inconsistent("campaigns", `Campaign ${n} - End date`, "End date is before the start date"));

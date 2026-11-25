@@ -186,6 +186,10 @@ export interface CampaignSummary {
   /** Campaigns where spend exceeded the budget. A governance signal, not a KPI. */
   overBudget: { name: string; budget: number; spend: number }[];
   byChannel: { channel: string; campaigns: number; spend: number | null }[];
+  /** Engagement totals across campaigns that reported them. Null means none did. */
+  totalLikes: number | null;
+  totalComments: number | null;
+  totalShares: number | null;
   /**
    * Cost per enquiry, only where a campaign's spend is known AND at least one
    * enquiry names it. Campaigns nobody has attributed enquiries to are listed
@@ -209,6 +213,13 @@ export function summariseCampaigns(report: MarketingReport): CampaignSummary | n
   const overBudget = records
     .filter((r): r is CampaignRecord & { budget: number; spend: number } => r.budget !== null && r.spend !== null && r.spend > r.budget)
     .map((r) => ({ name: r.name, budget: r.budget, spend: r.spend }));
+
+  const engagementTotal = (key: "likes" | "comments" | "shares") => {
+    const values = records
+      .map((r) => r[key])
+      .filter((v): v is number => typeof v === "number");
+    return values.length > 0 ? values.reduce((sum, v) => sum + v, 0) : null;
+  };
 
   const channelMap = new Map<string, { campaigns: number; spend: number }>();
   for (const r of records) {
@@ -253,6 +264,9 @@ export function summariseCampaigns(report: MarketingReport): CampaignSummary | n
       campaigns: v.campaigns,
       spend: v.spend > 0 ? v.spend : null,
     })),
+    totalLikes: engagementTotal("likes"),
+    totalComments: engagementTotal("comments"),
+    totalShares: engagementTotal("shares"),
     costPerEnquiry,
     unattributed,
   };

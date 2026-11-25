@@ -55,7 +55,7 @@ function validReport(): MarketingReport {
           id: "e2",
           channel: "Phone",
           dateReceived: "2026-09-03",
-          programmeInterest: "Bursary programme",
+          programmeInterest: "Student (Training)",
           province: "Gauteng",
           contactVerified: true,
           status: "Closed",
@@ -199,6 +199,12 @@ describe("campaigns", () => {
     const r = validReport();
     r.campaigns.records[0].spend = 12000;
     expect(validate(r).issues.some((i) => /exceeds the budget/i.test(i.message))).toBe(true);
+  });
+
+  it("refuses negative engagement figures", () => {
+    const r = validReport();
+    r.campaigns.records[0].likes = -1;
+    expect(validate(r).issues.some((i) => i.section === "campaigns" && /Likes/i.test(i.field))).toBe(true);
   });
 
   it("refuses two campaigns with the same name, which makes attribution impossible", () => {

@@ -71,11 +71,10 @@ export type EnquiryChannel =
   | "Phone"
   | "WhatsApp"
   | "Email"
-  | "Walk-in"
+  | "Walk-in / Campus visit"
   | "Social media"
   | "Referral"
-  | "School visit"
-  | "Open day"
+  | "Event"
   | "Other";
 
 /** What happened to the enquiry. The conversion rate is the share of enquiries
@@ -99,14 +98,19 @@ export type EnquiryStatus = "New" | "Contacted" | "Follow-up" | "Closed";
 
 export type CampaignChannel =
   | "Digital"
-  | "Social media"
   | "Radio"
-  | "Print"
-  | "Outdoor"
   | "Email"
   | "Events"
   | "Schools"
-  | "Partner";
+  | "Partner"
+  | "Facebook"
+  | "Instagram"
+  | "TikTok"
+  | "X (Twitter)"
+  | "LinkedIn"
+  | "YouTube"
+  | "Print"
+  | "Outdoor";
 
 export type CampaignStatus = "Planned" | "Active" | "Completed" | "Cancelled";
 
@@ -201,6 +205,10 @@ export interface CampaignRecord {
   spend: number | null;
   /** People reached. Not convertible with clicks; recorded as reported. */
   reach: number | null;
+  /** Engagement figures as reported by the platform. Null means not known. */
+  likes?: number | null;
+  comments?: number | null;
+  shares?: number | null;
   notes: string;
 }
 

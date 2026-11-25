@@ -146,6 +146,9 @@ describe("campaign summary", () => {
     budget: 10000,
     spend: 8000,
     reach: 5000,
+    likes: 120,
+    comments: 15,
+    shares: 9,
     notes: "",
     ...over,
   });
@@ -203,6 +206,39 @@ describe("campaign summary", () => {
     // Money out, nothing recorded coming back: reported, not divided by zero.
     expect(s.costPerEnquiry).toHaveLength(0);
     expect(s.unattributed).toEqual([{ name: "Winter Drive", spend: 8000 }]);
+  });
+
+  it("totals the reported engagement figures", () => {
+    const report = {
+      ...baseReport(),
+      campaigns: {
+        records: [
+          campaign({ id: "1", likes: 120, comments: 15, shares: 9 }),
+          campaign({ id: "2", likes: 30, comments: null, shares: 4 }),
+        ],
+        commentary: "",
+        notApplicable: false,
+      },
+    };
+    const s = summariseCampaigns(report)!;
+    expect(s.totalLikes).toBe(150);
+    expect(s.totalComments).toBe(15);
+    expect(s.totalShares).toBe(13);
+  });
+
+  it("leaves engagement totals unknown when nothing was reported", () => {
+    const report = {
+      ...baseReport(),
+      campaigns: {
+        records: [campaign({ id: "1", likes: null, comments: null, shares: null })],
+        commentary: "",
+        notApplicable: false,
+      },
+    };
+    const s = summariseCampaigns(report)!;
+    expect(s.totalLikes).toBeNull();
+    expect(s.totalComments).toBeNull();
+    expect(s.totalShares).toBeNull();
   });
 
   it("flags a campaign that overspent its budget", () => {

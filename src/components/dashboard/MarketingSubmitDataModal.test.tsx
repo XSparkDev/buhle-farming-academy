@@ -82,8 +82,8 @@ async function addOneConvertedEnquiry() {
   const row = screen.getByRole("group", { name: /Row 1/ });
   await user.selectOptions(within(row).getByLabelText(/^Channel/), DEFAULT_MARKETING_CONFIG.enquiryChannels[0]);
   await user.type(within(row).getByLabelText(/^Date received/), "2026-09-02");
-  await user.type(within(row).getByLabelText(/^Programme of interest/), "Learnership");
-  await user.type(within(row).getByLabelText(/^Province/), "Mpumalanga");
+  await user.selectOptions(within(row).getByLabelText(/^Programme of interest/), "Learnership");
+  await user.selectOptions(within(row).getByLabelText(/^Province/), "Mpumalanga");
   await user.selectOptions(within(row).getByLabelText(/^Status/), "Closed");
   await user.selectOptions(within(row).getByLabelText(/^Outcome(?! date)/), "Enrolled");
   await user.type(within(row).getByLabelText(/^Outcome date/), "2026-09-10");

@@ -221,12 +221,14 @@ export function EnquirySection({
                 {
                   key: "programmeInterest",
                   label: "Programme",
+                  required: true,
                   render: (row, patch) => (
-                    <TextField
+                    <SelectField
                       label="Programme of interest"
                       value={row.programmeInterest}
+                      options={config.programmes}
+                      required
                       onChange={(v) => patch({ programmeInterest: v } as never)}
-                      placeholder="Learnership"
                     />
                   ),
                 },
@@ -234,7 +236,12 @@ export function EnquirySection({
                   key: "province",
                   label: "Province",
                   render: (row, patch) => (
-                    <TextField label="Province" value={row.province} onChange={(v) => patch({ province: v } as never)} placeholder="Mpumalanga" />
+                    <SelectField
+                      label="Province"
+                      value={row.province}
+                      options={config.provinces}
+                      onChange={(v) => patch({ province: v } as never)}
+                    />
                   ),
                 },
                 {
@@ -515,6 +522,27 @@ export function CampaignSection({
                     <NumberField label="Reach" value={row.reach} onChange={(v) => patch({ reach: v } as never)} />
                   ),
                 },
+                {
+                  key: "likes",
+                  label: "Likes",
+                  render: (row, patch) => (
+                    <NumberField label="Likes" value={row.likes ?? null} onChange={(v) => patch({ likes: v } as never)} />
+                  ),
+                },
+                {
+                  key: "comments",
+                  label: "Comments",
+                  render: (row, patch) => (
+                    <NumberField label="Comments" value={row.comments ?? null} onChange={(v) => patch({ comments: v } as never)} />
+                  ),
+                },
+                {
+                  key: "shares",
+                  label: "Shares",
+                  render: (row, patch) => (
+                    <NumberField label="Shares" value={row.shares ?? null} onChange={(v) => patch({ shares: v } as never)} />
+                  ),
+                },
               ]}
             />
           </Fieldset>
@@ -540,6 +568,12 @@ export function CampaignSection({
               value={count(summary?.overBudget?.length)}
               hint={summary?.overBudget?.length ? summary.overBudget.map((o) => o.name).join(", ") : undefined}
             />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <Readout label="Total likes" value={count(summary?.totalLikes)} />
+            <Readout label="Total comments" value={count(summary?.totalComments)} />
+            <Readout label="Total shares" value={count(summary?.totalShares)} />
           </div>
 
           <Fieldset

@@ -34,11 +34,10 @@ export const DEFAULT_ENQUIRY_CHANNELS = [
   "Phone",
   "WhatsApp",
   "Email",
-  "Walk-in",
+  "Walk-in / Campus visit",
   "Social media",
   "Referral",
-  "School visit",
-  "Open day",
+  "Event",
   "Other",
 ] as const satisfies readonly EnquiryChannel[];
 
@@ -62,14 +61,19 @@ export const DEFAULT_ENQUIRY_STATUSES = [
 
 export const DEFAULT_CAMPAIGN_CHANNELS = [
   "Digital",
-  "Social media",
   "Radio",
-  "Print",
-  "Outdoor",
   "Email",
   "Events",
   "Schools",
   "Partner",
+  "Facebook",
+  "Instagram",
+  "TikTok",
+  "X (Twitter)",
+  "LinkedIn",
+  "YouTube",
+  "Print",
+  "Outdoor",
 ] as const satisfies readonly CampaignChannel[];
 
 export const DEFAULT_CAMPAIGN_STATUSES = [
@@ -116,22 +120,21 @@ export const DEFAULT_PARTNERSHIP_CONTRIBUTIONS = [
 ] as const satisfies readonly PartnershipContribution[];
 
 export const DEFAULT_PROGRAMMES = [
+  "Student (Training)",
   "Learnership",
-  "Apprenticeship",
-  "Bursary programme",
-  "Short course",
-  "Enterprise development",
+  "Internship",
+  "Farmer Support",
 ] as const;
 
 export const DEFAULT_PROVINCES = [
-  "Gauteng",
-  "Mpumalanga",
-  "Limpopo",
-  "North West",
-  "KwaZulu-Natal",
-  "Free State",
-  "Northern Cape",
   "Eastern Cape",
+  "Free State",
+  "Gauteng",
+  "KwaZulu-Natal",
+  "Limpopo",
+  "Mpumalanga",
+  "North West",
+  "Northern Cape",
   "Western Cape",
 ] as const;
 
@@ -181,6 +184,9 @@ export function blankCampaignRecord() {
     budget: null,
     spend: null,
     reach: null,
+    likes: null,
+    comments: null,
+    shares: null,
     notes: "",
   };
 }

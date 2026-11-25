@@ -4,7 +4,7 @@ import type { Kpi } from "../types";
 
 /**
  * ============================================================================
- * Business Development engine - derives every BD KPI from the six registers.
+ * Business Development engine - derives every BD KPI from the four registers.
  * ============================================================================
  *
  * The governing rule every other register department applies, and the one the
@@ -75,23 +75,11 @@ export interface BDNewBusinessSummary {
   totalValue: number;
 }
 
-export interface BDClientSummary {
-  total: number;
-}
-
-export interface BDPartnershipSummary {
-  total: number;
-  active: number;
-  potentialValue: number | null;
-}
-
 export interface BdSummaries {
   leads: BDLeadSummary | null;
   opportunities: BDOpportunitySummary | null;
   proposals: BDProposalSummary | null;
   newBusiness: BDNewBusinessSummary | null;
-  clients: BDClientSummary | null;
-  partnerships: BDPartnershipSummary | null;
 }
 
 const sumOf = (values: (number | null | undefined)[]): number | null => {
@@ -184,20 +172,6 @@ export function summariseNewBusiness(report: BdReport): BDNewBusinessSummary | n
   return { total: rows.length, totalValue: rows.reduce((sum, r) => sum + (r.wonValue ?? 0), 0) };
 }
 
-export function summariseClients(report: BdReport): BDClientSummary | null {
-  return report.clients.clients.length === 0 ? null : { total: report.clients.clients.length };
-}
-
-export function summarisePartnerships(report: BdReport): BDPartnershipSummary | null {
-  const rows = report.partnerships.partnerships;
-  if (rows.length === 0) return null;
-  return {
-    total: rows.length,
-    active: rows.filter((r) => r.status === "Active").length,
-    potentialValue: sumOf(rows.map((r) => r.potentialValue)),
-  };
-}
-
 // ---------------------------------------------------------------------------
 // KPI computation
 // ---------------------------------------------------------------------------
@@ -228,9 +202,6 @@ export const BD_SECTION_KPIS: Record<BdSectionKey, string[]> = {
   ],
   proposals: [BD_KPI_IDS.proposalsSubmitted, BD_KPI_IDS.proposalWinRate, BD_KPI_IDS.proposalConversionRate],
   newBusiness: [BD_KPI_IDS.newBusinessWon, BD_KPI_IDS.newBusinessWonCount],
-  clients: [BD_KPI_IDS.newClients],
-  partnerships: [],
-  commentary: [],
 };
 
 export function computeBdKpis(
@@ -244,11 +215,9 @@ export function computeBdKpis(
     opportunities: report.opportunities.notApplicable ? null : summariseOpportunities(report, config, today),
     proposals: report.proposals.notApplicable ? null : summariseProposals(report),
     newBusiness: report.newBusiness.notApplicable ? null : summariseNewBusiness(report),
-    clients: report.clients.notApplicable ? null : summariseClients(report),
-    partnerships: report.partnerships.notApplicable ? null : summarisePartnerships(report),
   };
 
-  const { leads, opportunities, proposals, newBusiness, clients } = summaries;
+  const { leads, opportunities, proposals, newBusiness } = summaries;
 
   const values: Record<string, number | null> = {
     [BD_KPI_IDS.newLeads]: leads?.count ?? null,
@@ -264,7 +233,6 @@ export function computeBdKpis(
     [BD_KPI_IDS.proposalConversionRate]: proposals?.conversionRatePct ?? null,
     [BD_KPI_IDS.newBusinessWon]: newBusiness?.totalValue ?? null,
     [BD_KPI_IDS.newBusinessWonCount]: newBusiness?.total ?? null,
-    [BD_KPI_IDS.newClients]: clients?.total ?? null,
   };
 
   const detailFor = (kpiId: string): string => {

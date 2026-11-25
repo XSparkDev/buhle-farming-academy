@@ -31,7 +31,7 @@ describe("Business Development demo draft", () => {
     expect(result.valid).toBe(true);
   });
 
-  it("derives every BD KPI from the six registers", () => {
+  it("derives every BD KPI from the four registers", () => {
     const draft = createDemoBdDraft();
     const computation = compute(draft);
     expect(computation.skipped).toEqual([]);
@@ -48,7 +48,6 @@ describe("Business Development demo draft", () => {
     expect(valueOf(draft, BD_KPI_IDS.proposalConversionRate)).toBe(20); // 1 of 5 sent
     expect(valueOf(draft, BD_KPI_IDS.newBusinessWon)).toBe(950000);
     expect(valueOf(draft, BD_KPI_IDS.newBusinessWonCount)).toBe(2);
-    expect(valueOf(draft, BD_KPI_IDS.newClients)).toBe(2);
   });
 
   it("flags the figures that will raise an Early Warning on submit", () => {
@@ -135,7 +134,6 @@ describe("Business Development validation", () => {
     const result = validateBdReport(blank(), { config: DEFAULT_BD_CONFIG, today: TODAY });
     expect(result.valid).toBe(false);
     expect(result.bySection.leads.state).toBe("incomplete");
-    expect(result.bySection.commentary.state).toBe("complete"); // prose is never a blocker
 
     const undated = validateBdReport(
       { ...blank(), reportingPeriod: "", dueDate: "" },
@@ -146,7 +144,7 @@ describe("Business Development validation", () => {
 
   it("accepts an empty section only when it is marked Not Applicable", () => {
     const report = blank();
-    for (const key of ["leads", "opportunities", "proposals", "newBusiness", "clients", "partnerships"] as const) {
+    for (const key of ["leads", "opportunities", "proposals", "newBusiness"] as const) {
       report[key].notApplicable = true;
     }
     report.reportingPeriod = "October 2026";
@@ -179,13 +177,13 @@ describe("Business Development validation", () => {
     expect(result.issues.some((i) => i.message.includes("not an approved stage"))).toBe(true);
   });
 
-  it("refuses an opportunity won before it was created", () => {
+  it("refuses a project closed out before it started", () => {
     const report = createDemoBdDraft();
-    const won = report.opportunities.opportunities.find((o) => o.stage === "Won")!;
+    const project = report.opportunities.opportunities[0];
     report.opportunities.opportunities = report.opportunities.opportunities.map((o) =>
-      o.id === won.id ? { ...o, wonDate: "2026-01-01" } : o
+      o.id === project.id ? { ...o, closeOutDate: "2026-01-01" } : o
     );
     const result = validateBdReport(report, { config: DEFAULT_BD_CONFIG, today: TODAY });
-    expect(result.issues.some((i) => i.message.includes("before the opportunity was created"))).toBe(true);
+    expect(result.issues.some((i) => i.message.includes("Close-out date is before the start date"))).toBe(true);
   });
 });

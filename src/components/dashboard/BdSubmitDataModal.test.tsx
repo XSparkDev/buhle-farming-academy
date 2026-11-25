@@ -7,12 +7,12 @@ import { DataStoreProvider, useDataStore, type DataStoreValue } from "../../data
 import { AuthProvider } from "../../auth/AuthContext";
 import { ToastProvider } from "../common/ToastContext";
 import { BusinessDevelopment } from "../../pages/BusinessDevelopment";
-import { BD_KPI_IDS } from "../../types/businessDevelopment";
+import { BD_KPI_IDS, BD_SECTION_KEYS } from "../../types/businessDevelopment";
 
 /**
  * End-to-end coverage of the Business Development dashboard: the page opens
  * with KPIs and a health block, the submission loads the demo draft across its
- * seven registers, and submitting recalculates every BD KPI from the rows.
+ * four registers, and submitting recalculates every BD KPI from the rows.
  */
 
 let currentStore: DataStoreValue;
@@ -52,7 +52,7 @@ describe("Business Development dashboard", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Business Development" })).not.toBeNull();
     expect(screen.getByText("Business Development health")).not.toBeNull();
     expect(screen.getByTestId("bd-section-coverage")).not.toBeNull();
-    expect(screen.getByText("Pipeline value")).not.toBeNull();
+    expect(screen.getByText("Active project value")).not.toBeNull();
     expect(screen.getByRole("button", { name: "Submit BD Data" })).not.toBeNull();
   });
 
@@ -63,8 +63,9 @@ describe("Business Development dashboard", () => {
     // The demo draft is loaded, so the lead register already holds rows.
     expect(await screen.findByDisplayValue("Kgatelopele Co-op")).not.toBeNull();
 
-    // Walk the seven sections to the review page.
-    for (let i = 0; i < 6; i += 1) {
+    // Walk the sections to the review page. The count comes from the registry
+    // itself so adding or removing a section cannot silently skip the review.
+    for (let i = 0; i < BD_SECTION_KEYS.length - 1; i += 1) {
       await user.click(screen.getByRole("button", { name: "Next →" }));
     }
     await user.click(screen.getByRole("button", { name: /Review Submission/ }));

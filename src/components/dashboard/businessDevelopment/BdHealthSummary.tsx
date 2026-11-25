@@ -10,24 +10,22 @@ import { BD_KPI_IDS, BD_SECTION_KEYS, BD_SECTION_LABELS, type BdReport } from ".
 
 /**
  * The Business Development dashboard's own summary block: the headline
- * figures with the register each one is derived from, and how many of the six
+ * figures with the register each one is derived from, and how many of the four
  * registers hold rows, so an empty pipeline is shown as a gap rather than
  * read as a healthy zero.
  */
 const HEADLINE_ROWS: { kpiId: string; label: string; basis: string }[] = [
-  { kpiId: BD_KPI_IDS.activeOpportunities, label: "Active opportunities", basis: "Opportunity register" },
-  { kpiId: BD_KPI_IDS.pipelineValue, label: "Pipeline value", basis: "Opportunity register" },
-  { kpiId: BD_KPI_IDS.weightedPipelineValue, label: "Weighted pipeline", basis: "Opportunity register" },
-  { kpiId: BD_KPI_IDS.opportunitiesStalled, label: "Stalled opportunities", basis: "Opportunity register" },
+  { kpiId: BD_KPI_IDS.activeOpportunities, label: "Active Projects", basis: "Active Project register" },
+  { kpiId: BD_KPI_IDS.pipelineValue, label: "Active project value", basis: "Active Project register" },
+  { kpiId: BD_KPI_IDS.weightedPipelineValue, label: "Weighted pipeline", basis: "Active Project register" },
+  { kpiId: BD_KPI_IDS.opportunitiesStalled, label: "Stalled projects", basis: "Active Project register" },
   { kpiId: BD_KPI_IDS.proposalWinRate, label: "Proposal win rate (decided)", basis: "Proposal register" },
   { kpiId: BD_KPI_IDS.newBusinessWon, label: "New business won", basis: "New business register" },
-  { kpiId: BD_KPI_IDS.newClients, label: "New clients", basis: "Client register" },
   { kpiId: BD_KPI_IDS.leadToOpportunityConversion, label: "Lead conversion", basis: "Lead register" },
 ];
 
-/** Registers whose row count decides section coverage. The commentary is prose
- *  rather than a register, so it is not counted here. */
-const COUNTED_SECTIONS = BD_SECTION_KEYS.filter((k) => k !== "commentary");
+/** Registers whose row count decides section coverage. */
+const COUNTED_SECTIONS = BD_SECTION_KEYS;
 
 export function BdHealthSummary() {
   const { kpis, cycles, bdReports } = useDataStore();

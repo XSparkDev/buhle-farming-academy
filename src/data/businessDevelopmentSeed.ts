@@ -8,16 +8,13 @@ import type { Kpi } from "../types";
 import {
   BD_KPI_IDS,
   BUSINESS_DEVELOPMENT_DEPARTMENT,
-  type BdCommentaryData,
   type BdConfig,
   type BdReport,
-  type ClientAcquired,
   type Lead,
   type LeadSource,
   type NewBusiness,
   type Opportunity,
   type OpportunityStage,
-  type Partnership,
   type PartnershipStatus,
   type Proposal,
   type ProposalStatus,
@@ -127,6 +124,7 @@ export const blankOpportunity = (): Opportunity => ({
   nextAction: "",
   nextActionDate: "",
   notes: "",
+  closeOutDate: "",
 });
 
 export const blankProposal = (): Proposal => ({
@@ -156,44 +154,6 @@ export const blankNewBusiness = (): NewBusiness => ({
   notes: "",
 });
 
-export const blankClient = (): ClientAcquired => ({
-  id: rid("client"),
-  clientName: "",
-  opportunityId: "",
-  newBusinessId: "",
-  awardDate: "",
-  owner: "",
-});
-
-export const blankPartnership = (): Partnership => ({
-  id: rid("ptnr"),
-  partner: "",
-  partnershipType: "",
-  dateInitiated: "",
-  opportunityId: "",
-  potentialValue: null,
-  status: "Identified",
-  owner: "",
-  nextAction: "",
-  nextActionDate: "",
-  outcome: "",
-  notes: "",
-});
-
-export const blankBdCommentary = (): BdCommentaryData => ({
-  keyOpportunities: "",
-  majorWins: "",
-  lostOpportunities: "",
-  pipelineConcerns: "",
-  clientConcerns: "",
-  partnershipDevelopments: "",
-  keyAchievements: "",
-  supportRequired: "",
-  nextPriorities: "",
-  notApplicable: false,
-  commentary: "",
-});
-
 /** A new, empty submission. Registers start empty rather than with a blank
  *  row, so a draft cannot "report" a record that says nothing. */
 export function createBlankBdReport(params: {
@@ -213,9 +173,6 @@ export function createBlankBdReport(params: {
     opportunities: { ...envelope(), opportunities: [] },
     proposals: { ...envelope(), proposals: [] },
     newBusiness: { ...envelope(), newBusiness: [] },
-    clients: { ...envelope(), clients: [] },
-    partnerships: { ...envelope(), partnerships: [] },
-    commentary: blankBdCommentary(),
     dataSource: { kind: "Not Submitted" },
   };
 }
@@ -239,7 +196,7 @@ const base = {
 /**
  * Business Development KPIs, seeded with demo figures for the last submitted
  * month so the dashboard has a position to show. Every figure is recalculated
- * from the seven registers the moment a BD submission lands.
+ * from the four registers the moment a BD submission lands.
  *
  * Thresholds are PROPOSED starting points, not Board-approved. The five
  * conversion and turnaround figures ship with no threshold at all and report
@@ -250,7 +207,7 @@ export const BD_SUBMISSION_KPIS: Kpi[] = [
   {
     ...base,
     id: BD_KPI_IDS.activeOpportunities,
-    name: "Active Opportunities",
+    name: "Active Projects",
     unit: "count",
     currentValue: 7,
     previousValue: 6,
@@ -407,21 +364,6 @@ export const BD_SUBMISSION_KPIS: Kpi[] = [
     history: hist([1, 1, 1, 1, 1, 2]),
     insight: "Number of separate contracts won. Counted apart from their value: one large contract is not three wins.",
     sourceSystem: "BD submission - new business register",
-  },
-  {
-    ...base,
-    id: BD_KPI_IDS.newClients,
-    name: "New Clients Acquired",
-    unit: "count",
-    currentValue: 2,
-    previousValue: 1,
-    target: 4,
-    greenThreshold: 3,
-    amberThreshold: 2,
-    history: hist([1, 1, 1, 1, 1, 2]),
-    insight:
-      "Clients who became paying clients this period. Fewer than contracts won, because a second contract with an existing client is not a new client.",
-    sourceSystem: "BD submission - client register",
   },
   {
     ...base,
@@ -588,11 +530,13 @@ export function createDemoBdDraft(): BdReport {
         opportunity("Mvezo vegetable supply", "Mvezo Ventures", "2026-09-12", 260000, 35, "Proposal", "2026-10-02"),
         opportunity("KwaZulu dairy skills programme", "KwaZulu Dairy", "2026-09-25", 540000, 30, "Qualified", "2026-10-04"),
         opportunity("Nkosi kraal restock project", "Nkosi Livestock", "2026-06-10", 640000, 100, "Won", "2026-09-15", {
+          // Deprecated wonDate is kept only so the existing days-to-close KPI
+          // still works until that KPI is retired in the next phase.
           wonDate: "2026-09-15",
+          closeOutDate: "2026-09-15",
         }),
         opportunity("Drakensberg eco-tourism pilot", "Drakensberg Trails", "2026-05-20", 220000, 0, "Lost", "2026-08-30", {
-          lostDate: "2026-08-30",
-          lostReason: "Client withdrew the budget after their season closed.",
+          closeOutDate: "2026-08-30",
         }),
       ],
     },
@@ -614,56 +558,6 @@ export function createDemoBdDraft(): BdReport {
         win("Nkosi Livestock", "Kraal restock and handling training", "2026-09-15", 640000, "Agriculture"),
         win("AgriSETA", "Short-course delivery partnership", "2026-10-03", 310000, "Training"),
       ],
-    },
-    clients: {
-      ...report.clients,
-      clients: [
-        { id: did("client"), clientName: "Nkosi Livestock", awardDate: "2026-09-15", owner: "Thabo Molefe" },
-        { id: did("client"), clientName: "AgriSETA", awardDate: "2026-10-03", owner: "Thabo Molefe" },
-      ],
-    },
-    partnerships: {
-      ...report.partnerships,
-      partnerships: [
-        {
-          id: did("ptnr"),
-          partner: "AgriSETA",
-          partnershipType: "Sector education authority",
-          dateInitiated: "2026-03-10",
-          potentialValue: 1200000,
-          status: "Active",
-          owner: "Thabo Molefe",
-          notes: "",
-        },
-        {
-          id: did("ptnr"),
-          partner: "Waterfall Estate",
-          partnershipType: "Commercial landowner",
-          dateInitiated: "2026-09-22",
-          potentialValue: 180000,
-          status: "Discussion",
-          owner: "Thabo Molefe",
-          notes: "",
-        },
-        {
-          id: did("ptnr"),
-          partner: "Siyazisiza Co-operative",
-          partnershipType: "Farmer co-operative",
-          dateInitiated: "2026-08-05",
-          potentialValue: 450000,
-          status: "Proposal",
-          owner: "Thabo Molefe",
-          notes: "Awaiting the co-operative's board resolution.",
-        },
-      ],
-    },
-    commentary: {
-      ...report.commentary,
-      majorWins:
-        "Thornhill training contract signed at R850k and the AgriSETA short-course partnership awarded at R310k.",
-      pipelineConcerns:
-        "Siyazisiza enterprise support has had no activity since August and is now past the 30-day stall threshold.",
-      supportRequired: "Executive introduction to KwaZulu Dairy to move the skills programme past qualification.",
     },
     dataSource: { kind: "Manual Entry", enteredBy: "Thabo Molefe", enteredAt: "2026-10-06T08:15:00.000Z" },
   };

@@ -14,42 +14,33 @@ import type { Kpi } from "../../../types";
 import {
   BD_KPI_IDS,
   BD_SECTION_PURPOSE,
-  type BdClientsData,
-  type BdCommentaryData,
   type BdConfig,
   type BdLeadsData,
   type BdNewBusinessData,
   type BdOpportunitiesData,
-  type BdPartnershipsData,
   type BdProposalsData,
   type BdReport,
-  type ClientAcquired,
   type Lead,
   type NewBusiness,
   type Opportunity,
-  type Partnership,
   type Proposal,
 } from "../../../types/businessDevelopment";
 import {
-  blankClient,
   blankLead,
   blankNewBusiness,
   blankOpportunity,
-  blankPartnership,
   blankProposal,
 } from "../../../data/businessDevelopmentSeed";
 import {
   previewBdStatus,
-  summariseClients,
   summariseLeads,
   summariseNewBusiness,
   summariseOpportunities,
-  summarisePartnerships,
   summariseProposals,
 } from "../../../data/businessDevelopmentEngine";
 
 /**
- * The six Business Development registers plus the written commentary.
+ * The four Business Development registers.
  *
  * Same shape as the Marketing, Operations, Alumni and Academy sections: rows
  * are typed, every rate is derived from them and shown read-only beneath the
@@ -318,28 +309,28 @@ export function OpportunitySection({ report, data, onChange, kpis, config }: Sec
       report={report}
       notApplicable={data.notApplicable}
       onNotApplicable={(notApplicable) => onChange({ ...data, notApplicable })}
-      what="Opportunity reporting"
+      what="Active Project reporting"
       purpose={BD_SECTION_PURPOSE.opportunities}
     >
       <Fieldset
-        title="Opportunity register (typed)"
-        description="One row per deal. The pipeline value, the weighted value and the stall count are all calculated from these rows - the weighted value is never typed, it is value x probability."
+        title="Active Projects register (typed)"
+        description="One row per project; a client can have several projects. The active project value, the weighted value and the stall count are all calculated from these rows - the weighted value is never typed, it is value x probability."
       >
         <RecordTable<Opportunity>
           rows={data.opportunities}
           onUpdate={update}
           onRemove={(id) => onChange({ ...data, opportunities: data.opportunities.filter((r) => r.id !== id) })}
           onAdd={() => onChange({ ...data, opportunities: [...data.opportunities, { ...blankOpportunity(), id: uid() }] })}
-          addLabel="Add opportunity"
-          emptyText="No opportunities recorded yet."
+          addLabel="Add project"
+          emptyText="No projects recorded yet."
           columns={[
             {
               key: "opportunityName",
-              label: "Opportunity",
+              label: "Project name",
               required: true,
               render: (row, patch) => (
                 <TextField
-                  label="Opportunity"
+                  label="Project name"
                   value={row.opportunityName}
                   required
                   onChange={(v) => patch({ opportunityName: v } as never)}
@@ -356,11 +347,11 @@ export function OpportunitySection({ report, data, onChange, kpis, config }: Sec
             },
             {
               key: "dateCreated",
-              label: "Date created",
+              label: "Start date",
               required: true,
               render: (row, patch) => (
                 <TextField
-                  label="Date created"
+                  label="Start date"
                   type="date"
                   value={row.dateCreated}
                   required
@@ -431,43 +422,15 @@ export function OpportunitySection({ report, data, onChange, kpis, config }: Sec
               ),
             },
             {
-              key: "wonDate",
-              label: "Won date",
+              key: "closeOutDate",
+              label: "Close-out date",
               render: (row, patch) => (
                 <TextField
-                  label="Won date"
+                  label="Close-out date"
                   type="date"
-                  value={row.wonDate ?? ""}
-                  required={row.stage === "Won"}
-                  hint="Required when the stage is Won"
-                  onChange={(v) => patch({ wonDate: v } as never)}
-                />
-              ),
-            },
-            {
-              key: "lostDate",
-              label: "Lost date",
-              render: (row, patch) => (
-                <TextField
-                  label="Lost date"
-                  type="date"
-                  value={row.lostDate ?? ""}
-                  required={row.stage === "Lost"}
-                  hint="Required when the stage is Lost"
-                  onChange={(v) => patch({ lostDate: v } as never)}
-                />
-              ),
-            },
-            {
-              key: "lostReason",
-              label: "Lost reason",
-              render: (row, patch) => (
-                <TextField
-                  label="Lost reason"
-                  value={row.lostReason ?? ""}
-                  required={row.stage === "Lost"}
-                  hint="Required when the stage is Lost"
-                  onChange={(v) => patch({ lostReason: v } as never)}
+                  value={row.closeOutDate ?? ""}
+                  onChange={(v) => patch({ closeOutDate: v } as never)}
+                  hint="Optional. Once the project has reached its end."
                 />
               ),
             },
@@ -488,12 +451,12 @@ export function OpportunitySection({ report, data, onChange, kpis, config }: Sec
         onChange={(v) => onChange({ ...data, commentary: v })}
         hint="What changed this period, and why"
         rows={2}
-        placeholder="Which deals moved, which stalled, and what happens next"
+        placeholder="Which projects moved, which stalled, and what happens next"
       />
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Readout label="Open opportunities" value={num(summary?.active)} hint="Excludes Won and Lost" />
-        <Readout label="Pipeline value" value={money(summary?.pipelineValue)} />
+        <Readout label="Active projects" value={num(summary?.active)} hint="Excludes Won and Lost" />
+        <Readout label="Active project value" value={money(summary?.pipelineValue)} />
         <Readout label="Weighted pipeline" value={money(summary?.weightedPipelineValue)} hint="Value x probability" />
         <Readout label="Stalled" value={num(summary?.stalled)} hint={`${summary?.stalledThresholdDays ?? 30}-day threshold`} />
       </div>
@@ -512,22 +475,22 @@ export function OpportunitySection({ report, data, onChange, kpis, config }: Sec
           {
             kpi: kpis.find((k) => k.id === BD_KPI_IDS.activeOpportunities),
             value: summary?.active ?? null,
-            emptyNote: "No opportunities recorded.",
+            emptyNote: "No projects recorded.",
           },
           {
             kpi: kpis.find((k) => k.id === BD_KPI_IDS.pipelineValue),
             value: summary?.pipelineValue ?? null,
-            emptyNote: "No opportunities recorded.",
+            emptyNote: "No projects recorded.",
           },
           {
             kpi: kpis.find((k) => k.id === BD_KPI_IDS.weightedPipelineValue),
             value: summary?.weightedPipelineValue ?? null,
-            emptyNote: "No opportunities recorded.",
+            emptyNote: "No projects recorded.",
           },
           {
             kpi: kpis.find((k) => k.id === BD_KPI_IDS.opportunitiesStalled),
             value: summary?.stalled ?? null,
-            emptyNote: "No opportunities recorded.",
+            emptyNote: "No projects recorded.",
           },
           {
             kpi: kpis.find((k) => k.id === BD_KPI_IDS.avgDaysToClose),
@@ -866,272 +829,3 @@ export function NewBusinessSection({ report, data, onChange, kpis, config }: Sec
   );
 }
 
-// ---------------------------------------------------------------------------
-// Section 5 - Clients
-// ---------------------------------------------------------------------------
-
-export function ClientSection({ report, data, onChange, kpis }: SectionProps<BdClientsData>) {
-  const summary = summariseClients(report);
-  const update = (id: string, patch: Partial<ClientAcquired>) =>
-    onChange({ ...data, clients: data.clients.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
-
-  return (
-    <SectionShell
-      report={report}
-      notApplicable={data.notApplicable}
-      onNotApplicable={(notApplicable) => onChange({ ...data, notApplicable })}
-      what="Client reporting"
-      purpose={BD_SECTION_PURPOSE.clients}
-    >
-      <Fieldset
-        title="New client register (typed)"
-        description="Only clients who were not clients before. A second contract with an existing client belongs in New Business, not here - otherwise the client count inflates without anyone noticing."
-      >
-        <RecordTable<ClientAcquired>
-          rows={data.clients}
-          onUpdate={update}
-          onRemove={(id) => onChange({ ...data, clients: data.clients.filter((r) => r.id !== id) })}
-          onAdd={() => onChange({ ...data, clients: [...data.clients, { ...blankClient(), id: uid() }] })}
-          addLabel="Add client"
-          emptyText="No new clients recorded yet."
-          columns={[
-            {
-              key: "clientName",
-              label: "Client name",
-              required: true,
-              render: (row, patch) => (
-                <TextField
-                  label="Client name"
-                  value={row.clientName}
-                  required
-                  onChange={(v) => patch({ clientName: v } as never)}
-                />
-              ),
-            },
-            {
-              key: "awardDate",
-              label: "First award date",
-              required: true,
-              render: (row, patch) => (
-                <TextField
-                  label="First award date"
-                  type="date"
-                  value={row.awardDate}
-                  required
-                  onChange={(v) => patch({ awardDate: v } as never)}
-                />
-              ),
-            },
-            {
-              key: "owner",
-              label: "Owner",
-              render: (row, patch) => (
-                <TextField label="Owner" value={row.owner ?? ""} onChange={(v) => patch({ owner: v } as never)} />
-              ),
-            },
-          ]}
-        />
-      </Fieldset>
-
-      <TextArea
-        label="Section commentary"
-        value={data.commentary}
-        onChange={(v) => onChange({ ...data, commentary: v })}
-        hint="What changed this period, and why"
-        rows={2}
-        placeholder="Who the new clients are, and how they were won"
-      />
-
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Readout label="New clients" value={num(summary?.total)} />
-      </div>
-
-      <Preview
-        items={[
-          {
-            kpi: kpis.find((k) => k.id === BD_KPI_IDS.newClients),
-            value: summary?.total ?? null,
-            emptyNote: "No new clients recorded.",
-          },
-        ]}
-      />
-    </SectionShell>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Section 6 - Partnerships
-// ---------------------------------------------------------------------------
-
-export function PartnershipSection({ report, data, onChange, config }: SectionProps<BdPartnershipsData>) {
-  const summary = summarisePartnerships(report);
-  const update = (id: string, patch: Partial<Partnership>) =>
-    onChange({ ...data, partnerships: data.partnerships.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
-
-  return (
-    <SectionShell
-      report={report}
-      notApplicable={data.notApplicable}
-      onNotApplicable={(notApplicable) => onChange({ ...data, notApplicable })}
-      what="Partnership reporting"
-      purpose={BD_SECTION_PURPOSE.partnerships}
-    >
-      <Fieldset
-        title="Partnership register (typed)"
-        description="One row per partnership Buhle is pursuing or running. Potential value is what it could be worth, not revenue - it is never added to the pipeline figure."
-      >
-        <RecordTable<Partnership>
-          rows={data.partnerships}
-          onUpdate={update}
-          onRemove={(id) => onChange({ ...data, partnerships: data.partnerships.filter((r) => r.id !== id) })}
-          onAdd={() => onChange({ ...data, partnerships: [...data.partnerships, { ...blankPartnership(), id: uid() }] })}
-          addLabel="Add partnership"
-          emptyText="No partnerships recorded yet."
-          columns={[
-            {
-              key: "partner",
-              label: "Partner",
-              required: true,
-              render: (row, patch) => (
-                <TextField label="Partner" value={row.partner} required onChange={(v) => patch({ partner: v } as never)} />
-              ),
-            },
-            {
-              key: "partnershipType",
-              label: "Type",
-              render: (row, patch) => (
-                <TextField
-                  label="Type"
-                  value={row.partnershipType ?? ""}
-                  onChange={(v) => patch({ partnershipType: v } as never)}
-                />
-              ),
-            },
-            {
-              key: "dateInitiated",
-              label: "Date initiated",
-              required: true,
-              render: (row, patch) => (
-                <TextField
-                  label="Date initiated"
-                  type="date"
-                  value={row.dateInitiated}
-                  required
-                  onChange={(v) => patch({ dateInitiated: v } as never)}
-                />
-              ),
-            },
-            {
-              key: "status",
-              label: "Status",
-              required: true,
-              render: (row, patch) => (
-                <SelectField
-                  label="Status"
-                  value={row.status}
-                  options={config.partnershipStatuses as string[]}
-                  required
-                  onChange={(v) => patch({ status: v } as never)}
-                />
-              ),
-            },
-            {
-              key: "potentialValue",
-              label: "Potential value",
-              render: (row, patch) => (
-                <NumberField
-                  label="Potential value"
-                  prefix="R"
-                  value={row.potentialValue ?? null}
-                  onChange={(v) => patch({ potentialValue: v } as never)}
-                />
-              ),
-            },
-            {
-              key: "owner",
-              label: "Owner",
-              render: (row, patch) => (
-                <TextField label="Owner" value={row.owner} onChange={(v) => patch({ owner: v } as never)} />
-              ),
-            },
-            {
-              key: "outcome",
-              label: "Outcome",
-              render: (row, patch) => (
-                <TextField label="Outcome" value={row.outcome ?? ""} onChange={(v) => patch({ outcome: v } as never)} />
-              ),
-            },
-            {
-              key: "notes",
-              label: "Notes",
-              render: (row, patch) => (
-                <TextArea label="Notes" value={row.notes ?? ""} rows={1} onChange={(v) => patch({ notes: v } as never)} />
-              ),
-            },
-          ]}
-        />
-      </Fieldset>
-
-      <TextArea
-        label="Section commentary"
-        value={data.commentary}
-        onChange={(v) => onChange({ ...data, commentary: v })}
-        hint="What changed this period, and why"
-        rows={2}
-        placeholder="Which partnerships moved, and which lapsed"
-      />
-
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Readout label="Partnerships" value={num(summary?.total)} />
-        <Readout label="Active" value={num(summary?.active)} />
-        <Readout label="Potential value" value={money(summary?.potentialValue)} />
-      </div>
-    </SectionShell>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Section 7 - Commentary
-// ---------------------------------------------------------------------------
-
-const COMMENTARY_FIELDS: { key: keyof BdCommentaryData; label: string; hint: string }[] = [
-  { key: "keyOpportunities", label: "Key opportunities", hint: "The ones most likely to close next period" },
-  { key: "majorWins", label: "Major wins", hint: "What was won, and what made the difference" },
-  { key: "lostOpportunities", label: "Lost opportunities", hint: "What was lost, and the honest reason why" },
-  { key: "pipelineConcerns", label: "Pipeline concerns", hint: "Deals going cold, thin coverage, stalled work" },
-  { key: "clientConcerns", label: "Client concerns", hint: "Dissatisfaction, non-payment, silence" },
-  { key: "partnershipDevelopments", label: "Partnership developments", hint: "What moved with partners" },
-  { key: "keyAchievements", label: "Key achievements", hint: "Beyond the numbers on this form" },
-  { key: "supportRequired", label: "Support required", hint: "What the department needs from management" },
-  { key: "nextPriorities", label: "Next period priorities", hint: "What the team will work on next" },
-];
-
-export function CommentarySection({ report, data, onChange }: SectionProps<BdCommentaryData>) {
-  return (
-    <SectionShell
-      report={report}
-      notApplicable={data.notApplicable}
-      onNotApplicable={(notApplicable) => onChange({ ...data, notApplicable })}
-      what="Commentary"
-      purpose={BD_SECTION_PURPOSE.commentary}
-    >
-      <Fieldset
-        title="Written commentary"
-        description="The half of the submission no KPI can carry. Read above the figures in every board pack, so a thin month with a good reason and a thin month with no reason do not look the same."
-      >
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {COMMENTARY_FIELDS.map((field) => (
-            <TextArea
-              key={field.key}
-              label={field.label}
-              value={(data[field.key] as string) ?? ""}
-              onChange={(v) => onChange({ ...data, [field.key]: v })}
-              hint={field.hint}
-              rows={2}
-            />
-          ))}
-        </div>
-      </Fieldset>
-    </SectionShell>
-  );
-}

@@ -44,6 +44,7 @@ const KPI_DEPARTMENT_TABS: { label: string; department: Department | "all" }[] =
   { label: "Marketing", department: "Marketing" },
   { label: "Academy", department: "Academy" },
   { label: "Alumni", department: "Alumni" },
+  { label: "BD", department: "Business Development" },
 ];
 
 const evidenceStyles: Record<EvidenceStatus, string> = {

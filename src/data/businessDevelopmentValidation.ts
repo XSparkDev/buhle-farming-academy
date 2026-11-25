@@ -18,8 +18,8 @@ import {
  *
  * The contradictions this catches are the ones that would otherwise produce an
  * impossible rate or a false story: a proposal marked Won but flagged as not
- * won, an opportunity won before it was opened, more probability than 100,
- * a stalled deal whose "last activity" predates its creation.
+ * won, a project closed out before it started, more probability than 100,
+ * a stalled project whose "last activity" predates its creation.
  *
  * The general issues (reporting period, due date) sit outside the sections:
  * they are about the submission, not about any register.
@@ -158,18 +158,11 @@ function validateOpportunities(report: BdReport, options: ValidateBdOptions): Bd
       issues.push(inconsistent("opportunities", `${n} - Last activity date`, "Last activity date is in the future"));
     }
 
-    if (r.stage === "Won") {
-      if (isBlank(r.wonDate)) issues.push(missing("opportunities", `${n} - Won date`));
-      else if (isFuture(r.wonDate, today)) {
-        issues.push(inconsistent("opportunities", `${n} - Won date`, "Won date is in the future"));
-      }
-      if (r.wonDate && r.dateCreated && new Date(r.wonDate) < new Date(r.dateCreated)) {
-        issues.push(inconsistent("opportunities", `${n} - Won date`, "Won before the opportunity was created"));
-      }
+    if (r.closeOutDate && r.dateCreated && new Date(r.closeOutDate) < new Date(r.dateCreated)) {
+      issues.push(inconsistent("opportunities", `${n} - Close-out date`, "Close-out date is before the start date"));
     }
-    if (r.stage === "Lost") {
-      if (isBlank(r.lostDate)) issues.push(missing("opportunities", `${n} - Lost date`));
-      if (isBlank(r.lostReason)) issues.push(missing("opportunities", `${n} - Lost reason`));
+    if (r.closeOutDate && isFuture(r.closeOutDate, today)) {
+      issues.push(inconsistent("opportunities", `${n} - Close-out date`, "Close-out date is in the future"));
     }
   });
 
@@ -240,46 +233,6 @@ function validateNewBusiness(report: BdReport, options: ValidateBdOptions): BdVa
   return issues;
 }
 
-function validateClients(report: BdReport, options: ValidateBdOptions): BdValidationIssue[] {
-  const issues: BdValidationIssue[] = [];
-  const today = options.today ?? new Date();
-
-  report.clients.clients.forEach((r, i) => {
-    const n = `Client ${i + 1}`;
-    if (isBlank(r.clientName)) issues.push(missing("clients", `${n} - Client name`));
-    if (isBlank(r.awardDate)) issues.push(missing("clients", `${n} - Award date`));
-    else if (isFuture(r.awardDate, today)) {
-      issues.push(inconsistent("clients", `${n} - Award date`, "Award date is in the future"));
-    }
-  });
-
-  return issues;
-}
-
-function validatePartnerships(report: BdReport, options: ValidateBdOptions): BdValidationIssue[] {
-  const issues: BdValidationIssue[] = [];
-  const { config } = options;
-  const today = options.today ?? new Date();
-
-  report.partnerships.partnerships.forEach((r, i) => {
-    const n = `Partnership ${i + 1}`;
-    if (isBlank(r.partner)) issues.push(missing("partnerships", `${n} - Partner`));
-    if (isBlank(r.dateInitiated)) issues.push(missing("partnerships", `${n} - Date initiated`));
-    else if (isFuture(r.dateInitiated, today)) {
-      issues.push(inconsistent("partnerships", `${n} - Date initiated`, "Date initiated is in the future"));
-    }
-    if (isBlank(r.status)) issues.push(missing("partnerships", `${n} - Status`));
-    else if (!config.partnershipStatuses.includes(r.status)) {
-      issues.push(notApproved("partnerships", `${n} - Status`, r.status, "status"));
-    }
-    if (isNegative(r.potentialValue)) {
-      issues.push(inconsistent("partnerships", `${n} - Potential value`, "Potential value cannot be negative"));
-    }
-  });
-
-  return issues;
-}
-
 const SECTION_VALIDATORS: Record<
   BdSectionKey,
   (report: BdReport, options: ValidateBdOptions) => BdValidationIssue[]
@@ -288,11 +241,6 @@ const SECTION_VALIDATORS: Record<
   opportunities: validateOpportunities,
   proposals: validateProposals,
   newBusiness: validateNewBusiness,
-  clients: validateClients,
-  partnerships: validatePartnerships,
-  // The commentary is read, not calculated: nothing in it feeds a KPI, so an
-  // empty box is a thin submission rather than an invalid one.
-  commentary: () => [],
 };
 
 export function validateBdReport(report: BdReport, options: ValidateBdOptions): BdValidationResult {
@@ -315,19 +263,15 @@ export function validateBdReport(report: BdReport, options: ValidateBdOptions): 
     }
     const sectionIssues = SECTION_VALIDATORS[key](report, options);
     // An empty register that has not been marked Not Applicable is a gap, not
-    // a result: it blocks submission rather than quietly deriving nothing. The
-    // commentary is prose rather than a register, so it is exempt - an empty
-    // commentary box is a thin submission, not an invalid one.
-    if (key !== "commentary") {
-      const rows = (section as unknown as Record<string, unknown>)[key];
-      if (Array.isArray(rows) && rows.length === 0) {
-        sectionIssues.push({
-          section: key,
-          field: BD_SECTION_LABELS[key],
-          message: "No rows recorded. Add rows, or mark the section Not Applicable for this period.",
-          kind: "missing",
-        });
-      }
+    // a result: it blocks submission rather than quietly deriving nothing.
+    const rows = (section as unknown as Record<string, unknown>)[key];
+    if (Array.isArray(rows) && rows.length === 0) {
+      sectionIssues.push({
+        section: key,
+        field: BD_SECTION_LABELS[key],
+        message: "No rows recorded. Add rows, or mark the section Not Applicable for this period.",
+        kind: "missing",
+      });
     }
     bySection[key] = { state: sectionIssues.length > 0 ? "incomplete" : "complete", issues: sectionIssues };
     issues.push(...sectionIssues);

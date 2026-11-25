@@ -24,15 +24,7 @@ import {
   type BdSectionKey,
 } from "../../../types/businessDevelopment";
 import type { Kpi } from "../../../types";
-import {
-  ClientSection,
-  CommentarySection,
-  LeadSection,
-  NewBusinessSection,
-  OpportunitySection,
-  PartnershipSection,
-  ProposalSection,
-} from "./BdSections";
+import { LeadSection, NewBusinessSection, OpportunitySection, ProposalSection } from "./BdSections";
 
 type Step = BdSectionKey | "review";
 
@@ -57,7 +49,7 @@ const stateLabel: Record<string, string> = {
  * BUSINESS DEVELOPMENT DATA SUBMISSION - the BD side of the BD dashboard.
  * ============================================================================
  *
- * Shaped like the Marketing, Operations, Alumni and Academy submissions: seven
+ * Shaped like the Marketing, Operations, Alumni and Academy submissions: four
  * registers, a progress strip, a live Early Warning preview per section, a
  * review page, and one submit that validates, derives every BD KPI, evaluates
  * Early Warning and opens the next cycle. Nothing derived - not the win rate,
@@ -344,33 +336,6 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
                   report={working}
                   data={working.newBusiness}
                   onChange={(newBusiness) => update({ newBusiness })}
-                  kpis={kpis}
-                  config={bdConfig}
-                />
-              )}
-              {step === "clients" && (
-                <ClientSection
-                  report={working}
-                  data={working.clients}
-                  onChange={(clients) => update({ clients })}
-                  kpis={kpis}
-                  config={bdConfig}
-                />
-              )}
-              {step === "partnerships" && (
-                <PartnershipSection
-                  report={working}
-                  data={working.partnerships}
-                  onChange={(partnerships) => update({ partnerships })}
-                  kpis={kpis}
-                  config={bdConfig}
-                />
-              )}
-              {step === "commentary" && (
-                <CommentarySection
-                  report={working}
-                  data={working.commentary}
-                  onChange={(commentary) => update({ commentary })}
                   kpis={kpis}
                   config={bdConfig}
                 />

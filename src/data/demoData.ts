@@ -416,6 +416,26 @@ export const DEMO_RISKS: Risk[] = [
     status: "Resolved",
     resolutionDate: "2026-07-15",
   },
+  {
+    id: "risk-bd-awaiting-funding",
+    category: "Financial",
+    department: "Business Development",
+    name: "Projects awaiting funding too long",
+    description:
+      "Active projects have stayed in Awaiting funding beyond the configured limit. Consider moving this project back to Leads.",
+    kpiId: "bd-awaiting-funding-overdue",
+    currentValue: 1,
+    target: 0,
+    threshold: 0,
+    level: "amber",
+    dateDetected: "2026-10-01",
+    owner: "Business Development Manager",
+    recommendedAction: "Consider moving this project back to Leads.",
+    escalationLevel: "Department Manager",
+    status: "Active",
+    reportingPeriod: "October 2026",
+    origin: "performance",
+  },
 ];
 
 export const DEMO_ACTIONS: CorrectiveAction[] = [

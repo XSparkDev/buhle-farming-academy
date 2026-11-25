@@ -10,6 +10,8 @@ import {
   TextField,
 } from "../RegisterFields";
 import { NoDataNote, NotApplicableToggle, SourceTag, WarningPreview } from "../RegisterChrome";
+import { ProjectContactsEditor } from "./ProjectContactsEditor";
+import { ProjectReportingEditor } from "./ProjectReportingEditor";
 import type { Kpi } from "../../../types";
 import {
   BD_KPI_IDS,
@@ -32,6 +34,7 @@ import {
   blankProposal,
 } from "../../../data/businessDevelopmentSeed";
 import {
+  deriveClientList,
   previewBdStatus,
   summariseLeads,
   summariseNewBusiness,
@@ -64,15 +67,14 @@ const num = (v: number | null | undefined) =>
 
 const pct = (v: number | null | undefined) => (v === null || v === undefined ? "Not derived yet" : `${v.toFixed(1)}%`);
 
-const days = (v: number | null | undefined) =>
-  v === null || v === undefined ? "Not derivable yet" : `${Math.round(v)} days`;
-
 interface SectionProps<T> {
   report: BdReport;
   data: T;
   onChange: (data: T) => void;
   kpis: Kpi[];
   config: BdConfig;
+  /** Name of the signed-in user, used for in-session history entries. */
+  actor?: string;
 }
 
 function SectionShell({
@@ -286,19 +288,25 @@ export function LeadSection({ report, data, onChange, kpis, config }: SectionPro
 // Section 2 - Opportunities
 // ---------------------------------------------------------------------------
 
-export function OpportunitySection({ report, data, onChange, kpis, config }: SectionProps<BdOpportunitiesData>) {
+export function OpportunitySection({ report, data, onChange, kpis, config, actor = "Unknown" }: SectionProps<BdOpportunitiesData>) {
   const summary = summariseOpportunities(report, config);
-  // The weighted value is derived from value x probability, so it is rewritten
-  // alongside them rather than left to drift: a stale weighted value in the
-  // record would contradict what the engine calculates from the same row.
   const update = (id: string, patch: Partial<Opportunity>) =>
     onChange({
       ...data,
       opportunities: data.opportunities.map((r) => {
         if (r.id !== id) return r;
         const next = { ...r, ...patch };
-        if (next.estimatedValue !== null && next.probability !== null) {
-          next.weightedValue = Math.round(next.estimatedValue * (next.probability / 100));
+        if (patch.estimatedValue !== undefined && patch.estimatedValue !== r.estimatedValue) {
+          const existing =
+            r.valueHistory && r.valueHistory.length > 0
+              ? r.valueHistory
+              : r.estimatedValue !== null
+                ? [{ date: r.dateCreated, value: r.estimatedValue, changedBy: r.owner }]
+                : [];
+          next.valueHistory = [
+            ...existing,
+            { date: new Date().toISOString().slice(0, 10), value: patch.estimatedValue ?? 0, changedBy: actor },
+          ];
         }
         return next;
       }),
@@ -314,7 +322,7 @@ export function OpportunitySection({ report, data, onChange, kpis, config }: Sec
     >
       <Fieldset
         title="Active Projects register (typed)"
-        description="One row per project; a client can have several projects. The active project value, the weighted value and the stall count are all calculated from these rows - the weighted value is never typed, it is value x probability."
+        description="One row per project; a client can have several projects. The active project value and the stall count are calculated from these rows - no rate is typed here."
       >
         <RecordTable<Opportunity>
           rows={data.opportunities}
@@ -381,35 +389,32 @@ export function OpportunitySection({ report, data, onChange, kpis, config }: Sec
                   label="Estimated value"
                   prefix="R"
                   value={row.estimatedValue}
-                  required={row.stage !== "Won" && row.stage !== "Lost"}
+                  required={row.stage !== "Project close-out"}
                   onChange={(v) => patch({ estimatedValue: v } as never)}
                 />
               ),
             },
             {
-              key: "probability",
-              label: "Probability (%)",
+              key: "reporting",
+              label: "Reporting schedule",
               render: (row, patch) => (
-                <NumberField
-                  label="Probability"
-                  suffix="%"
-                  value={row.probability}
-                  required={row.stage !== "Won" && row.stage !== "Lost"}
-                  hint="0 - 100"
-                  onChange={(v) => patch({ probability: v } as never)}
+                <ProjectReportingEditor
+                  reporting={
+                    row.reporting ?? { frequency: config.reportFrequencies[0] ?? "Monthly", dueDates: [], submissions: [] }
+                  }
+                  frequencies={config.reportFrequencies}
+                  onChange={(reporting) => patch({ reporting } as never)}
                 />
               ),
             },
             {
-              key: "lastActivityDate",
-              label: "Last activity",
+              key: "contacts",
+              label: "Contact log",
               render: (row, patch) => (
-                <TextField
-                  label="Last activity"
-                  type="date"
-                  value={row.lastActivityDate ?? ""}
-                  onChange={(v) => patch({ lastActivityDate: v } as never)}
-                  hint="Drives the stall count."
+                <ProjectContactsEditor
+                  contacts={row.contacts ?? []}
+                  channels={config.contactChannels}
+                  onChange={(contacts) => patch({ contacts } as never)}
                 />
               ),
             },
@@ -419,6 +424,27 @@ export function OpportunitySection({ report, data, onChange, kpis, config }: Sec
               required: true,
               render: (row, patch) => (
                 <TextField label="Owner" value={row.owner} required onChange={(v) => patch({ owner: v } as never)} />
+              ),
+            },
+            {
+              key: "valueHistory",
+              label: "Value history",
+              render: (row) => (
+                <div className="flex flex-col gap-1 rounded-xl bg-ink/[0.03] px-2 py-1.5">
+                  <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">
+                    Value history
+                  </span>
+                  {(row.valueHistory ?? []).length === 0 ? (
+                    <span className="text-[11px] text-ink-soft/50">No changes recorded.</span>
+                  ) : (
+                    (row.valueHistory ?? []).map((change, i) => (
+                      <span key={i} className="text-[11px] text-ink-soft/70">
+                        R{change.value.toLocaleString("en-ZA")} · {change.changedBy} · {change.date}
+                      </span>
+                    ))
+                  )}
+                  <span className="text-[10px] text-ink-soft/40">Kept for this demo session only.</span>
+                </div>
               ),
             },
             {
@@ -455,18 +481,22 @@ export function OpportunitySection({ report, data, onChange, kpis, config }: Sec
       />
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Readout label="Active projects" value={num(summary?.active)} hint="Excludes Won and Lost" />
+        <Readout label="Active projects" value={num(summary?.active)} hint="Excludes Project close-out" />
         <Readout label="Active project value" value={money(summary?.pipelineValue)} />
-        <Readout label="Weighted pipeline" value={money(summary?.weightedPipelineValue)} hint="Value x probability" />
-        <Readout label="Stalled" value={num(summary?.stalled)} hint={`${summary?.stalledThresholdDays ?? 30}-day threshold`} />
-      </div>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Readout label="Won" value={num(summary?.won)} />
-        <Readout label="Lost" value={num(summary?.lost)} />
-        <Readout label="Average days to close" value={days(summary?.avgDaysToClose)} hint="Won opportunities only" />
+        <Readout label="Projects below minimum contact" value={num(summary?.stalled)} />
         <Readout
-          label="Win rate"
-          value={pct(summary && summary.total > 0 ? (summary.won / summary.total) * 100 : null)}
+          label="Awaiting funding too long"
+          value={num(summary?.awaitingFundingOverdue)}
+          hint={`Older than ${summary?.awaitingFundingMaxDays ?? 180} days`}
+        />
+        <Readout label="Closed out" value={num(summary?.closed)} />
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <Readout
+          label="Reports on time / due"
+          value={`${num(summary?.reportsOnTime)} / ${num(summary?.reportsDue)}`}
+          hint="Expected reports from each project's frequency over its span"
         />
       </div>
 
@@ -483,22 +513,53 @@ export function OpportunitySection({ report, data, onChange, kpis, config }: Sec
             emptyNote: "No projects recorded.",
           },
           {
-            kpi: kpis.find((k) => k.id === BD_KPI_IDS.weightedPipelineValue),
-            value: summary?.weightedPipelineValue ?? null,
-            emptyNote: "No projects recorded.",
-          },
-          {
             kpi: kpis.find((k) => k.id === BD_KPI_IDS.opportunitiesStalled),
             value: summary?.stalled ?? null,
             emptyNote: "No projects recorded.",
           },
           {
-            kpi: kpis.find((k) => k.id === BD_KPI_IDS.avgDaysToClose),
-            value: summary?.avgDaysToClose ?? null,
-            emptyNote: "No opportunity has been won yet.",
+            kpi: kpis.find((k) => k.id === BD_KPI_IDS.awaitingFundingOverdue),
+            value: summary?.awaitingFundingOverdue ?? null,
+            emptyNote: "No projects recorded.",
           },
         ]}
       />
+
+      <Fieldset
+        title="Client list (derived from active projects)"
+        description="One row per client, even where the client has several projects. Closed-out projects are excluded."
+      >
+        {deriveClientList(report).length === 0 ? (
+          <p className="text-xs text-ink-soft/50">No active projects to list.</p>
+        ) : (
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-ink/10 text-ink-soft/50">
+              <tr>
+                <th className="py-1.5 font-medium">Client</th>
+                <th className="py-1.5 font-medium">Projects</th>
+                <th className="py-1.5 font-medium">Project value</th>
+              </tr>
+            </thead>
+            <tbody>
+              {deriveClientList(report).map((client) => (
+                <tr key={client.client} className="border-b border-ink/5 last:border-0">
+                  <td className="py-1.5 text-ink-soft/80">{client.client}</td>
+                  <td className="py-1.5 text-ink-soft/70">{client.projects}</td>
+                  <td className="py-1.5 text-ink-soft/70">{money(client.totalValue)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </Fieldset>
+
+      <div className="rounded-2xl border border-dashed border-ink/20 bg-white/40 p-4">
+        <p className="text-sm font-semibold text-ink">Project Tracker (coming soon)</p>
+        <p className="mt-1 text-xs leading-relaxed text-ink-soft/50">
+          Per-project health tracking, including contracted against recruited beneficiaries, will be added once the
+          requirements are confirmed. Nothing here is derived from a placeholder.
+        </p>
+      </div>
     </SectionShell>
   );
 }

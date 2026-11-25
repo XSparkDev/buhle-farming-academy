@@ -283,6 +283,9 @@ export interface DataStoreValue {
    *  vocabulary the validation checks against. A cadence change moves the open
    *  Marketing cycle with it, as it does for every other department. */
   updateMarketingConfig: (updates: Partial<MarketingConfig>) => void;
+  /** Applies BD configuration: cadence, lead next actions, contact channels,
+   *  reporting frequencies and the two warning thresholds. */
+  updateBdConfig: (updates: Partial<BdConfig>) => void;
   /** Saves Marketing register progress without submitting, and without touching
    *  KPIs or Early Warning. */
   saveMarketingDraft: (report: MarketingReport, actor: string) => void;
@@ -504,7 +507,7 @@ export function DataStoreProvider({ children }: { children: ReactNode }) {
   // Seeded with a demo draft for the open BD cycle, so the submission opens
   // with sample rows. A draft never counts towards the KPIs.
   const [bdReports, setBdReports] = useState<BdReport[]>(() => [createDemoBdDraft()]);
-  const bdConfig = DEFAULT_BD_CONFIG;
+  const [bdConfig, setBdConfig] = useState<BdConfig>(DEFAULT_BD_CONFIG);
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [auditLog, setAuditLog] = useState<AuditEntry[]>([]);
 
@@ -1253,6 +1256,36 @@ export function DataStoreProvider({ children }: { children: ReactNode }) {
             "marketing_config_updated",
             "Marketing",
             `Marketing configuration updated: ${Object.keys(updates).join(", ")}.`,
+            Object.fromEntries(
+              Object.entries(updates).map(([k, v]) => [
+                k,
+                Array.isArray(v) ? v.join(", ") || "(emptied)" : String(v),
+              ])
+            )
+          ),
+        ]);
+      },
+      updateBdConfig: (updates: Partial<BdConfig>) => {
+        setBdConfig((prev) => ({ ...prev, ...updates }));
+
+        if (updates.reportingFrequency) {
+          const frequency = updates.reportingFrequency;
+          setCycles((prev) =>
+            prev.map((c) =>
+              c.department === "Business Development" && !["Closed", "Accepted"].includes(c.status)
+                ? { ...c, frequency }
+                : c
+            )
+          );
+        }
+
+        setAuditLog((prev) => [
+          ...prev,
+          auditEntry(
+            "Administrator",
+            "bd_config_updated",
+            "Business Development",
+            `BD configuration updated: ${Object.keys(updates).join(", ")}.`,
             Object.fromEntries(
               Object.entries(updates).map(([k, v]) => [
                 k,

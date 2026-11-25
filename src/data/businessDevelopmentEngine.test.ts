@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { bdKpisNeedingExplanation, computeBdKpis, previewBdStatus, summariseOpportunities } from "./businessDevelopmentEngine";
+import { bdKpisNeedingExplanation, computeBdKpis, deriveClientList, expectedReports, previewBdStatus, summariseOpportunities } from "./businessDevelopmentEngine";
 import { validateBdReport } from "./businessDevelopmentValidation";
+import { reconcileRiskForKpi } from "./ewsEngine";
+import { DEMO_RISKS } from "./demoData";
 import {
   BD_SUBMISSION_KPIS,
   DEFAULT_BD_CONFIG,
+  blankOpportunity,
   createBlankBdReport,
   createDemoBdDraft,
 } from "./businessDevelopmentSeed";
@@ -39,10 +42,8 @@ describe("Business Development demo draft", () => {
     expect(valueOf(draft, BD_KPI_IDS.leadToOpportunityConversion)).toBe(33.3); // 2 converted of 6
     expect(valueOf(draft, BD_KPI_IDS.activeOpportunities)).toBe(7); // 9 rows, 1 Won + 1 Lost
     expect(valueOf(draft, BD_KPI_IDS.pipelineValue)).toBe(3800000);
-    expect(valueOf(draft, BD_KPI_IDS.weightedPipelineValue)).toBe(1575000); // value x probability
-    expect(valueOf(draft, BD_KPI_IDS.opportunitiesStalled)).toBe(1); // 30-day threshold
-    expect(valueOf(draft, BD_KPI_IDS.avgDaysToClose)).toBe(97); // won only, 10 Jun -> 15 Sep
-    expect(valueOf(draft, BD_KPI_IDS.opportunityConversionRate)).toBe(11.1); // 1 won of 9 opened
+    expect(valueOf(draft, BD_KPI_IDS.opportunitiesStalled)).toBe(1); // below minimum contact
+    expect(valueOf(draft, BD_KPI_IDS.awaitingFundingOverdue)).toBe(0); // 180-day limit
     expect(valueOf(draft, BD_KPI_IDS.proposalsSubmitted)).toBe(5);
     expect(valueOf(draft, BD_KPI_IDS.proposalWinRate)).toBe(50); // 1 of 2 decided
     expect(valueOf(draft, BD_KPI_IDS.proposalConversionRate)).toBe(20); // 1 of 5 sent
@@ -88,24 +89,72 @@ describe("Business Development engine rules", () => {
     expect(skipped?.detail).toMatch(/divide by zero/);
   });
 
-  it("measures stall against the configured threshold, not a hard-coded one", () => {
-    const config: BdConfig = { ...DEFAULT_BD_CONFIG, stalledThresholdDays: 30 };
+  it("derives a client list that groups several projects under one client", () => {
+    const report = blank();
+    const project = { ...blankOpportunity(), client: "Thornhill Agri Services", stage: "Implementation" as const, estimatedValue: 100000 };
+    report.opportunities.opportunities = [
+      { ...project, id: "a" },
+      { ...project, id: "b", estimatedValue: 50000 },
+      { ...project, id: "c", stage: "Project close-out" },
+    ];
+    const list = deriveClientList(report);
+    expect(list).toHaveLength(1);
+    expect(list[0]).toEqual({ client: "Thornhill Agri Services", projects: 2, totalValue: 150000 });
+  });
+
+  it("counts projects awaiting funding beyond the configured limit", () => {
+    const draft = createDemoBdDraft();
+    const config: BdConfig = { ...DEFAULT_BD_CONFIG, awaitingFundingMaxDays: 60 };
+    expect(compute(draft, config).entries.find((e) => e.kpiId === BD_KPI_IDS.awaitingFundingOverdue)?.value).toBe(1);
+  });
+
+  it("keeps the seeded warning's recommended action when EWS reconciles the KPI", () => {
+    const kpi = { ...BD_SUBMISSION_KPIS.find((k) => k.id === BD_KPI_IDS.awaitingFundingOverdue)!, currentValue: 2 };
+    const { risks } = reconcileRiskForKpi(kpi, "amber", DEMO_RISKS);
+    const risk = risks.find((r) => r.kpiId === kpi.id);
+    expect(risk?.recommendedAction).toBe("Consider moving this project back to Leads.");
+  });
+
+  it("computes expected reports from a project's frequency and span", () => {
+    const project = {
+      ...blankOpportunity(),
+      dateCreated: "2026-01-01",
+      reporting: { frequency: "Quarterly", dueDates: [], submissions: [] },
+    };
+    expect(expectedReports(project, new Date("2026-07-01"))).toBe(2);
+
+    const monthly = { ...project, reporting: { frequency: "Monthly", dueDates: [], submissions: [] } };
+    expect(expectedReports(monthly, new Date("2026-07-01"))).toBe(6);
+  });
+
+  it("counts projects below the configured minimum contact in the last 90 days", () => {
+    const config: BdConfig = { ...DEFAULT_BD_CONFIG, minContactsPerQuarter: 4 };
     const report = blank();
     const base = {
       estimatedValue: 100000,
-      probability: 50,
-      weightedValue: 50000,
-      stage: "Qualified" as const,
+      stage: "Implementation" as const,
       owner: "Thabo Molefe",
       dateCreated: "2026-06-01",
     };
+    const contact = (date: string) => ({ date, channel: "Email" });
     report.opportunities.opportunities = [
-      { ...base, id: "o1", opportunityName: "A", client: "A", lastActivityDate: "2026-09-01" }, // 36 days
-      { ...base, id: "o2", opportunityName: "B", client: "B", lastActivityDate: "2026-10-05" }, // 2 days
+      { ...base, id: "o1", opportunityName: "A", client: "A", contacts: [contact("2026-09-01")] },
+      {
+        ...base,
+        id: "o2",
+        opportunityName: "B",
+        client: "B",
+        contacts: [
+          contact("2026-10-05"),
+          contact("2026-10-04"),
+          contact("2026-10-03"),
+          contact("2026-10-02"),
+        ],
+      },
     ];
     expect(summariseOpportunities(report, config, TODAY)!.stalled).toBe(1);
 
-    const lenient: BdConfig = { ...config, stalledThresholdDays: 60 };
+    const lenient: BdConfig = { ...config, minContactsPerQuarter: 1 };
     expect(summariseOpportunities(report, lenient, TODAY)!.stalled).toBe(0);
   });
 
@@ -160,11 +209,11 @@ describe("Business Development validation", () => {
     expect(result.issues.some((i) => i.message.includes("Status is Won"))).toBe(true);
   });
 
-  it("refuses a probability outside 0 - 100", () => {
+  it("ignores the deprecated probability field on older drafts", () => {
     const report = createDemoBdDraft();
     report.opportunities.opportunities[0] = { ...report.opportunities.opportunities[0], probability: 140 };
     const result = validateBdReport(report, { config: DEFAULT_BD_CONFIG, today: TODAY });
-    expect(result.issues.some((i) => i.message.includes("between 0 and 100"))).toBe(true);
+    expect(result.valid).toBe(true);
   });
 
   it("refuses an unapproved stage rather than silently dropping the record", () => {
@@ -175,6 +224,40 @@ describe("Business Development validation", () => {
     };
     const result = validateBdReport(report, { config: DEFAULT_BD_CONFIG, today: TODAY });
     expect(result.issues.some((i) => i.message.includes("not an approved stage"))).toBe(true);
+  });
+
+  it("refuses an unapproved reporting frequency", () => {
+    const report = createDemoBdDraft();
+    const project = report.opportunities.opportunities[0];
+    report.opportunities.opportunities = report.opportunities.opportunities.map((o) =>
+      o.id === project.id
+        ? { ...o, reporting: { frequency: "Fortnightly", dueDates: [], submissions: [] } }
+        : o
+    );
+    const result = validateBdReport(report, { config: DEFAULT_BD_CONFIG, today: TODAY });
+    expect(result.issues.some((i) => /not an approved report frequency/i.test(i.message))).toBe(true);
+  });
+
+  it("refuses a contact logged on an unapproved channel", () => {
+    const report = createDemoBdDraft();
+    const project = report.opportunities.opportunities[0];
+    report.opportunities.opportunities = report.opportunities.opportunities.map((o) =>
+      o.id === project.id ? { ...o, contacts: [{ date: "2026-10-01", channel: "Carrier pigeon" }] } : o
+    );
+    const result = validateBdReport(report, { config: DEFAULT_BD_CONFIG, today: TODAY });
+    expect(result.issues.some((i) => /not an approved contact channel/i.test(i.message))).toBe(true);
+  });
+
+  it("refuses a negative value in the in-session value history", () => {
+    const report = createDemoBdDraft();
+    const project = report.opportunities.opportunities[0];
+    report.opportunities.opportunities = report.opportunities.opportunities.map((o) =>
+      o.id === project.id
+        ? { ...o, valueHistory: [{ date: "2026-09-01", value: -100, changedBy: "Thabo Molefe" }] }
+        : o
+    );
+    const result = validateBdReport(report, { config: DEFAULT_BD_CONFIG, today: TODAY });
+    expect(result.issues.some((i) => /Value history/i.test(i.field))).toBe(true);
   });
 
   it("refuses a project closed out before it started", () => {

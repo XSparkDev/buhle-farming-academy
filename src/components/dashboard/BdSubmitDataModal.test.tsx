@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useEffect } from "react";
 import { MemoryRouter } from "react-router-dom";
@@ -47,6 +47,14 @@ beforeEach(() => {
 });
 
 describe("Business Development dashboard", () => {
+  it("lets Administration change BD configuration used by validation and the engine", () => {
+    renderPage();
+    act(() => currentStore.updateBdConfig({ minContactsPerQuarter: 6, contactChannels: ["Email"] }));
+    expect(currentStore.bdConfig.minContactsPerQuarter).toBe(6);
+    expect(currentStore.bdConfig.contactChannels).toEqual(["Email"]);
+    expect(currentStore.auditLog.some((entry) => entry.action === "bd_config_updated")).toBe(true);
+  });
+
   it("shows the BD KPIs and the health block, not an empty page", () => {
     renderPage();
     expect(screen.getByRole("heading", { level: 1, name: "Business Development" })).not.toBeNull();

@@ -121,42 +121,53 @@ function validateOpportunities(report: BdReport, options: ValidateBdOptions): Bd
       issues.push(notApproved("opportunities", `${n} - Stage`, r.stage, "stage"));
     }
 
-    const open = r.stage !== "Won" && r.stage !== "Lost";
+    const open = r.stage !== "Project close-out";
     if (r.estimatedValue === null && open) {
       issues.push(missing("opportunities", `${n} - Estimated value`));
     }
     if (isNegative(r.estimatedValue)) {
       issues.push(inconsistent("opportunities", `${n} - Estimated value`, "Estimated value cannot be negative"));
     }
-    if (open && r.probability === null) issues.push(missing("opportunities", `${n} - Probability`));
-    if (r.probability !== null && (r.probability < 0 || r.probability > 100)) {
-      issues.push(inconsistent("opportunities", `${n} - Probability`, "Probability must be between 0 and 100"));
-    }
-
-    // The weighted value is derived, so a typed one must agree with what the
-    // engine will calculate - otherwise the review page and the KPI would
-    // quote different numbers from the same row.
-    if (r.estimatedValue !== null && r.probability !== null && r.weightedValue !== null) {
-      const expected = Math.round(r.estimatedValue * (r.probability / 100));
-      if (Math.abs(expected - r.weightedValue) > 1) {
+    (r.valueHistory ?? []).forEach((change, i) => {
+      if (isNegative(change.value)) {
         issues.push(
-          inconsistent(
-            "opportunities",
-            `${n} - Weighted value`,
-            `Weighted value R${r.weightedValue.toLocaleString()} does not match value x probability (R${expected.toLocaleString()})`
-          )
+          inconsistent("opportunities", `${n} - Value history ${i + 1}`, "A recorded project value cannot be negative")
         );
       }
+      if (isFuture(change.date, today)) {
+        issues.push(inconsistent("opportunities", `${n} - Value history ${i + 1}`, "Value history date is in the future"));
+      }
+    });
+    if (r.reporting) {
+      if (isBlank(r.reporting.frequency)) {
+        issues.push(missing("opportunities", `${n} - Reporting frequency`));
+      } else if (!config.reportFrequencies.includes(r.reporting.frequency)) {
+        issues.push(notApproved("opportunities", `${n} - Reporting frequency`, r.reporting.frequency, "report frequency"));
+      }
+      r.reporting.dueDates.forEach((date, i) => {
+        if (isBlank(date)) issues.push(missing("opportunities", `${n} - Report due date ${i + 1}`));
+        else if (isFuture(date, today)) {
+          issues.push(inconsistent("opportunities", `${n} - Report due date ${i + 1}`, "Report due date is in the future"));
+        }
+      });
+      r.reporting.submissions.forEach((submission, i) => {
+        if (isBlank(submission.dueDate)) {
+          issues.push(missing("opportunities", `${n} - Report submission ${i + 1} due date`));
+        }
+      });
     }
 
-    if (r.lastActivityDate && r.dateCreated && new Date(r.lastActivityDate) < new Date(r.dateCreated)) {
-      issues.push(
-        inconsistent("opportunities", `${n} - Last activity date`, "Last activity is dated before the opportunity was created")
-      );
-    }
-    if (r.lastActivityDate && isFuture(r.lastActivityDate, today)) {
-      issues.push(inconsistent("opportunities", `${n} - Last activity date`, "Last activity date is in the future"));
-    }
+    (r.contacts ?? []).forEach((contact, i) => {
+      const label = `${n} - Contact ${i + 1}`;
+      if (isBlank(contact.date)) issues.push(missing("opportunities", `${label} - Date`));
+      else if (isFuture(contact.date, today)) {
+        issues.push(inconsistent("opportunities", `${label} - Date`, "Contact date is in the future"));
+      }
+      if (isBlank(contact.channel)) issues.push(missing("opportunities", `${label} - Channel`));
+      else if (!config.contactChannels.includes(contact.channel)) {
+        issues.push(notApproved("opportunities", `${label} - Channel`, contact.channel, "contact channel"));
+      }
+    });
 
     if (r.closeOutDate && r.dateCreated && new Date(r.closeOutDate) < new Date(r.dateCreated)) {
       issues.push(inconsistent("opportunities", `${n} - Close-out date`, "Close-out date is before the start date"));

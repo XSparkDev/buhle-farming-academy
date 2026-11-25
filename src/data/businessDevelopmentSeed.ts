@@ -39,13 +39,10 @@ export const DEFAULT_LEAD_SOURCES = [
 export const DEFAULT_LEAD_STATUSES = ["New", "Contacted", "Qualified", "Converted", "Closed - Lost"] as const;
 
 export const DEFAULT_OPPORTUNITY_STAGES = [
-  "Lead",
-  "Qualified",
-  "Opportunity",
-  "Proposal",
-  "Negotiation",
-  "Won",
-  "Lost",
+  "Awaiting funding",
+  "Implementation",
+  "Maintenance",
+  "Project close-out",
 ] as const satisfies readonly OpportunityStage[];
 
 export const DEFAULT_PROPOSAL_STATUSES = [
@@ -72,6 +69,16 @@ export const DEFAULT_OPPORTUNITY_TYPES = ["New business", "Upsell", "Renewal", "
 
 export const DEFAULT_BUSINESS_CATEGORIES = ["Agriculture", "Training", "Consultancy", "Other"] as const;
 
+export const DEFAULT_NEXT_ACTIONS = ["Meeting 1", "Meeting 2", "Meeting 3", "Proposal"] as const;
+
+export const DEFAULT_CONTACT_CHANNELS = ["Email", "Phone call", "WhatsApp", "Meeting", "Other"] as const;
+
+export const DEFAULT_REPORT_FREQUENCIES = ["Monthly", "Quarterly", "Six-monthly", "Annually"] as const;
+
+export const DEFAULT_MIN_CONTACTS_PER_QUARTER = 4;
+
+export const DEFAULT_AWAITING_FUNDING_MAX_DAYS = 180;
+
 export const DEFAULT_BD_CONFIG: BdConfig = {
   leadSources: [...DEFAULT_LEAD_SOURCES],
   leadStatuses: [...DEFAULT_LEAD_STATUSES],
@@ -83,7 +90,11 @@ export const DEFAULT_BD_CONFIG: BdConfig = {
   // Monthly: BD reviews its pipeline every month, and a quarter of pipeline
   // movement is three months of stall the dashboard never sees.
   reportingFrequency: "Monthly",
-  stalledThresholdDays: 30,
+  nextActions: [...DEFAULT_NEXT_ACTIONS],
+  contactChannels: [...DEFAULT_CONTACT_CHANNELS],
+  reportFrequencies: [...DEFAULT_REPORT_FREQUENCIES],
+  minContactsPerQuarter: DEFAULT_MIN_CONTACTS_PER_QUARTER,
+  awaitingFundingMaxDays: DEFAULT_AWAITING_FUNDING_MAX_DAYS,
   greenTargetOverride: null,
 };
 
@@ -115,12 +126,12 @@ export const blankOpportunity = (): Opportunity => ({
   source: "Direct enquiry",
   opportunityType: "New business",
   estimatedValue: null,
-  probability: null,
-  weightedValue: null,
-  stage: "Lead",
+  valueHistory: [],
+  stage: "Awaiting funding",
+  reporting: { frequency: "Monthly", dueDates: [], submissions: [] },
   expectedCloseDate: "",
   owner: "",
-  lastActivityDate: "",
+  contacts: [],
   nextAction: "",
   nextActionDate: "",
   notes: "",
@@ -198,10 +209,10 @@ const base = {
  * month so the dashboard has a position to show. Every figure is recalculated
  * from the four registers the moment a BD submission lands.
  *
- * Thresholds are PROPOSED starting points, not Board-approved. The five
- * conversion and turnaround figures ship with no threshold at all and report
- * "threshold not set" rather than an invented verdict: nobody has approved a
- * win-rate target for Buhle yet, and inventing one would manufacture a colour.
+ * Thresholds are PROPOSED starting points, not Board-approved. The conversion
+ * figures ship with no threshold at all and report "threshold not set" rather
+ * than an invented verdict: nobody has approved a target for Buhle yet, and
+ * inventing one would manufacture a colour.
  */
 export const BD_SUBMISSION_KPIS: Kpi[] = [
   {
@@ -216,13 +227,13 @@ export const BD_SUBMISSION_KPIS: Kpi[] = [
     amberThreshold: 8,
     history: hist([4, 5, 5, 6, 6, 7]),
     insight:
-      "Deals open in the pipeline - every stage except Won or Lost. Derived from the opportunity register, so a deal nobody closed is still counted.",
+      "Projects that have not reached Project close-out. Derived from the project register, so a project nobody has closed is still counted.",
     sourceSystem: "BD submission - opportunity register",
   },
   {
     ...base,
     id: BD_KPI_IDS.pipelineValue,
-    name: "Pipeline Value",
+    name: "Active Project Value",
     unit: "currency",
     currentValue: 3800000,
     previousValue: 3150000,
@@ -231,22 +242,7 @@ export const BD_SUBMISSION_KPIS: Kpi[] = [
     amberThreshold: 1800000,
     history: hist([2100000, 2450000, 2600000, 2900000, 3150000, 3800000]),
     insight:
-      "Sum of the estimated value of every open opportunity. Unweighted: it says what the pipeline is worth if everything in it closes.",
-    sourceSystem: "BD submission - opportunity register",
-  },
-  {
-    ...base,
-    id: BD_KPI_IDS.weightedPipelineValue,
-    name: "Weighted Pipeline Value",
-    unit: "currency",
-    currentValue: 1575000,
-    previousValue: 1340000,
-    target: 1500000,
-    greenThreshold: 1200000,
-    amberThreshold: 900000,
-    history: hist([840000, 960000, 1040000, 1180000, 1340000, 1575000]),
-    insight:
-      "Each open opportunity's value multiplied by its probability. The honest version of the pipeline figure, because it charges each deal for how unlikely it is.",
+      "Sum of the project value of every project not yet at Project close-out. It says what the active portfolio is worth if everything in it proceeds.",
     sourceSystem: "BD submission - opportunity register",
   },
   {
@@ -309,23 +305,8 @@ export const BD_SUBMISSION_KPIS: Kpi[] = [
   },
   {
     ...base,
-    id: BD_KPI_IDS.opportunityConversionRate,
-    name: "Opportunity Win Rate",
-    unit: "percent",
-    currentValue: 11.1,
-    previousValue: 9.1,
-    target: 0,
-    greenThreshold: null,
-    amberThreshold: null,
-    history: hist([8.3, 9.1, 9.5, 9.1, 9.1, 11.1]),
-    insight:
-      "Opportunities won out of every opportunity opened, however old. No approved target yet, so this is monitored rather than graded.",
-    sourceSystem: "BD submission - opportunity register",
-  },
-  {
-    ...base,
     id: BD_KPI_IDS.leadToOpportunityConversion,
-    name: "Lead-to-Opportunity Conversion",
+    name: "Lead Conversion",
     unit: "percent",
     currentValue: 33.3,
     previousValue: 28.6,
@@ -367,8 +348,24 @@ export const BD_SUBMISSION_KPIS: Kpi[] = [
   },
   {
     ...base,
+    id: BD_KPI_IDS.awaitingFundingOverdue,
+    name: "Projects awaiting funding too long",
+    unit: "count",
+    currentValue: 1,
+    previousValue: 0,
+    target: 0,
+    greenThreshold: null,
+    amberThreshold: null,
+    lowerIsBetter: true,
+    history: hist([0, 0, 1, 1, 0, 1]),
+    insight:
+      "Active projects still in Awaiting funding beyond the configured limit. Consider moving this project back to Leads. No approved threshold yet, so this is monitored rather than graded.",
+    sourceSystem: "BD submission - active project register",
+  },
+  {
+    ...base,
     id: BD_KPI_IDS.opportunitiesStalled,
-    name: "Opportunities Stalled",
+    name: "Projects Below Minimum Contact",
     unit: "count",
     currentValue: 1,
     previousValue: 2,
@@ -378,23 +375,7 @@ export const BD_SUBMISSION_KPIS: Kpi[] = [
     lowerIsBetter: true,
     history: hist([4, 3, 3, 2, 2, 1]),
     insight:
-      "Open opportunities with no recorded activity for more than the configured threshold (30 days). Lower is better: a stalled deal is a deal nobody is working.",
-    sourceSystem: "BD submission - opportunity register",
-  },
-  {
-    ...base,
-    id: BD_KPI_IDS.avgDaysToClose,
-    name: "Average Days to Close",
-    unit: "days",
-    currentValue: 97,
-    previousValue: 104,
-    target: 0,
-    greenThreshold: null,
-    amberThreshold: null,
-    lowerIsBetter: true,
-    history: hist([118, 112, 109, 106, 104, 97]),
-    insight:
-      "Average days from opening an opportunity to it being won. Derived only from opportunities that were actually won. No approved target yet.",
+      "Active projects with fewer than the configured minimum contacts in the last 90 days. Lower is better: a project nobody has contacted is a project nobody is working.",
     sourceSystem: "BD submission - opportunity register",
   },
 ];
@@ -434,7 +415,7 @@ const opportunity = (
   client: string,
   dateCreated: string,
   estimatedValue: number,
-  probability: number,
+  _probability: number,
   stage: OpportunityStage,
   lastActivityDate: string,
   extra: Partial<Opportunity> = {}
@@ -444,10 +425,13 @@ const opportunity = (
   client,
   dateCreated,
   estimatedValue,
-  probability,
-  weightedValue: Math.round(estimatedValue * (probability / 100)),
+  valueHistory: [{ date: dateCreated, value: estimatedValue, changedBy: "Thabo Molefe" }],
   stage,
-  lastActivityDate,
+  contacts: [1, 2, 3, 4].map((n) => ({
+    date: lastActivityDate,
+    channel: n === 1 ? "Meeting" : n === 2 ? "Email" : n === 3 ? "Phone call" : "WhatsApp",
+    note: "Recorded in the demo project register.",
+  })),
   owner: "Thabo Molefe",
   opportunityType: "New business",
   source: "Referral",
@@ -519,23 +503,27 @@ export function createDemoBdDraft(): BdReport {
     opportunities: {
       ...report.opportunities,
       opportunities: [
-        opportunity("Thornhill training contract", "Thornhill Agri Services", "2026-08-12", 850000, 60, "Negotiation", "2026-10-01"),
-        opportunity("AgriSETA learner placement", "AgriSETA", "2026-09-05", 1200000, 40, "Proposal", "2026-09-28"),
-        opportunity("Mahlathi poultry unit", "Mahlathi Trading", "2026-09-20", 320000, 25, "Qualified", "2026-10-03"),
-        opportunity("Waterfall irrigation audit", "Waterfall Estate", "2026-10-01", 180000, 15, "Opportunity", "2026-10-05"),
-        opportunity("Siyazisiza enterprise support", "Siyazisiza Co-operative", "2026-07-15", 450000, 50, "Qualified", "2026-08-20", {
+        opportunity("Thornhill training contract", "Thornhill Agri Services", "2026-08-12", 850000, 60, "Implementation", "2026-10-01", {
+          reporting: {
+            frequency: "Quarterly",
+            dueDates: ["2026-09-30", "2026-10-05"],
+            submissions: [{ dueDate: "2026-09-30", submittedDate: "2026-09-28", onTime: true }],
+          },
+        }),
+        opportunity("AgriSETA learner placement", "AgriSETA", "2026-09-05", 1200000, 40, "Implementation", "2026-09-28"),
+        opportunity("Mahlathi poultry unit", "Mahlathi Trading", "2026-09-20", 320000, 25, "Awaiting funding", "2026-10-03"),
+        opportunity("Waterfall irrigation audit", "Waterfall Estate", "2026-10-01", 180000, 15, "Implementation", "2026-10-05"),
+        opportunity("Siyazisiza enterprise support", "Siyazisiza Co-operative", "2026-07-15", 450000, 50, "Awaiting funding", "2026-08-20", {
+          contacts: [{ date: "2026-08-20", channel: "Email", note: "Only one contact logged this quarter." }],
           nextAction: "Chase the co-operative's board resolution - no contact since August.",
           nextActionDate: "2026-10-10",
         }),
-        opportunity("Mvezo vegetable supply", "Mvezo Ventures", "2026-09-12", 260000, 35, "Proposal", "2026-10-02"),
-        opportunity("KwaZulu dairy skills programme", "KwaZulu Dairy", "2026-09-25", 540000, 30, "Qualified", "2026-10-04"),
-        opportunity("Nkosi kraal restock project", "Nkosi Livestock", "2026-06-10", 640000, 100, "Won", "2026-09-15", {
-          // Deprecated wonDate is kept only so the existing days-to-close KPI
-          // still works until that KPI is retired in the next phase.
-          wonDate: "2026-09-15",
+        opportunity("Mvezo vegetable supply", "Mvezo Ventures", "2026-09-12", 260000, 35, "Implementation", "2026-10-02"),
+        opportunity("KwaZulu dairy skills programme", "KwaZulu Dairy", "2026-09-25", 540000, 30, "Awaiting funding", "2026-10-04"),
+        opportunity("Nkosi kraal restock project", "Nkosi Livestock", "2026-06-10", 640000, 100, "Project close-out", "2026-09-15", {
           closeOutDate: "2026-09-15",
         }),
-        opportunity("Drakensberg eco-tourism pilot", "Drakensberg Trails", "2026-05-20", 220000, 0, "Lost", "2026-08-30", {
+        opportunity("Drakensberg eco-tourism pilot", "Drakensberg Trails", "2026-05-20", 220000, 0, "Project close-out", "2026-08-30", {
           closeOutDate: "2026-08-30",
         }),
       ],

@@ -320,6 +320,7 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
                   onChange={(opportunities) => update({ opportunities })}
                   kpis={kpis}
                   config={bdConfig}
+                  actor={user?.name ?? "Unknown"}
                 />
               )}
               {step === "proposals" && (

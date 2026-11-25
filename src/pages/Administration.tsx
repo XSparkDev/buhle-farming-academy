@@ -142,11 +142,16 @@ function CategoryList({
   description,
   items,
   onRename,
+  onAdd,
+  onRemove,
 }: {
   title: string;
   description: string;
   items: readonly { label: string }[];
   onRename: (index: number, label: string) => void;
+  /** Optional so existing rename-only lists keep working unchanged. */
+  onAdd?: () => void;
+  onRemove?: (index: number) => void;
 }) {
   return (
     <div>
@@ -154,14 +159,34 @@ function CategoryList({
       <p className="mt-1 text-[11px] text-ink-soft/40">{description}</p>
       <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((item, index) => (
-          <input
-            key={`${item.label}-${index}`}
-            className="rounded-xl border border-ink/10 bg-white px-3 py-1.5 text-xs text-ink"
-            value={item.label}
-            onChange={(e) => onRename(index, e.target.value)}
-          />
+          <div key={`${item.label}-${index}`} className="flex items-center gap-1">
+            <input
+              className="min-w-0 flex-1 rounded-xl border border-ink/10 bg-white px-3 py-1.5 text-xs text-ink"
+              value={item.label}
+              onChange={(e) => onRename(index, e.target.value)}
+            />
+            {onRemove && (
+              <button
+                type="button"
+                onClick={() => onRemove(index)}
+                aria-label={`Remove ${item.label}`}
+                className="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50"
+              >
+                ✕
+              </button>
+            )}
+          </div>
         ))}
       </div>
+      {onAdd && (
+        <button
+          type="button"
+          onClick={onAdd}
+          className="mt-2 rounded-full border border-ink/15 px-3 py-1 text-xs font-semibold text-ink-soft/70 hover:bg-ink/5"
+        >
+          + Add
+        </button>
+      )}
     </div>
   );
 }
@@ -182,6 +207,8 @@ export function Administration() {
     updateFarmingConfig,
     alumniConfig,
     updateAlumniConfig,
+    bdConfig,
+    updateBdConfig,
     auditLog,
   } =
     useDataStore();
@@ -1272,6 +1299,82 @@ export function Administration() {
                 ),
               })
             }
+          />
+        </div>
+      </section>
+
+      <section>
+        <h2 className="mb-1 text-sm font-semibold uppercase tracking-wide text-ink-soft/50">
+          Business Development Configuration{" "}
+          <span className="normal-case text-ink-soft/40">- the choices BD owns, not constants in the code</span>
+        </h2>
+        <div className="card-surface flex flex-col gap-5 rounded-3xl border border-ink/10 p-6 shadow-sm">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+            <label className="flex max-w-sm flex-col gap-1">
+              <span className="text-xs font-medium text-ink-soft/60">BD reporting frequency</span>
+              <select
+                className="rounded-xl border border-ink/10 bg-white px-3 py-2 text-sm text-ink"
+                value={bdConfig.reportingFrequency}
+                onChange={(e) => updateBdConfig({ reportingFrequency: e.target.value as typeof bdConfig.reportingFrequency })}
+              >
+                {OPERATIONS_FREQUENCY_OPTIONS.map((f) => (
+                  <option key={f} value={f}>
+                    {f}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex max-w-[140px] flex-col gap-1">
+              <span className="text-xs font-medium text-ink-soft/60">Minimum contacts per quarter</span>
+              <input
+                type="number"
+                min={1}
+                className="rounded-xl border border-ink/10 bg-white px-3 py-2 text-sm text-ink"
+                value={bdConfig.minContactsPerQuarter}
+                onChange={(e) => updateBdConfig({ minContactsPerQuarter: Number(e.target.value) })}
+              />
+            </label>
+            <label className="flex max-w-[140px] flex-col gap-1">
+              <span className="text-xs font-medium text-ink-soft/60">Awaiting funding limit (days)</span>
+              <input
+                type="number"
+                min={1}
+                className="rounded-xl border border-ink/10 bg-white px-3 py-2 text-sm text-ink"
+                value={bdConfig.awaitingFundingMaxDays}
+                onChange={(e) => updateBdConfig({ awaitingFundingMaxDays: Number(e.target.value) })}
+              />
+            </label>
+          </div>
+
+          <CategoryList
+            title="Lead next actions"
+            description="Choices on the Next action dropdown for a lead."
+            items={bdConfig.nextActions.map((label) => ({ label }))}
+            onRename={(index, label) =>
+              updateBdConfig({ nextActions: bdConfig.nextActions.map((c, i) => (i === index ? label : c)) })
+            }
+            onAdd={() => updateBdConfig({ nextActions: [...bdConfig.nextActions, "New next action"] })}
+            onRemove={(index) => updateBdConfig({ nextActions: bdConfig.nextActions.filter((_, i) => i !== index) })}
+          />
+          <CategoryList
+            title="Contact channels"
+            description="Channels a project contact can be recorded against."
+            items={bdConfig.contactChannels.map((label) => ({ label }))}
+            onRename={(index, label) =>
+              updateBdConfig({ contactChannels: bdConfig.contactChannels.map((c, i) => (i === index ? label : c)) })
+            }
+            onAdd={() => updateBdConfig({ contactChannels: [...bdConfig.contactChannels, "New channel"] })}
+            onRemove={(index) => updateBdConfig({ contactChannels: bdConfig.contactChannels.filter((_, i) => i !== index) })}
+          />
+          <CategoryList
+            title="Project report frequencies"
+            description="Cadences available when setting a project's reporting schedule."
+            items={bdConfig.reportFrequencies.map((label) => ({ label }))}
+            onRename={(index, label) =>
+              updateBdConfig({ reportFrequencies: bdConfig.reportFrequencies.map((c, i) => (i === index ? label : c)) })
+            }
+            onAdd={() => updateBdConfig({ reportFrequencies: [...bdConfig.reportFrequencies, "New frequency"] })}
+            onRemove={(index) => updateBdConfig({ reportFrequencies: bdConfig.reportFrequencies.filter((_, i) => i !== index) })}
           />
         </div>
       </section>

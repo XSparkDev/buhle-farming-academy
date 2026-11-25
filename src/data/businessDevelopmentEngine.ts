@@ -1,5 +1,5 @@
 import { getStatusForValue } from "./kpiEngine";
-import { BD_KPI_IDS, type BdConfig, type BdReport, type BdSectionKey } from "../types/businessDevelopment";
+import { BD_KPI_IDS, type BdConfig, type BdReport, type BdSectionKey, type Opportunity } from "../types/businessDevelopment";
 import type { Kpi } from "../types";
 
 /**
@@ -49,13 +49,15 @@ export interface BDLeadSummary {
 export interface BDOpportunitySummary {
   total: number;
   active: number;
-  won: number;
-  lost: number;
+  closed: number;
   pipelineValue: number;
-  weightedPipelineValue: number;
   stalled: number;
-  stalledThresholdDays: number;
-  avgDaysToClose: number | null;
+  awaitingFundingOverdue: number;
+  awaitingFundingMaxDays: number;
+  minContactsPerQuarter: number;
+  /** Reports expected from the projects' reporting schedules. */
+  reportsDue: number;
+  reportsOnTime: number;
   byStage: { stage: string; count: number; value: number }[];
 }
 
@@ -102,6 +104,32 @@ export function summariseLeads(report: BdReport): BDLeadSummary | null {
   };
 }
 
+const REPORTS_PER_YEAR: Record<string, number> = {
+  Monthly: 12,
+  Quarterly: 4,
+  "Six-monthly": 2,
+  Annually: 1,
+};
+
+/** Expected reports from a project's frequency over its span to date. */
+export function expectedReports(project: Opportunity, today: Date): number {
+  const rate = REPORTS_PER_YEAR[project.reporting?.frequency ?? "Monthly"] ?? 12;
+  const start = new Date(project.dateCreated).getTime();
+  const end = project.closeOutDate
+    ? Math.min(new Date(project.closeOutDate).getTime(), today.getTime())
+    : today.getTime();
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return 0;
+  return Math.max(1, Math.ceil((end - start) / dayMs / (365 / rate)));
+}
+
+/** A submission is on time when its written flag says so, or when the actual
+ *  date is on or before the due date. */
+function onTimeSubmissions(project: Opportunity): number {
+  return (project.reporting?.submissions ?? []).filter((s) =>
+    s.onTime ?? Boolean(s.submittedDate && s.submittedDate <= s.dueDate)
+  ).length;
+}
+
 export function summariseOpportunities(
   report: BdReport,
   config: BdConfig,
@@ -110,22 +138,25 @@ export function summariseOpportunities(
   const rows = report.opportunities.opportunities;
   if (rows.length === 0) return null;
 
-  const active = rows.filter((r) => r.stage !== "Won" && r.stage !== "Lost");
-  const won = rows.filter((r) => r.stage === "Won");
-  const lost = rows.filter((r) => r.stage === "Lost");
-  const thresholdMs = config.stalledThresholdDays * dayMs;
+  const active = rows.filter((r) => r.stage !== "Project close-out");
+  const closed = rows.filter((r) => r.stage === "Project close-out");
+  // A project is below contact when it has fewer than the configured minimum
+  // of contacts in the last 90 days. Counting activity, not age, means an old
+  // project that is still being worked is not reported as abandoned.
+  const windowStart = today.getTime() - 90 * dayMs;
+  const recentContacts = (o: Opportunity) =>
+    (o.contacts ?? []).filter((c) => {
+      const at = new Date(c.date).getTime();
+      return Number.isFinite(at) && at >= windowStart && at <= today.getTime();
+    }).length;
+  const stalled = active.filter((o) => recentContacts(o) < config.minContactsPerQuarter).length;
 
-  const stalled = active.filter((o) => {
-    const last = o.lastActivityDate ? new Date(o.lastActivityDate).getTime() : new Date(o.dateCreated).getTime();
-    return today.getTime() - last > thresholdMs;
+  const limitMs = config.awaitingFundingMaxDays * dayMs;
+  const awaitingFundingOverdue = active.filter((o) => {
+    if (o.stage !== "Awaiting funding") return false;
+    const started = new Date(o.dateCreated).getTime();
+    return Number.isFinite(started) && today.getTime() - started > limitMs;
   }).length;
-
-  const closable = won.filter((o) => o.wonDate && o.dateCreated);
-  const avgDaysToClose =
-    closable.length > 0
-      ? closable.reduce((sum, o) => sum + (new Date(o.wonDate!).getTime() - new Date(o.dateCreated).getTime()) / dayMs, 0) /
-        closable.length
-      : null;
 
   const byStage = new Map<string, { count: number; value: number }>();
   rows.forEach((r) => {
@@ -138,13 +169,14 @@ export function summariseOpportunities(
   return {
     total: rows.length,
     active: active.length,
-    won: won.length,
-    lost: lost.length,
+    closed: closed.length,
     pipelineValue: active.reduce((sum, o) => sum + (o.estimatedValue ?? 0), 0),
-    weightedPipelineValue: active.reduce((sum, o) => sum + (o.estimatedValue ?? 0) * ((o.probability ?? 0) / 100), 0),
     stalled,
-    stalledThresholdDays: config.stalledThresholdDays,
-    avgDaysToClose: avgDaysToClose === null ? null : round1(avgDaysToClose),
+    awaitingFundingOverdue,
+    awaitingFundingMaxDays: config.awaitingFundingMaxDays,
+    minContactsPerQuarter: config.minContactsPerQuarter,
+    reportsDue: active.reduce((sum, o) => sum + expectedReports(o, today), 0),
+    reportsOnTime: active.reduce((sum, o) => sum + onTimeSubmissions(o), 0),
     byStage: [...byStage.entries()].map(([stage, v]) => ({ stage, ...v })),
   };
 }
@@ -176,6 +208,28 @@ export function summariseNewBusiness(report: BdReport): BDNewBusinessSummary | n
 // KPI computation
 // ---------------------------------------------------------------------------
 
+export interface BDClientRow {
+  client: string;
+  projects: number;
+  totalValue: number;
+}
+
+/** A derived client list from active projects. A client with several projects
+ *  appears once, with the projects and value summed. */
+export function deriveClientList(report: BdReport): BDClientRow[] {
+  const rows = new Map<string, BDClientRow>();
+  for (const project of report.opportunities.opportunities) {
+    if (project.stage === "Project close-out") continue;
+    const client = project.client.trim();
+    if (!client) continue;
+    const row = rows.get(client) ?? { client, projects: 0, totalValue: 0 };
+    row.projects += 1;
+    row.totalValue += project.estimatedValue ?? 0;
+    rows.set(client, row);
+  }
+  return [...rows.values()].sort((a, b) => b.totalValue - a.totalValue);
+}
+
 export interface SkippedBdKpi {
   kpiId: string;
   reason: "no_data";
@@ -195,10 +249,8 @@ export const BD_SECTION_KPIS: Record<BdSectionKey, string[]> = {
   opportunities: [
     BD_KPI_IDS.activeOpportunities,
     BD_KPI_IDS.pipelineValue,
-    BD_KPI_IDS.weightedPipelineValue,
     BD_KPI_IDS.opportunitiesStalled,
-    BD_KPI_IDS.avgDaysToClose,
-    BD_KPI_IDS.opportunityConversionRate,
+    BD_KPI_IDS.awaitingFundingOverdue,
   ],
   proposals: [BD_KPI_IDS.proposalsSubmitted, BD_KPI_IDS.proposalWinRate, BD_KPI_IDS.proposalConversionRate],
   newBusiness: [BD_KPI_IDS.newBusinessWon, BD_KPI_IDS.newBusinessWonCount],
@@ -224,10 +276,8 @@ export function computeBdKpis(
     [BD_KPI_IDS.leadToOpportunityConversion]: leads?.convertedPct ?? null,
     [BD_KPI_IDS.activeOpportunities]: opportunities?.active ?? null,
     [BD_KPI_IDS.pipelineValue]: opportunities?.pipelineValue ?? null,
-    [BD_KPI_IDS.weightedPipelineValue]: opportunities?.weightedPipelineValue ?? null,
     [BD_KPI_IDS.opportunitiesStalled]: opportunities?.stalled ?? null,
-    [BD_KPI_IDS.avgDaysToClose]: opportunities?.avgDaysToClose ?? null,
-    [BD_KPI_IDS.opportunityConversionRate]: opportunities ? pct(opportunities.won, opportunities.total) : null,
+    [BD_KPI_IDS.awaitingFundingOverdue]: opportunities?.awaitingFundingOverdue ?? null,
     [BD_KPI_IDS.proposalsSubmitted]: proposals?.total ?? null,
     [BD_KPI_IDS.proposalWinRate]: proposals?.winRatePct ?? null,
     [BD_KPI_IDS.proposalConversionRate]: proposals?.conversionRatePct ?? null,
@@ -244,10 +294,6 @@ export function computeBdKpis(
           : report.leads.leads.length === 0
             ? "No leads were recorded in the lead register."
             : "No lead carries a Converted status, so the conversion rate cannot be calculated.";
-      case BD_KPI_IDS.avgDaysToClose:
-        return opportunities && opportunities.won === 0
-          ? "No opportunity was won in this period, so there is nothing to time a close from."
-          : "No opportunities were recorded in the opportunity register.";
       case BD_KPI_IDS.proposalWinRate:
         return proposals && proposals.decided === 0
           ? "No proposal has been decided yet, so a win rate would divide by zero."

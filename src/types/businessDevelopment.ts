@@ -42,7 +42,7 @@ export interface BdSectionEnvelope {
   notApplicable: boolean;
 }
 
-export type OpportunityStage = "Lead" | "Qualified" | "Opportunity" | "Proposal" | "Negotiation" | "Won" | "Lost";
+export type OpportunityStage = "Awaiting funding" | "Implementation" | "Maintenance" | "Project close-out";
 
 export type ProposalStatus = "Draft" | "Submitted" | "Under Review" | "Negotiation" | "Won" | "Lost" | "Withdrawn";
 
@@ -72,12 +72,25 @@ export interface Opportunity {
   source?: LeadSource;
   opportunityType?: string;
   estimatedValue: number | null;
-  probability: number | null; // 0-100
-  weightedValue: number | null;
+  /** Value changes made in this demo session, with the person who made them. */
+  valueHistory?: { date: string; value: number; changedBy: string }[];
+  /** @deprecated Kept so older demo drafts still load. No longer edited or derived. */
+  probability?: number | null;
+  /** @deprecated Kept so older demo drafts still load. No longer edited or derived. */
+  weightedValue?: number | null;
   stage: OpportunityStage;
   expectedCloseDate?: string;
   owner: string;
   status?: string;
+  /** Reporting schedule for this project. Submissions are nested under due dates. */
+  reporting?: {
+    frequency: string;
+    dueDates: string[];
+    submissions: { dueDate: string; submittedDate?: string; onTime?: boolean }[];
+  };
+  /** Contact log for this project, used to measure whether it is being worked. */
+  contacts?: { date: string; channel: string; note?: string }[];
+  /** @deprecated Kept so older demo drafts still load. Use contacts. */
   lastActivityDate?: string;
   nextAction?: string;
   nextActionDate?: string;
@@ -158,15 +171,13 @@ export interface BdReport {
 export const BD_KPI_IDS = {
   activeOpportunities: "bd-active-opportunities",
   pipelineValue: "bd-pipeline-value",
-  weightedPipelineValue: "bd-weighted-pipeline",
   newLeads: "bd-new-leads",
   proposalsSubmitted: "bd-proposals-submitted",
   proposalWinRate: "bd-proposal-win-rate",
   newBusinessWon: "bd-new-business-won",
   newBusinessWonCount: "bd-new-business-won-count",
   opportunitiesStalled: "bd-opportunities-stalled",
-  avgDaysToClose: "bd-avg-days-close",
-  opportunityConversionRate: "bd-opportunity-conversion",
+  awaitingFundingOverdue: "bd-awaiting-funding-overdue",
   proposalConversionRate: "bd-proposal-conversion",
   leadToOpportunityConversion: "bd-lead-to-opportunity",
 } as const;
@@ -183,6 +194,15 @@ export interface BdConfig {
   opportunityTypes: string[];
   businessCategories: string[];
   reportingFrequency: ReportingFrequency;
-  stalledThresholdDays: number;
+  /** Fixed choices for the Next action dropdown on a converted lead. */
+  nextActions: string[];
+  /** Channels a project contact can be logged against. */
+  contactChannels: string[];
+  /** Reporting cadences available on a project's reporting schedule. */
+  reportFrequencies: string[];
+  /** Minimum contacts in the last 90 days before a project counts as below contact. */
+  minContactsPerQuarter: number;
+  /** Days in Awaiting funding before a project raises an Early Warning. */
+  awaitingFundingMaxDays: number;
   greenTargetOverride: number | null;
 }

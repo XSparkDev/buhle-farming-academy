@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   computeMarketingKpis,
   previewMarketingStatus,
+  responseTimeDays,
   summariseCampaigns,
   summariseEnquiries,
   summariseLeads,
@@ -132,6 +133,27 @@ describe("enquiry summary", () => {
 
   it("returns nothing rather than zero for an empty register", () => {
     expect(summariseEnquiries(baseReport())).toBeNull();
+  });
+});
+
+describe("response time", () => {
+  it("counts days from the first New status to the first Contacted status", () => {
+    const enquiry = entry({
+      statusChanges: [
+        { from: "", to: "New", at: "2026-09-02T08:00:00.000Z", by: "Karabo" },
+        { from: "New", to: "Contacted", at: "2026-09-05T08:00:00.000Z", by: "Karabo" },
+      ],
+    });
+    expect(responseTimeDays(enquiry)).toBe(3);
+  });
+
+  it("returns no answer when the timeline does not hold both milestones", () => {
+    expect(responseTimeDays(entry())).toBeNull();
+    expect(
+      responseTimeDays(
+        entry({ statusChanges: [{ from: "", to: "New", at: "2026-09-02T08:00:00.000Z", by: "Karabo" }] })
+      )
+    ).toBeNull();
   });
 });
 

@@ -201,6 +201,52 @@ describe("Marketing submission modal", () => {
     expect((await screen.findAllByText(/Next submission due/)).length).toBeGreaterThan(0);
   });
 
+  it("keeps a status timeline for each enquiry in this session", async () => {
+    renderModal();
+    await goToSection(/^Enquiries/);
+    await user.click(screen.getByRole("button", { name: /Add enquiry/ }));
+    const row = screen.getByRole("group", { name: /Row 1/ });
+    await user.selectOptions(within(row).getByLabelText(/^Status/), "New");
+    await user.selectOptions(within(row).getByLabelText(/^Status/), "Contacted");
+
+    expect(within(row).getAllByText(/→ New/).length).toBeGreaterThan(0);
+    expect(within(row).getAllByText(/→ Contacted/).length).toBeGreaterThan(0);
+    expect(within(row).getByText(/Kept for this demo session only/)).toBeTruthy();
+    expect(screen.getAllByText(/Average days to first contact/i).length).toBeGreaterThan(0);
+  });
+
+  it("fills website rows from the demo analytics snapshot and records provenance", async () => {
+    renderModal();
+    await goToSection(/^Website Activity/);
+    await user.click(screen.getByRole("button", { name: /Import from analytics \(demo\)/ }));
+
+    const row = screen.getByRole("group", { name: /Row 1/ });
+    expect(within(row).getByDisplayValue("September 2026")).toBeTruthy();
+    expect((await screen.findAllByText(/Analytics import \(demo\)/i)).length).toBeGreaterThan(0);
+
+    await user.click(screen.getByRole("button", { name: /Save Draft/ }));
+    await waitFor(() => expect(currentStore.marketingReports.length).toBe(1));
+    const draft = currentStore.marketingReports[0];
+    expect(draft.website.records).toHaveLength(1);
+    expect(draft.dataSource?.kind).toBe("Analytics Import");
+    expect(draft.dataSource?.enteredAt).toBeTruthy();
+  });
+
+  it("records a simulated analytics failure in the provenance fields", async () => {
+    renderModal();
+    await goToSection(/^Website Activity/);
+    await user.click(screen.getByRole("checkbox", { name: /Simulate a failed import/ }));
+    await user.click(screen.getByRole("button", { name: /Import from analytics \(demo\)/ }));
+
+    expect((await screen.findAllByText(/Analytics service unavailable \(demo\)/)).length).toBeGreaterThan(0);
+    await user.click(screen.getByRole("button", { name: /Save Draft/ }));
+    await waitFor(() => expect(currentStore.marketingReports.length).toBe(1));
+    const draft = currentStore.marketingReports[0];
+    expect(draft.dataSource?.kind).toBe("Analytics Import");
+    expect(draft.dataSource?.failedAt).toBeTruthy();
+    expect(draft.dataSource?.failureReason).toBe("Analytics service unavailable (demo)");
+  });
+
   it("saves a draft without deriving anything", async () => {
     renderModal();
     await addOneConvertedEnquiry();

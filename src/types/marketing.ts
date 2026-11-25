@@ -164,6 +164,8 @@ export interface EnquiryRecord {
   contactVerified: boolean;
   /** Configured workflow state. */
   status: EnquiryStatus | "";
+  /** Status changes made in this demo session, newest last. */
+  statusChanges?: { from: string; to: string; at: string; by: string }[];
   /** Configured outcome, or blank while the enquiry is still open. */
   outcome: EnquiryOutcome | "";
   /** ISO date the outcome was recorded. */
@@ -333,7 +335,7 @@ export interface MarketingWebsiteData extends MarketingSectionEnvelope {
  *  somebody entered the figures deliberately. */
 export type MarketingReportStatus = "Not Submitted" | "Draft" | "Submitted";
 
-export type MarketingSourceKind = "Manual Entry" | "Not Submitted";
+export type MarketingSourceKind = "Manual Entry" | "Analytics Import" | "Not Submitted";
 
 export interface MarketingDataSource {
   kind: MarketingSourceKind;

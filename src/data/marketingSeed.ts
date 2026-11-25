@@ -166,6 +166,7 @@ export function blankEnquiryRecord() {
     province: "",
     contactVerified: false,
     status: "" as EnquiryStatus | "",
+    statusChanges: [],
     outcome: "" as EnquiryOutcome | "",
     outcomeDate: "",
     handledBy: "",

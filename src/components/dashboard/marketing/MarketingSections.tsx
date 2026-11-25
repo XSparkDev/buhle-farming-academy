@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   Checkbox,
   Fieldset,
@@ -34,12 +35,14 @@ import {
 } from "../../../data/marketingSeed";
 import {
   previewMarketingStatus,
+  responseTimeDays,
   summariseCampaigns,
   summariseEnquiries,
   summariseLeads,
   summarisePartnerships,
   summariseWebsite,
 } from "../../../data/marketingEngine";
+import { mockAnalyticsSnapshot } from "../../../data/marketingAnalytics";
 
 /**
  * The five Marketing registers.
@@ -104,14 +107,22 @@ function Commentary({
 function MarketingSourceTag({ source, reportingPeriod }: { source: MarketingDataSource; reportingPeriod: string }) {
   return (
     <SourceTag
-      kind={source.kind === "Manual Entry" ? "Manual entry" : "Not submitted"}
+      kind={
+        source.kind === "Analytics Import"
+          ? "Analytics import (demo)"
+          : source.kind === "Manual Entry"
+            ? "Manual entry"
+            : "Not submitted"
+      }
       period={reportingPeriod}
       detail={
-        source.enteredAt
-          ? `Entered ${new Date(source.enteredAt).toLocaleDateString("en-ZA")}${source.enteredBy ? ` by ${source.enteredBy}` : ""}`
-          : undefined
+        source.failedAt
+          ? `Failed ${new Date(source.failedAt).toLocaleDateString("en-ZA")}: ${source.failureReason ?? "No reason recorded."}`
+          : source.enteredAt
+            ? `Entered ${new Date(source.enteredAt).toLocaleDateString("en-ZA")}${source.enteredBy ? ` by ${source.enteredBy}` : ""}`
+            : undefined
       }
-      footnote="Typed by a person from analytics exports, newsletters and calls"
+      footnote="Typed by a person, or filled from the demo analytics snapshot"
     />
   );
 }
@@ -148,16 +159,36 @@ export function EnquirySection({
   onChange,
   kpis,
   config,
+  actor,
 }: {
   report: MarketingReport;
   data: MarketingEnquiryData;
   onChange: (data: MarketingEnquiryData) => void;
   kpis: Kpi[];
   config: MarketingConfig;
+  actor: string;
 }) {
   const summary = summariseEnquiries(report);
   const update = (id: string, patch: Partial<EnquiryRecord>) =>
-    onChange({ ...data, records: data.records.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
+    onChange({
+      ...data,
+      records: data.records.map((r) => {
+        if (r.id !== id) return r;
+        if (patch.status !== undefined && patch.status !== r.status) {
+          const change = { from: r.status, to: patch.status, at: new Date().toISOString(), by: actor };
+          return { ...r, ...patch, statusChanges: [...(r.statusChanges ?? []), change] };
+        }
+        return { ...r, ...patch };
+      }),
+    });
+
+  const responseTimes = data.records
+    .map((r) => responseTimeDays(r))
+    .filter((v): v is number => v !== null);
+  const averageResponse =
+    responseTimes.length > 0
+      ? Math.round((responseTimes.reduce((sum, v) => sum + v, 0) / responseTimes.length) * 10) / 10
+      : null;
 
   const enqKpi = kpis.find((k) => k.id === "kpi-enquiries");
   const convKpi = kpis.find((k) => k.id === "kpi-conversion");
@@ -259,6 +290,28 @@ export function EnquirySection({
                   ),
                 },
                 {
+                  key: "statusChanges",
+                  label: "Status history",
+                  render: (row) => (
+                    <div className="flex flex-col gap-1 rounded-xl bg-ink/[0.03] px-2 py-1.5">
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">
+                        Status history
+                      </span>
+                      {(row.statusChanges ?? []).length === 0 ? (
+                        <span className="text-[11px] text-ink-soft/50">No changes recorded.</span>
+                      ) : (
+                        (row.statusChanges ?? []).map((change, i) => (
+                          <span key={i} className="text-[11px] text-ink-soft/70">
+                            {change.from || "Not set"} → {change.to} · {change.by} ·{" "}
+                            {new Date(change.at).toLocaleDateString("en-ZA")}
+                          </span>
+                        ))
+                      )}
+                      <span className="text-[10px] text-ink-soft/40">Kept for this demo session only.</span>
+                    </div>
+                  ),
+                },
+                {
                   key: "outcome",
                   label: "Outcome",
                   render: (row, patch) => (
@@ -325,6 +378,18 @@ export function EnquirySection({
             <Readout label="Excluding duplicates" value={count(summary?.totalExcludingDuplicates)} />
             <Readout label="Converted" value={count(summary?.converted)} />
             <Readout label="Still deciding" value={count(summary?.open)} hint="Not a failure, just unresolved" />
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Readout
+              label="Average days to first contact"
+              value={
+                averageResponse === null
+                  ? "Not derivable yet"
+                  : `${averageResponse.toLocaleString("en-ZA", { maximumFractionDigits: 1 })} days`
+              }
+              hint="From New to first Contacted, from the status history on each enquiry"
+            />
           </div>
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -1022,16 +1087,35 @@ export function WebsiteSection({
   onChange,
   kpis,
   config,
+  onImportAnalytics,
+  onImportFailure,
 }: {
   report: MarketingReport;
   data: MarketingWebsiteData;
   onChange: (data: MarketingWebsiteData) => void;
   kpis: Kpi[];
   config: MarketingConfig;
+  onImportAnalytics: (records: WebsiteActivityRecord[]) => void;
+  onImportFailure: (reason: string) => void;
 }) {
+  const [simulateFailure, setSimulateFailure] = useState(false);
   const summary = summariseWebsite(report);
   const update = (id: string, patch: Partial<WebsiteActivityRecord>) =>
     onChange({ ...data, records: data.records.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
+
+  function handleImport() {
+    if (simulateFailure) {
+      onImportFailure("Analytics service unavailable (demo)");
+      return;
+    }
+    if (
+      data.records.length > 0 &&
+      !window.confirm("This replaces the website rows already captured in this draft. Continue?")
+    ) {
+      return;
+    }
+    onImportAnalytics(mockAnalyticsSnapshot(report.reportingPeriod));
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -1041,6 +1125,38 @@ export function WebsiteSection({
         onChange={(notApplicable) => onChange({ ...data, notApplicable })}
         what="Website activity reporting"
       />
+
+      <div className="rounded-2xl border border-ink/10 bg-white/60 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-semibold text-ink">Import from analytics (demo)</p>
+            <p className="mt-0.5 text-xs text-ink-soft/50">
+              Fills one period from a fixed demo snapshot. Real Google Analytics will be connected later.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleImport}
+            className="rounded-full bg-ink px-5 py-2 text-xs font-semibold text-butter hover:bg-ink-soft"
+          >
+            Import from analytics (demo)
+          </button>
+        </div>
+        <div className="mt-3">
+          <Checkbox
+            label="Simulate a failed import"
+            checked={simulateFailure}
+            onChange={setSimulateFailure}
+            hint="Use the same failure fields a real integration would write."
+          />
+        </div>
+        {report.dataSource.failedAt && (
+          <p className="mt-2 rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700">
+            Last import failed on {new Date(report.dataSource.failedAt).toLocaleString("en-ZA")}:{" "}
+            {report.dataSource.failureReason ?? "No reason recorded."}
+          </p>
+        )}
+      </div>
 
       {data.notApplicable ? (
         <NoDataNote

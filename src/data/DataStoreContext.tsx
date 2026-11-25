@@ -1289,9 +1289,12 @@ export function DataStoreProvider({ children }: { children: ReactNode }) {
           submittedAt: now,
           submittedBy,
           savedAt: undefined,
-          // Every figure this period came from a person typing, so the
-          // provenance says so rather than implying an analytics feed.
-          dataSource: { ...report.dataSource, kind: "Manual Entry" },
+          // Provenance follows how the figures were captured. A demo analytics
+          // snapshot is labelled as such; neither path claims a live feed.
+          dataSource: {
+            ...report.dataSource,
+            kind: report.dataSource.kind === "Analytics Import" ? "Analytics Import" : "Manual Entry",
+          },
         };
 
         // Steps 2-4: SAVE, then CALCULATE. This is the only place Marketing KPIs

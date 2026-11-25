@@ -94,9 +94,9 @@ const stateLabel: Record<string, string> = {
  *     marked Not Applicable section does not block submission, because "we ran
  *     no campaigns" is a real and common fact.
  *
- * Marketing reports monthly and from manual entry only: there is no analytics
- * feed wired into this register, so a number here is as old as the last person
- * who typed it.
+ * Marketing reports monthly. Figures are typed by a person, or filled from a
+ * fixed demo analytics snapshot: real Google Analytics will be connected later,
+ * and nothing here claims a live feed.
  */
 export function MarketingSubmitDataModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { cycles, kpis, marketingConfig, marketingReports, saveMarketingDraft, submitMarketingReport } = useDataStore();
@@ -371,6 +371,7 @@ export function MarketingSubmitDataModal({ open, onClose }: { open: boolean; onC
                   onChange={(enquiries) => update({ enquiries })}
                   kpis={kpis}
                   config={marketingConfig}
+                  actor={user?.name ?? "Unknown"}
                 />
               )}
               {step === "campaigns" && (
@@ -407,6 +408,25 @@ export function MarketingSubmitDataModal({ open, onClose }: { open: boolean; onC
                   onChange={(website) => update({ website })}
                   kpis={kpis}
                   config={marketingConfig}
+                  onImportAnalytics={(records) =>
+                    update({
+                      website: { ...working.website, records },
+                      dataSource: {
+                        kind: "Analytics Import",
+                        enteredBy: user?.name ?? "Unknown",
+                        enteredAt: new Date().toISOString(),
+                      },
+                    })
+                  }
+                  onImportFailure={(reason) =>
+                    update({
+                      dataSource: {
+                        kind: "Analytics Import",
+                        failedAt: new Date().toISOString(),
+                        failureReason: reason,
+                      },
+                    })
+                  }
                 />
               )}
             </div>

@@ -82,6 +82,23 @@ function isBlankOutcome(r: EnquiryRecord): boolean {
   return r.outcome === "" || r.outcome === undefined;
 }
 
+const DAY_MS = 86_400_000;
+
+/**
+ * Days from the first New status to the first Contacted status, measured from
+ * the status timeline kept on the row. An enquiry with no recorded New or
+ * Contacted change has no answer, so it returns null rather than zero.
+ */
+export function responseTimeDays(enquiry: EnquiryRecord): number | null {
+  const changes = enquiry.statusChanges ?? [];
+  const firstNew = changes.find((c) => c.to === "New");
+  const firstContacted = changes.find((c) => c.to === "Contacted");
+  if (!firstNew || !firstContacted) return null;
+  const elapsed = new Date(firstContacted.at).getTime() - new Date(firstNew.at).getTime();
+  if (!Number.isFinite(elapsed) || elapsed < 0) return null;
+  return Math.round((elapsed / DAY_MS) * 10) / 10;
+}
+
 /** An enquiry that has been resolved one way or another. Everything else is
  *  still in play. */
 const RESOLVED_BY_OUTCOME = new Set([

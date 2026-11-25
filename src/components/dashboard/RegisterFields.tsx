@@ -149,17 +149,20 @@ export function Checkbox({
   checked,
   onChange,
   hint,
+  disabled,
 }: {
   label: string;
   checked: boolean;
   onChange: (checked: boolean) => void;
   hint?: string;
+  disabled?: boolean;
 }) {
   return (
     <label className="flex cursor-pointer items-start gap-2 rounded-xl bg-ink/[0.03] px-3 py-2">
       <input
         type="checkbox"
         checked={checked}
+        disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}
         className="mt-0.5 h-4 w-4 rounded border-ink/20 accent-ink"
       />

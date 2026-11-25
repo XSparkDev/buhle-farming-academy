@@ -40,6 +40,8 @@ export interface BdDataSource {
 export interface BdSectionEnvelope {
   commentary: string;
   notApplicable: boolean;
+  /** True while the text is an auto-generated summary, not a person's edit. */
+  commentaryGenerated?: boolean;
 }
 
 export type OpportunityStage = "Awaiting funding" | "Implementation" | "Maintenance" | "Project close-out";
@@ -82,6 +84,10 @@ export interface Opportunity {
   expectedCloseDate?: string;
   owner: string;
   status?: string;
+  /** Set when this project was moved from a Converted lead. */
+  sourceLeadId?: string;
+  /** Set when this project was carried forward from a won proposal. */
+  proposalId?: string;
   /** Reporting schedule for this project. Submissions are nested under due dates. */
   reporting?: {
     frequency: string;
@@ -115,6 +121,8 @@ export interface Proposal {
   owner: string;
   status: ProposalStatus;
   won: boolean | null;
+  /** What the client actually awarded, used when carrying a win forward. */
+  whatWasWon?: string;
   lostReason?: string;
   notes?: string;
 }
@@ -123,6 +131,8 @@ export interface NewBusiness {
   id: string;
   client: string;
   opportunityId?: string;
+  /** Set when this win was carried forward from a won proposal. */
+  proposalId?: string;
   businessService?: string;
   awardDate: string;
   contractStartDate?: string;

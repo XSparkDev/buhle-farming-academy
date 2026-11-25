@@ -94,6 +94,10 @@ function validateLeads(report: BdReport, options: ValidateBdOptions): BdValidati
     if (isNegative(r.estimatedValue)) {
       issues.push(inconsistent("leads", `${n} - Estimated value`, "Estimated value cannot be negative"));
     }
+    const nextAction = r.nextAction ?? "";
+    if (!isBlank(nextAction) && !config.nextActions.includes(nextAction)) {
+      issues.push(notApproved("leads", `${n} - Next action`, nextAction, "next action"));
+    }
     if (r.nextActionDate && r.dateReceived && new Date(r.nextActionDate) < new Date(r.dateReceived)) {
       issues.push(inconsistent("leads", `${n} - Next action date`, "Next action is dated before the lead arrived"));
     }

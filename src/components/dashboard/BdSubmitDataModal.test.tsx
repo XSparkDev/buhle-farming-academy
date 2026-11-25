@@ -64,6 +64,30 @@ describe("Business Development dashboard", () => {
     expect(screen.getByRole("button", { name: "Submit BD Data" })).not.toBeNull();
   });
 
+  it("moves a converted lead into Active Projects once", async () => {
+    renderPage();
+    await user.click(screen.getByRole("button", { name: "Submit BD Data" }));
+    await user.click(await screen.findByRole("button", { name: /^Leads/ }));
+
+    const moves = screen.getAllByRole("button", { name: "Move to Active Projects" });
+    expect(moves.length).toBe(2); // two demo leads are Converted
+    await user.click(moves[0]);
+    expect(screen.getAllByText("Moved").length).toBe(1);
+    expect(screen.getAllByRole("button", { name: "Move to Active Projects" }).length).toBe(1);
+  });
+
+  it("carries a won proposal forward once", async () => {
+    renderPage();
+    await user.click(screen.getByRole("button", { name: "Submit BD Data" }));
+    await user.click(await screen.findByRole("button", { name: /^Proposals/ }));
+
+    const carries = screen.getAllByRole("button", { name: "Carry forward" });
+    expect(carries.length).toBe(1);
+    await user.click(carries[0]);
+    expect(screen.getByText("Carried forward")).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Carry forward" })).toBeNull();
+  });
+
   it("submits the demo BD draft and recalculates the BD KPIs from the registers", async () => {
     renderPage();
     await user.click(screen.getByRole("button", { name: "Submit BD Data" }));

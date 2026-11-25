@@ -22,6 +22,7 @@ import {
   type BdOpportunitiesData,
   type BdProposalsData,
   type BdReport,
+  type BdSectionKey,
   type Lead,
   type NewBusiness,
   type Opportunity,
@@ -35,6 +36,7 @@ import {
 } from "../../../data/businessDevelopmentSeed";
 import {
   deriveClientList,
+  generateBdSectionCommentary,
   previewBdStatus,
   summariseLeads,
   summariseNewBusiness,
@@ -75,6 +77,10 @@ interface SectionProps<T> {
   config: BdConfig;
   /** Name of the signed-in user, used for in-session history entries. */
   actor?: string;
+  /** Moves a Converted lead into the Active Projects register. */
+  onMoveToProject?: (lead: Lead) => void;
+  /** Carries a won proposal into New Business and Active Projects. */
+  onCarryForward?: (proposal: Proposal) => void;
 }
 
 function SectionShell({
@@ -113,6 +119,44 @@ function SectionShell({
   );
 }
 
+function SectionCommentary<T extends { commentary: string; commentaryGenerated?: boolean }>({
+  section,
+  report,
+  data,
+  onChange,
+  hint,
+  placeholder,
+}: {
+  section: BdSectionKey;
+  report: BdReport;
+  data: T;
+  onChange: (data: T) => void;
+  hint: string;
+  placeholder: string;
+}) {
+  const generated = generateBdSectionCommentary(report, section);
+  return (
+    <div className="flex flex-col gap-2">
+      <TextArea
+        label="Section commentary"
+        value={data.commentary}
+        onChange={(value) => onChange({ ...data, commentary: value, commentaryGenerated: false })}
+        hint={hint}
+        rows={2}
+        placeholder={placeholder}
+      />
+      <button
+        type="button"
+        disabled={!generated}
+        onClick={() => onChange({ ...data, commentary: generated, commentaryGenerated: true })}
+        className="self-start rounded-full border border-ink/15 px-3 py-1 text-[11px] font-semibold text-ink-soft/70 hover:bg-ink/5 disabled:opacity-40"
+      >
+        Regenerate summary
+      </button>
+    </div>
+  );
+}
+
 function Preview({ items }: { items: { kpi: Kpi | undefined; value: number | null; emptyNote: string }[] }) {
   return <WarningPreview items={items} previewStatus={previewBdStatus} />;
 }
@@ -121,7 +165,7 @@ function Preview({ items }: { items: { kpi: Kpi | undefined; value: number | nul
 // Section 1 - Leads
 // ---------------------------------------------------------------------------
 
-export function LeadSection({ report, data, onChange, kpis, config }: SectionProps<BdLeadsData>) {
+export function LeadSection({ report, data, onChange, kpis, config, onMoveToProject }: SectionProps<BdLeadsData>) {
   const summary = summariseLeads(report);
   const update = (id: string, patch: Partial<Lead>) =>
     onChange({ ...data, leads: data.leads.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
@@ -221,6 +265,28 @@ export function LeadSection({ report, data, onChange, kpis, config }: SectionPro
               ),
             },
             {
+              key: "moveToProject",
+              label: "Active Project",
+              render: (row) => {
+                const moved = report.opportunities.opportunities.some((o) => o.sourceLeadId === row.id);
+                return row.status === "Converted" ? (
+                  moved ? (
+                    <span className="text-[11px] font-semibold text-emerald-600">Moved</span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onMoveToProject?.(row)}
+                      className="rounded-full border border-ink/15 px-3 py-1 text-[11px] font-semibold text-ink hover:bg-ink/5"
+                    >
+                      Move to Active Projects
+                    </button>
+                  )
+                ) : (
+                  <span className="text-[11px] text-ink-soft/40">Only for Converted leads</span>
+                );
+              },
+            },
+            {
               key: "owner",
               label: "Owner",
               render: (row, patch) => (
@@ -231,7 +297,12 @@ export function LeadSection({ report, data, onChange, kpis, config }: SectionPro
               key: "nextAction",
               label: "Next action",
               render: (row, patch) => (
-                <TextField label="Next action" value={row.nextAction ?? ""} onChange={(v) => patch({ nextAction: v } as never)} />
+                <SelectField
+                  label="Next action"
+                  value={row.nextAction ?? ""}
+                  options={config.nextActions}
+                  onChange={(v) => patch({ nextAction: v } as never)}
+                />
               ),
             },
             {
@@ -250,12 +321,12 @@ export function LeadSection({ report, data, onChange, kpis, config }: SectionPro
         />
       </Fieldset>
 
-      <TextArea
-        label="Section commentary"
-        value={data.commentary}
-        onChange={(v) => onChange({ ...data, commentary: v })}
+      <SectionCommentary
+        section="leads"
+        report={report}
+        data={data}
+        onChange={onChange}
         hint="What changed this period, and why"
-        rows={2}
         placeholder="Where the leads came from, and what happened to them"
       />
 
@@ -471,12 +542,12 @@ export function OpportunitySection({ report, data, onChange, kpis, config, actor
         />
       </Fieldset>
 
-      <TextArea
-        label="Section commentary"
-        value={data.commentary}
-        onChange={(v) => onChange({ ...data, commentary: v })}
+      <SectionCommentary
+        section="opportunities"
+        report={report}
+        data={data}
+        onChange={onChange}
         hint="What changed this period, and why"
-        rows={2}
         placeholder="Which projects moved, which stalled, and what happens next"
       />
 
@@ -568,10 +639,20 @@ export function OpportunitySection({ report, data, onChange, kpis, config, actor
 // Section 3 - Proposals
 // ---------------------------------------------------------------------------
 
-export function ProposalSection({ report, data, onChange, kpis, config }: SectionProps<BdProposalsData>) {
+export function ProposalSection({ report, data, onChange, kpis, config, onCarryForward }: SectionProps<BdProposalsData>) {
   const summary = summariseProposals(report);
   const update = (id: string, patch: Partial<Proposal>) =>
-    onChange({ ...data, proposals: data.proposals.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
+    onChange({
+      ...data,
+      proposals: data.proposals.map((r) => {
+        if (r.id !== id) return r;
+        const next = { ...r, ...patch };
+        if (patch.status !== undefined) {
+          next.won = patch.status === "Won" ? true : patch.status === "Lost" ? false : null;
+        }
+        return next;
+      }),
+    });
 
   return (
     <SectionShell
@@ -642,16 +723,52 @@ export function ProposalSection({ report, data, onChange, kpis, config }: Sectio
               ),
             },
             {
+              key: "whatWasWon",
+              label: "What was won",
+              render: (row, patch) => (
+                <TextField
+                  label="What was won"
+                  value={row.whatWasWon ?? ""}
+                  onChange={(v) => patch({ whatWasWon: v } as never)}
+                />
+              ),
+            },
+            {
               key: "won",
               label: "Marked won",
               render: (row, patch) => (
                 <Checkbox
                   label="Marked won"
                   checked={row.won === true}
+                  disabled={row.status !== "Won" && row.status !== "Lost"}
                   onChange={(v) => patch({ won: v } as never)}
-                  hint="Must agree with the status."
+                  hint="Derived from Won or Lost status; other statuses clear the flag."
                 />
               ),
+            },
+            {
+              key: "carryForward",
+              label: "Carry forward",
+              render: (row) => {
+                const carried =
+                  report.newBusiness.newBusiness.some((n) => n.proposalId === row.id) ||
+                  report.opportunities.opportunities.some((o) => o.proposalId === row.id);
+                return row.status === "Won" ? (
+                  carried ? (
+                    <span className="text-[11px] font-semibold text-emerald-600">Carried forward</span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onCarryForward?.(row)}
+                      className="rounded-full border border-ink/15 px-3 py-1 text-[11px] font-semibold text-ink hover:bg-ink/5"
+                    >
+                      Carry forward
+                    </button>
+                  )
+                ) : (
+                  <span className="text-[11px] text-ink-soft/40">Only for Won proposals</span>
+                );
+              },
             },
             {
               key: "lostReason",
@@ -696,12 +813,12 @@ export function ProposalSection({ report, data, onChange, kpis, config }: Sectio
         />
       </Fieldset>
 
-      <TextArea
-        label="Section commentary"
-        value={data.commentary}
-        onChange={(v) => onChange({ ...data, commentary: v })}
+      <SectionCommentary
+        section="proposals"
+        report={report}
+        data={data}
+        onChange={onChange}
         hint="What changed this period, and why"
-        rows={2}
         placeholder="Which proposals went out, which were decided, and how they went"
       />
 
@@ -858,12 +975,12 @@ export function NewBusinessSection({ report, data, onChange, kpis, config }: Sec
         />
       </Fieldset>
 
-      <TextArea
-        label="Section commentary"
-        value={data.commentary}
-        onChange={(v) => onChange({ ...data, commentary: v })}
+      <SectionCommentary
+        section="newBusiness"
+        report={report}
+        data={data}
+        onChange={onChange}
         hint="What changed this period, and why"
-        rows={2}
         placeholder="What was won this period, and on what terms"
       />
 

@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { bdKpisNeedingExplanation, computeBdKpis, deriveClientList, expectedReports, previewBdStatus, summariseOpportunities } from "./businessDevelopmentEngine";
+import {
+  bdKpisNeedingExplanation,
+  carryProposalForward,
+  computeBdKpis,
+  deriveClientList,
+  expectedReports,
+  generateBdSectionCommentary,
+  leadToProject,
+  previewBdStatus,
+  summariseOpportunities,
+  withGeneratedCommentary,
+} from "./businessDevelopmentEngine";
 import { validateBdReport } from "./businessDevelopmentValidation";
 import { reconcileRiskForKpi } from "./ewsEngine";
 import { DEMO_RISKS } from "./demoData";
@@ -178,6 +189,43 @@ describe("Business Development engine rules", () => {
   });
 });
 
+describe("Business Development cross-register actions", () => {
+  const TODAY_FIXED = new Date("2026-10-07T12:00:00");
+
+  it("moves a converted lead into an Awaiting funding project with a link id", () => {
+    const lead = createDemoBdDraft().leads.leads.find((l) => l.status === "Converted")!;
+    const project = leadToProject(lead, TODAY_FIXED);
+    expect(project.client).toBe(lead.organisation);
+    expect(project.stage).toBe("Awaiting funding");
+    expect(project.sourceLeadId).toBe(lead.id);
+    expect(project.dateCreated).toBe("2026-10-07");
+    expect(project.estimatedValue).toBe(lead.estimatedValue);
+  });
+
+  it("carries a won proposal into both New Business and Active Projects", () => {
+    const proposal = createDemoBdDraft().proposals.proposals.find((p) => p.status === "Won")!;
+    const carried = carryProposalForward(proposal, TODAY_FIXED);
+    expect(carried.newBusiness.proposalId).toBe(proposal.id);
+    expect(carried.newBusiness.businessService).toBe(proposal.whatWasWon);
+    expect(carried.project.proposalId).toBe(proposal.id);
+    expect(carried.project.stage).toBe("Awaiting funding");
+  });
+
+  it("generates a short commentary from rows but respects a manager's edit", () => {
+    const draft = createDemoBdDraft();
+    const generated = generateBdSectionCommentary(draft, "leads");
+    expect(generated).toMatch(/6 leads recorded/);
+    expect(generated).toMatch(/Converted/);
+
+    const filled = withGeneratedCommentary(draft);
+    expect(filled.leads.commentary).toBe(generated);
+    expect(filled.leads.commentaryGenerated).toBe(true);
+
+    const edited = { ...draft, leads: { ...draft.leads, commentary: "Manager's note", commentaryGenerated: false } };
+    expect(withGeneratedCommentary(edited).leads.commentary).toBe("Manager's note");
+  });
+});
+
 describe("Business Development validation", () => {
   it("refuses an empty submission", () => {
     const result = validateBdReport(blank(), { config: DEFAULT_BD_CONFIG, today: TODAY });
@@ -224,6 +272,13 @@ describe("Business Development validation", () => {
     };
     const result = validateBdReport(report, { config: DEFAULT_BD_CONFIG, today: TODAY });
     expect(result.issues.some((i) => i.message.includes("not an approved stage"))).toBe(true);
+  });
+
+  it("refuses an unapproved lead next action", () => {
+    const report = createDemoBdDraft();
+    report.leads.leads[0] = { ...report.leads.leads[0], nextAction: "Send a carrier pigeon" };
+    const result = validateBdReport(report, { config: DEFAULT_BD_CONFIG, today: TODAY });
+    expect(result.issues.some((i) => /not an approved next action/i.test(i.message))).toBe(true);
   });
 
   it("refuses an unapproved reporting frequency", () => {

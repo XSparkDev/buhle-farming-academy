@@ -1,5 +1,17 @@
 import { getStatusForValue } from "./kpiEngine";
-import { BD_KPI_IDS, type BdConfig, type BdReport, type BdSectionKey, type Opportunity } from "../types/businessDevelopment";
+import { blankNewBusiness, blankOpportunity } from "./businessDevelopmentSeed";
+import {
+  BD_KPI_IDS,
+  BD_SECTION_KEYS,
+  type BdConfig,
+  type BdReport,
+  type BdSectionEnvelope,
+  type BdSectionKey,
+  type Lead,
+  type NewBusiness,
+  type Opportunity,
+  type Proposal,
+} from "../types/businessDevelopment";
 import type { Kpi } from "../types";
 
 /**
@@ -208,6 +220,61 @@ export function summariseNewBusiness(report: BdReport): BDNewBusinessSummary | n
 // KPI computation
 // ---------------------------------------------------------------------------
 
+/** Turns a Converted lead into an Active Project row. The link id lets the UI
+ *  disable the action once the move has been made, so a lead cannot create two
+ *  projects for the same enquiry. */
+export function leadToProject(lead: Lead, today: Date = new Date()): Opportunity {
+  const date = today.toISOString().slice(0, 10);
+  return {
+    ...blankOpportunity(),
+    id: `bd-project-from-${lead.id}`,
+    opportunityName: lead.organisation,
+    client: lead.organisation,
+    source: lead.source,
+    estimatedValue: lead.estimatedValue ?? null,
+    valueHistory: lead.estimatedValue != null ? [{ date, value: lead.estimatedValue, changedBy: lead.owner }] : [],
+    stage: "Awaiting funding",
+    dateCreated: date,
+    owner: lead.owner,
+    sourceLeadId: lead.id,
+  };
+}
+
+/** A won proposal carries into both New Business and Active Projects. Both
+ *  rows keep the proposal id so the action can be guarded against duplicates. */
+export function carryProposalForward(
+  proposal: Proposal,
+  today: Date = new Date()
+): { newBusiness: NewBusiness; project: Opportunity } {
+  const date = today.toISOString().slice(0, 10);
+  const whatWasWon = proposal.whatWasWon || proposal.client;
+  return {
+    newBusiness: {
+      ...blankNewBusiness(),
+      id: `bd-win-from-${proposal.id}`,
+      proposalId: proposal.id,
+      opportunityId: proposal.opportunityId ?? "",
+      client: proposal.client,
+      businessService: whatWasWon,
+      awardDate: proposal.expectedDecisionDate || date,
+      wonValue: proposal.proposalValue ?? null,
+      owner: proposal.owner,
+    },
+    project: {
+      ...blankOpportunity(),
+      id: `bd-project-from-${proposal.id}`,
+      proposalId: proposal.id,
+      opportunityName: whatWasWon,
+      client: proposal.client,
+      estimatedValue: proposal.proposalValue ?? null,
+      valueHistory: proposal.proposalValue != null ? [{ date, value: proposal.proposalValue, changedBy: proposal.owner }] : [],
+      stage: "Awaiting funding",
+      dateCreated: date,
+      owner: proposal.owner,
+    },
+  };
+}
+
 export interface BDClientRow {
   client: string;
   projects: number;
@@ -228,6 +295,62 @@ export function deriveClientList(report: BdReport): BDClientRow[] {
     rows.set(client, row);
   }
   return [...rows.values()].sort((a, b) => b.totalValue - a.totalValue);
+}
+
+/** A short plain-language summary of one register, generated from its rows.
+ *  It is a starting point for the manager, never a verdict and never a KPI. */
+export function generateBdSectionCommentary(report: BdReport, section: BdSectionKey): string {
+  if (section === "leads") {
+    const rows = report.leads.leads;
+    if (rows.length === 0) return "";
+    const byStatus = new Map<string, number>();
+    const bySource = new Map<string, number>();
+    rows.forEach((r) => {
+      byStatus.set(r.status, (byStatus.get(r.status) ?? 0) + 1);
+      bySource.set(r.source, (bySource.get(r.source) ?? 0) + 1);
+    });
+    const statuses = [...byStatus.entries()].map(([k, v]) => `${k} ${v}`).join(", ");
+    const sources = [...bySource.entries()].map(([k, v]) => `${k} ${v}`).join(", ");
+    const actions = rows.filter((r) => r.nextAction?.trim()).length;
+    return `${rows.length} leads recorded (${sources}). By status: ${statuses}. ${actions} have a next action.`;
+  }
+  if (section === "opportunities") {
+    const rows = report.opportunities.opportunities;
+    if (rows.length === 0) return "";
+    const byStage = new Map<string, number>();
+    rows.forEach((r) => byStage.set(r.stage, (byStage.get(r.stage) ?? 0) + 1));
+    const stages = [...byStage.entries()].map(([k, v]) => `${k} ${v}`).join(", ");
+    const actions = rows.filter((r) => r.nextAction?.trim()).length;
+    return `${rows.length} projects recorded (${stages}). ${actions} have a next action; the rest need one.`;
+  }
+  if (section === "proposals") {
+    const rows = report.proposals.proposals;
+    if (rows.length === 0) return "";
+    const won = rows.filter((r) => r.status === "Won").length;
+    const lost = rows.filter((r) => r.status === "Lost").length;
+    return `${rows.length} proposals sent; ${won} won, ${lost} lost and ${rows.length - won - lost} still undecided.`;
+  }
+  const rows = report.newBusiness.newBusiness;
+  if (rows.length === 0) return "";
+  const total = rows.reduce((sum, r) => sum + (r.wonValue ?? 0), 0);
+  return `${rows.length} contracts won this period worth R${total.toLocaleString("en-ZA")}.`;
+}
+
+/** Fills empty commentary on registers that hold rows. A manager's edit is
+ *  marked generated:false and is never overwritten by this helper. */
+export function withGeneratedCommentary(report: BdReport): BdReport {
+  const next: BdReport = { ...report };
+  for (const section of BD_SECTION_KEYS) {
+    const data = next[section] as unknown as BdSectionEnvelope & Record<string, unknown>;
+    const rows = data[section];
+    if (!Array.isArray(rows) || rows.length === 0) continue;
+    // Only an empty box is filled. Once a manager has typed (or regenerated)
+    // text, it is left alone even if the generated flag is false.
+    if (data.commentary.trim() !== "") continue;
+    data.commentary = generateBdSectionCommentary(next, section);
+    data.commentaryGenerated = true;
+  }
+  return next;
 }
 
 export interface SkippedBdKpi {

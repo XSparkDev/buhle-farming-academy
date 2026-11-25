@@ -9,8 +9,11 @@ import { createBlankBdReport } from "../../../data/businessDevelopmentSeed";
 import {
   BD_SECTION_KPIS,
   bdKpisNeedingExplanation,
+  carryProposalForward,
   computeBdKpis,
+  leadToProject,
   previewBdStatus,
+  withGeneratedCommentary,
 } from "../../../data/businessDevelopmentEngine";
 import {
   summariseBdIssues,
@@ -72,16 +75,16 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
 
   const working = useMemo(() => {
     if (!cycle) return null;
-    if (report && report.cycleId === cycle.cycleId) return report;
-    const saved = bdReports.find((r) => r.cycleId === cycle.cycleId && r.status !== "Submitted");
-    return (
-      saved ??
-      createBlankBdReport({
-        cycleId: cycle.cycleId,
-        reportingPeriod: cycle.reportingPeriod,
-        dueDate: cycle.dueDate,
-      })
-    );
+    const base =
+      report && report.cycleId === cycle.cycleId
+        ? report
+        : bdReports.find((r) => r.cycleId === cycle.cycleId && r.status !== "Submitted") ??
+          createBlankBdReport({
+            cycleId: cycle.cycleId,
+            reportingPeriod: cycle.reportingPeriod,
+            dueDate: cycle.dueDate,
+          });
+    return withGeneratedCommentary(base);
   }, [cycle, report, bdReports]);
 
   const validation = useMemo(
@@ -311,6 +314,21 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
                   onChange={(leads) => update({ leads })}
                   kpis={kpis}
                   config={bdConfig}
+                  onMoveToProject={(lead) => {
+                    if (working.opportunities.opportunities.some((o) => o.sourceLeadId === lead.id)) return;
+                    update({
+                      leads: {
+                        ...working.leads,
+                        leads: working.leads.leads.map((l) =>
+                          l.id === lead.id ? { ...l, status: "Converted" } : l
+                        ),
+                      },
+                      opportunities: {
+                        ...working.opportunities,
+                        opportunities: [...working.opportunities.opportunities, leadToProject(lead)],
+                      },
+                    });
+                  }}
                 />
               )}
               {step === "opportunities" && (
@@ -330,6 +348,23 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
                   onChange={(proposals) => update({ proposals })}
                   kpis={kpis}
                   config={bdConfig}
+                  onCarryForward={(proposal) => {
+                    const alreadyCarried =
+                      working.newBusiness.newBusiness.some((n) => n.proposalId === proposal.id) ||
+                      working.opportunities.opportunities.some((o) => o.proposalId === proposal.id);
+                    if (alreadyCarried) return;
+                    const carried = carryProposalForward(proposal);
+                    update({
+                      newBusiness: {
+                        ...working.newBusiness,
+                        newBusiness: [...working.newBusiness.newBusiness, carried.newBusiness],
+                      },
+                      opportunities: {
+                        ...working.opportunities,
+                        opportunities: [...working.opportunities.opportunities, carried.project],
+                      },
+                    });
+                  }}
                 />
               )}
               {step === "newBusiness" && (

@@ -148,6 +148,7 @@ export const blankProposal = (): Proposal => ({
   owner: "",
   status: "Draft",
   won: null,
+  whatWasWon: "",
   lostReason: "",
   notes: "",
 });
@@ -172,7 +173,7 @@ export function createBlankBdReport(params: {
   reportingPeriod: string;
   dueDate: string;
 }): BdReport {
-  const envelope = () => ({ commentary: "", notApplicable: false });
+  const envelope = () => ({ commentary: "", notApplicable: false, commentaryGenerated: false });
   return {
     reportId: `bd-report-${params.cycleId}`,
     cycleId: params.cycleId,
@@ -456,6 +457,7 @@ const proposal = (
   owner: "Thabo Molefe",
   status,
   won: status === "Won" ? true : status === "Lost" ? false : null,
+  whatWasWon: status === "Won" ? "Contract awarded" : "",
   lostReason: "",
   notes: "",
   ...extra,

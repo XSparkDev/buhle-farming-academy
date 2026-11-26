@@ -3,6 +3,7 @@ import type { Kpi, DataCollectionCycle, Risk, CorrectiveAction, ActionStatus, Co
 import type { AuditAction, AuditEntry, Employee, HrConfig, HrReport } from "../types/hr";
 import { DEMO_KPIS, DEMO_RISKS, DEMO_ACTIONS } from "./demoData";
 import { DEMO_CYCLES } from "./cyclesData";
+import { DEFAULT_TRACKED_PROJECTS, type TrackedProject } from "./projectTracker";
 import { computeNextDueDate, deriveNextReportingPeriod } from "./cycleEngine";
 import { getStatusForValue } from "./kpiEngine";
 import { reconcileRiskForKpi, createActionForRisk, type EwsAlert } from "./ewsEngine";
@@ -101,6 +102,9 @@ export type FinanceSubmissionOutcome = SubmissionOutcome<
 export type HrSubmissionOutcome = SubmissionOutcome;
 
 export interface DataStoreValue {
+  /** Read-only demo project tracker data, shared by pages and reports. */
+  trackedProjects: TrackedProject[];
+  setTrackedProjects: (projects: TrackedProject[]) => void;
   kpis: Kpi[];
   cycles: DataCollectionCycle[];
   risks: Risk[];
@@ -508,6 +512,7 @@ function bdStatusAudit(prev: AuditEntry[], report: BdReport, actor: string): Aud
 }
 
 export function DataStoreProvider({ children }: { children: ReactNode }) {
+  const [trackedProjects, setTrackedProjects] = useState<TrackedProject[]>(DEFAULT_TRACKED_PROJECTS);
   const [hrConfig, setHrConfig] = useState<HrConfig>(DEFAULT_HR_CONFIG);
   const [financeConfig, setFinanceConfig] = useState<FinanceConfig>(DEFAULT_FINANCE_CONFIG);
   const [operationsConfig, setOperationsConfig] = useState<OperationsConfig>(DEFAULT_OPERATIONS_CONFIG);
@@ -771,6 +776,8 @@ export function DataStoreProvider({ children }: { children: ReactNode }) {
       alumniConfig,
       academyConfig,
       bdConfig,
+      trackedProjects,
+      setTrackedProjects,
       submitKpiValues: (entries) => {
         // No reporting period is claimed here: this path has no report behind
         // it, so guessing one would attach the wrong period to any risk it
@@ -1203,7 +1210,7 @@ export function DataStoreProvider({ children }: { children: ReactNode }) {
             "Administrator",
             "farming_config_updated",
             "Commercial Farming",
-            `Commercial Farming configuration updated: ${Object.keys(updates).join(", ")}.`,
+            `Farmer Support configuration updated: ${Object.keys(updates).join(", ")}.`,
             Object.fromEntries(
               Object.entries(updates).map(([k, v]) => [
                 k,
@@ -1282,7 +1289,7 @@ export function DataStoreProvider({ children }: { children: ReactNode }) {
             submittedBy,
             "farming_report_submitted",
             "Commercial Farming",
-            `Commercial Farming report submitted for ${report.reportingPeriod}: ${derivedCount} KPI(s) calculated, ${skippedCount} not derivable, source ${submitted.dataSource.kind}.`,
+            `Farmer Support report submitted for ${report.reportingPeriod}: ${derivedCount} KPI(s) calculated, ${skippedCount} not derivable, source ${submitted.dataSource.kind}.`,
             {
               reportId: submitted.id,
               cycleId: report.cycleId,
@@ -2001,6 +2008,7 @@ export function DataStoreProvider({ children }: { children: ReactNode }) {
       academyReports,
       bdConfig,
       bdReports,
+      trackedProjects,
     ]
   );
 

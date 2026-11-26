@@ -176,7 +176,7 @@ describe("FarmingSubmitDataModal", () => {
     await excludeAllExcept("Sales");
     await addOneSale();
     await reviewSubmission();
-    await user.click(await screen.findByRole("button", { name: /Submit Farming Data/ }));
+    await user.click(await screen.findByRole("button", { name: /Submit Farmer Support Data/ }));
 
     await waitFor(() => {
       // 40 kg at R12.50 is R500. Nothing in the form could type that total.
@@ -191,7 +191,7 @@ describe("FarmingSubmitDataModal", () => {
     await addOneSale();
     await addOneFeedCost();
     await reviewSubmission();
-    await user.click(await screen.findByRole("button", { name: /Submit Farming Data/ }));
+    await user.click(await screen.findByRole("button", { name: /Submit Farmer Support Data/ }));
 
     await waitFor(() => {
       expect(kpi(FARMING_KPI_IDS.totalCosts).currentValue).toBe(2000);
@@ -230,7 +230,7 @@ describe("FarmingSubmitDataModal", () => {
     await markNotApplicable(/Cost reporting/);
 
     await reviewSubmission();
-    await user.click(await screen.findByRole("button", { name: /Submit Farming Data/ }));
+    await user.click(await screen.findByRole("button", { name: /Submit Farmer Support Data/ }));
 
     await waitFor(() => {
       // Reported as unavailable, NOT as 0%. Zero would assert that no deaths

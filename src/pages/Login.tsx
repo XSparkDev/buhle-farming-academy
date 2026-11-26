@@ -3,6 +3,7 @@ import { useAuth } from "../auth/AuthContext";
 import { ROLE_LABELS } from "../auth/permissions";
 import buhleWordmark from "../assets/buhle-wordmark.png";
 import { BUILD_VERSION } from "../data/version";
+import { departmentDisplayName } from "../data/masterData";
 import { BuiltByBadge } from "../components/common/BuiltByBadge";
 
 export function Login() {
@@ -93,7 +94,7 @@ export function Login() {
                 <span>
                   <span className="block font-medium text-ink">{u.name}</span>
                   <span className="block text-xs text-ink-soft/40">
-                    {u.subtitle ?? u.department ?? "Cross-functional"}
+                    {u.subtitle ?? (u.department ? departmentDisplayName(u.department) : "Cross-functional")}
                   </span>
                 </span>
                 <span className="rounded-full bg-ink/5 px-2 py-1 text-xs font-medium text-ink-soft/70">

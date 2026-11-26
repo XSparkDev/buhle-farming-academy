@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DataStoreProvider, useDataStore, type DataStoreValue } from "../../data/DataStoreContext";
-import { AuthProvider } from "../../auth/AuthContext";
+import { AuthProvider, useAuth } from "../../auth/AuthContext";
 import { ToastProvider } from "../common/ToastContext";
 import { BusinessDevelopment } from "../../pages/BusinessDevelopment";
 import { BD_KPI_IDS, BD_SECTION_KEYS } from "../../types/businessDevelopment";
@@ -25,10 +25,19 @@ function StoreProbe() {
   return null;
 }
 
-function renderPage() {
+function LoginProbe() {
+  const { login } = useAuth();
+  useEffect(() => {
+    login("u10");
+  }, [login]);
+  return null;
+}
+
+function renderPage({ signedIn = false }: { signedIn?: boolean } = {}) {
   return render(
     <MemoryRouter initialEntries={["/business-development"]}>
       <AuthProvider>
+        {signedIn && <LoginProbe />}
         <ToastProvider>
           <DataStoreProvider>
             <StoreProbe />
@@ -79,13 +88,48 @@ describe("Business Development dashboard", () => {
     expect(screen.getByRole("button", { name: "Submit BD Data" })).not.toBeNull();
   });
 
+  it("offers a separate demo Project Tracker step outside the section count", async () => {
+    renderPage();
+    await user.click(screen.getByRole("button", { name: "Submit BD Data" }));
+    await user.click(screen.getByRole("button", { name: "Project Tracker" }));
+
+    expect(screen.getByRole("button", { name: "+ Add project" })).not.toBeNull();
+    expect(screen.getByText(/does not affect KPIs, validation or submission progress/)).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Remove" }).length).toBe(3);
+  });
+
+  it("suggests the logged-in user as an owner and defaults a new row to them", async () => {
+    renderPage({ signedIn: true });
+    await user.click(screen.getByRole("button", { name: "Submit BD Data" }));
+    await user.click(await screen.findByRole("button", { name: /^Leads/ }));
+    await user.click(screen.getByRole("button", { name: /Add lead/ }));
+
+    // The demo draft opens with six leads, so the new row is Row 7.
+    const row = screen.getByRole("group", { name: /Row 7/ });
+    const owner = within(row).getByLabelText(/^Owner/) as HTMLInputElement;
+    expect(owner.value).toBe("Zamo Shongwe");
+    expect(owner.getAttribute("list")).toBeTruthy();
+    const suggestions = Array.from(document.querySelectorAll("datalist option")).map((o) => o.getAttribute("value"));
+    expect(suggestions).toContain("Zamo Shongwe");
+  });
+
+  it("keeps Probability parked and optional on Active Projects", async () => {
+    renderPage();
+    await user.click(screen.getByRole("button", { name: "Submit BD Data" }));
+    await user.click(await screen.findByRole("button", { name: /^Active Projects/ }));
+
+    expect(screen.getAllByText("Parked fields").length).toBeGreaterThan(0);
+    const parked = screen.getAllByText("Parked fields")[0].closest("details") as HTMLDetailsElement;
+    expect(parked.open).toBe(false);
+  });
+
   it("shows the derived client list and the demo Project Tracker in Active Projects", async () => {
     renderPage();
     await user.click(screen.getByRole("button", { name: "Submit BD Data" }));
     await user.click(await screen.findByRole("button", { name: /^Active Projects/ }));
 
     expect(screen.getByText("Client list (derived from active projects)")).not.toBeNull();
-    expect(screen.getByText("Project Tracker")).not.toBeNull();
+    expect(screen.getAllByText("Project Tracker").length).toBeGreaterThan(0);
     expect(screen.getByText(/Demo - requirements to be confirmed with the client/)).toBeTruthy();
   });
 
@@ -172,7 +216,9 @@ describe("Business Development dashboard", () => {
   it("shows combined commentary in the review step", async () => {
     renderPage();
     await user.click(screen.getByRole("button", { name: "Submit BD Data" }));
-    for (let i = 0; i < BD_SECTION_KEYS.length - 1; i += 1) {
+    // One extra step: the demo Project Tracker follows New Business and sits
+    // outside BD_SECTION_KEYS, so the walk reaches Review through it.
+    for (let i = 0; i < BD_SECTION_KEYS.length; i += 1) {
       await user.click(screen.getByRole("button", { name: "Next →" }));
     }
     await user.click(screen.getByRole("button", { name: /Review Submission/ }));
@@ -189,7 +235,8 @@ describe("Business Development dashboard", () => {
 
     // Walk the sections to the review page. The count comes from the registry
     // itself so adding or removing a section cannot silently skip the review.
-    for (let i = 0; i < BD_SECTION_KEYS.length - 1; i += 1) {
+    // One extra Next passes through the Project Tracker step after New Business.
+    for (let i = 0; i < BD_SECTION_KEYS.length; i += 1) {
       await user.click(screen.getByRole("button", { name: "Next →" }));
     }
     await user.click(screen.getByRole("button", { name: /Review Submission/ }));

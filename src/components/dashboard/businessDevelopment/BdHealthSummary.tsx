@@ -19,6 +19,7 @@ const HEADLINE_ROWS: { kpiId: string; label: string; basis: string }[] = [
   { kpiId: BD_KPI_IDS.pipelineValue, label: "Active project value", basis: "Active Project register" },
   { kpiId: BD_KPI_IDS.opportunitiesStalled, label: "Projects below minimum contact", basis: "Active Project register" },
   { kpiId: BD_KPI_IDS.awaitingFundingOverdue, label: "Awaiting funding too long", basis: "Active Project register" },
+  { kpiId: BD_KPI_IDS.projectReportsOverdue, label: "Project reports overdue", basis: "Active Project register" },
   { kpiId: BD_KPI_IDS.proposalWinRate, label: "Proposal win rate (decided)", basis: "Proposal register" },
   { kpiId: BD_KPI_IDS.newBusinessWon, label: "New business won", basis: "New business register" },
   { kpiId: BD_KPI_IDS.leadToOpportunityConversion, label: "Lead conversion", basis: "Lead register" },

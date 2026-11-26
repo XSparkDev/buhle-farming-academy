@@ -51,6 +51,27 @@ const dayMs = 86_400_000;
  *  Named so the warning and any future rule use exactly the same set. */
 export const LEAD_ATTENTION_STATUSES: readonly string[] = ["New", "Contacted"];
 
+/** Converted leads grouped by the next action that was reached. */
+export function convertedByNextAction(leads: Lead[]): Record<string, number> {
+  const groups: Record<string, number> = {
+    "Meeting 1": 0,
+    "Meeting 2": 0,
+    "Meeting 3": 0,
+    Proposal: 0,
+  };
+  leads
+    .filter((lead) => lead.status === "Converted")
+    .forEach((lead) => {
+      const key = lead.nextAction && keyIsTracked(lead.nextAction) ? lead.nextAction : "Proposal";
+      groups[key] += 1;
+    });
+  return groups;
+}
+
+function keyIsTracked(action: string): action is "Meeting 1" | "Meeting 2" | "Meeting 3" | "Proposal" {
+  return ["Meeting 1", "Meeting 2", "Meeting 3", "Proposal"].includes(action);
+}
+
 /** A non-blocking warning shown on a lead row when the third meeting has been
  *  reached but the lead has not progressed. */
 export function leadAttention(lead: Lead): string | null {
@@ -84,6 +105,7 @@ export interface BDOpportunitySummary {
   /** Reports expected from the projects' reporting schedules. */
   reportsDue: number;
   reportsOnTime: number;
+  reportsOverdue: number;
   byStage: { stage: string; count: number; value: number }[];
 }
 
@@ -136,6 +158,16 @@ const REPORTS_PER_YEAR: Record<string, number> = {
   "Six-monthly": 2,
   Annually: 1,
 };
+
+/** Due dates in the past with no actual submission date recorded. */
+export function overdueReports(project: Opportunity, today: Date = new Date()): number {
+  const dueDates = project.reporting?.dueDates ?? [];
+  const submissions = project.reporting?.submissions ?? [];
+  return dueDates.filter((due) => {
+    if (new Date(due).getTime() >= today.getTime()) return false;
+    return !submissions.some((s) => s.dueDate === due && Boolean(s.submittedDate));
+  }).length;
+}
 
 /** Expected reports from a project's frequency over its span to date. */
 export function expectedReports(project: Opportunity, today: Date): number {
@@ -211,6 +243,7 @@ export function summariseOpportunities(
     minContactsPerQuarter: config.minContactsPerQuarter,
     reportsDue: active.reduce((sum, o) => sum + expectedReports(o, today), 0),
     reportsOnTime: active.reduce((sum, o) => sum + onTimeSubmissions(o), 0),
+    reportsOverdue: active.reduce((sum, o) => sum + overdueReports(o, today), 0),
     byStage: [...byStage.entries()].map(([stage, v]) => ({ stage, ...v })),
   };
 }
@@ -364,7 +397,11 @@ export function generateBdSectionCommentary(
       attention > 0
         ? ` ${attention} lead${attention === 1 ? " needs" : "s need"} a change of approach.`
         : "";
-    return `${rows.length} leads recorded (${sources}). Next actions: ${actions}. ${converted} converted.${warning}`;
+    const byStage = convertedByNextAction(rows);
+    const byStageText = Object.entries(byStage)
+      .map(([stage, count]) => `${stage} ${count}`)
+      .join(", ");
+    return `${rows.length} leads recorded (${sources}). Next actions: ${actions}. ${converted} converted by stage reached: ${byStageText}.${warning}`;
   }
   if (section === "opportunities") {
     const rows = report.opportunities.opportunities;
@@ -376,7 +413,8 @@ export function generateBdSectionCommentary(
     const active = rows.filter((r) => r.stage !== "Project close-out");
     const belowContact = active.filter((r) => projectBelowContact(r, config, today)).length;
     const awaiting = active.filter((r) => projectAwaitingFundingOverdue(r, config, today)).length;
-    return `${rows.length} projects (${stages}) worth R${totalValue.toLocaleString("en-ZA")}. ${belowContact} below minimum funder contact; ${awaiting} awaiting funding too long.`;
+    const overdue = active.reduce((sum, r) => sum + overdueReports(r, today), 0);
+    return `${rows.length} projects (${stages}) worth R${totalValue.toLocaleString("en-ZA")}. ${belowContact} below minimum funder contact; ${awaiting} awaiting funding too long; ${overdue} project reports overdue.`;
   }
   if (section === "proposals") {
     const rows = report.proposals.proposals;
@@ -446,6 +484,7 @@ export const BD_SECTION_KPIS: Record<BdSectionKey, string[]> = {
     BD_KPI_IDS.pipelineValue,
     BD_KPI_IDS.opportunitiesStalled,
     BD_KPI_IDS.awaitingFundingOverdue,
+    BD_KPI_IDS.projectReportsOverdue,
   ],
   proposals: [BD_KPI_IDS.proposalsSubmitted, BD_KPI_IDS.proposalWinRate, BD_KPI_IDS.proposalConversionRate],
   newBusiness: [BD_KPI_IDS.newBusinessWon, BD_KPI_IDS.newBusinessWonCount],
@@ -473,6 +512,7 @@ export function computeBdKpis(
     [BD_KPI_IDS.pipelineValue]: opportunities?.pipelineValue ?? null,
     [BD_KPI_IDS.opportunitiesStalled]: opportunities?.stalled ?? null,
     [BD_KPI_IDS.awaitingFundingOverdue]: opportunities?.awaitingFundingOverdue ?? null,
+    [BD_KPI_IDS.projectReportsOverdue]: opportunities?.reportsOverdue ?? null,
     [BD_KPI_IDS.proposalsSubmitted]: proposals?.total ?? null,
     [BD_KPI_IDS.proposalWinRate]: proposals?.winRatePct ?? null,
     [BD_KPI_IDS.proposalConversionRate]: proposals?.conversionRatePct ?? null,

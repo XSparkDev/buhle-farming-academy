@@ -21,7 +21,7 @@ export const NAV_ITEMS: NavItem[] = [
   },
   { path: "/hr", label: "Human Resources", shortLabel: "HR", roles: ["executive", "hr", "admin"] },
   { path: "/marketing", label: "Marketing", shortLabel: "Marketing", roles: ["executive", "marketing", "business_development_marketing", "admin"] },
-  { path: "/alumni", label: "Academy & Alumni", shortLabel: "Academy & Alumni", roles: ["executive", "alumni", "admin"] },
+  { path: "/alumni", label: "Training & Alumni", shortLabel: "Training & Alumni", roles: ["executive", "alumni", "admin"] },
   { path: "/business-development", label: "Business Development", shortLabel: "BD", roles: ["executive", "business_development", "business_development_marketing", "admin"] },
   {
     path: "/risk-centre",
@@ -60,7 +60,7 @@ export const ROLE_LABELS: Record<Role, string> = {
   farm: "Farmer Support",
   hr: "Human Resources",
   marketing: "Marketing",
-  alumni: "Academy & Alumni",
+  alumni: "Training / Academy & Alumni",
   business_development: "Business Development",
   business_development_marketing: "Business Development & Marketing",
   admin: "System Administrator",

@@ -5,7 +5,11 @@
  * part means. Keeping the answer next to the form means she does not have to
  * rely on a live walkthrough to understand the states or the buttons.
  */
+const DATA_SOURCE_POINT =
+  "Data source shows how this section's figures got here: Manual entry = typed in by a person; Analytics Import = loaded from website analytics (demo); Not submitted = nothing recorded yet.";
+
 const BD_POINTS = [
+  DATA_SOURCE_POINT,
   "Complete means the section has enough rows and no warning. Attention required means a figure in that section is red or amber and will raise a warning when you submit.",
   "Section commentary is written from the rows you enter. You can edit it, or use Regenerate summary to write it again.",
   "Move to Active Projects turns a Converted lead into a project. Carry forward copies a Won proposal into New Business and Active Projects. Return to Leads is planned for projects stuck in Awaiting funding.",
@@ -13,6 +17,7 @@ const BD_POINTS = [
 ];
 
 const MARKETING_POINTS = [
+  DATA_SOURCE_POINT,
   "Complete means the section has enough rows and no warning. Attention required means a figure in that section is red or amber and will raise a warning when you submit.",
   "Each section has its own commentary box. Write what happened there; nothing is written for you.",
   "Status history records each change on an enquiry, so the time from New to Contacted can be reported as an average.",

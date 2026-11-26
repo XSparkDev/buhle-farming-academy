@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { Department } from "../../../types";
 import { SelectChevron } from "../../common/SelectChevron";
+import { departmentDisplayName } from "../../../data/masterData";
 
 /**
  * Small shared form primitives for the HR submission. They exist so the six
@@ -158,7 +159,7 @@ export function HrSelectField<T extends string>({
           <option value="">{placeholder}</option>
           {options.map((o) => (
             <option key={o} value={o}>
-              {o}
+              {departmentDisplayName(o)}
             </option>
           ))}
         </select>

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 
 /**
  * Shared form primitives for every register-based submission.
@@ -178,6 +178,38 @@ export function Checkbox({
         {label}
         {hint && <span className="block text-[11px] text-ink-soft/40">{hint}</span>}
       </span>
+    </label>
+  );
+}
+
+/** Free-text owner input with a datalist of suggested colleagues.
+ *  Free text is kept so older rows with different owners stay valid. */
+export function OwnerField({
+  label = "Owner",
+  value,
+  onChange,
+  suggestions,
+  required,
+}: {
+  label?: string;
+  value: string;
+  onChange: (value: string) => void;
+  suggestions: readonly string[];
+  required?: boolean;
+}) {
+  const id = useId();
+  return (
+    <label className="flex flex-col gap-1">
+      <span className="text-xs font-medium text-ink-soft/60">
+        {label}
+        {required && <span className="ml-1 text-rose-500">*</span>}
+      </span>
+      <input list={id} className={inputClass} value={value} onChange={(e) => onChange(e.target.value)} />
+      <datalist id={id}>
+        {suggestions.map((name) => (
+          <option key={name} value={name} />
+        ))}
+      </datalist>
     </label>
   );
 }

@@ -212,7 +212,7 @@ export function FarmingSubmitDataModal({ open, onClose }: { open: boolean; onClo
       setIssues(validation.issues);
       // A refused submission is announced. Without this the dialog does not
       // open and the click appears to have done nothing at all.
-      toast.error("Farming submission could not be completed. The blocking issues are listed on each section.");
+      toast.error("Farmer Support submission could not be completed. The blocking issues are listed on each section.");
       const first = validation.issues[0]?.section;
       if (first) setStep(first);
       return;
@@ -229,14 +229,14 @@ export function FarmingSubmitDataModal({ open, onClose }: { open: boolean; onClo
       setShowReview(false);
       const first = outcome.issues[0]?.section;
       if (first) setStep(first);
-      toast.error("Farming submission could not be completed. The blocking issues are listed on each section.");
+      toast.error("Farmer Support submission could not be completed. The blocking issues are listed on each section.");
       return;
     }
     const warningCount = countWarnings(outcome.computation, kpis);
     toast.success(
       warningCount > 0
-        ? `Farming submission saved with ${warningCount} warning${warningCount === 1 ? "" : "s"} detected`
-        : "Farming submission saved successfully"
+        ? `Farmer Support submission saved with ${warningCount} warning${warningCount === 1 ? "" : "s"} detected`
+        : "Farmer Support submission saved successfully"
     );
     setDone({
       nextDueDate: outcome.nextDueDate,
@@ -469,7 +469,7 @@ export function FarmingSubmitDataModal({ open, onClose }: { open: boolean; onClo
                     onClick={handleSubmit}
                     className="whitespace-nowrap rounded-full bg-ink px-6 py-2 text-sm font-semibold text-butter hover:bg-ink-soft"
                   >
-                    Submit Farming Data
+                    Submit Farmer Support Data
                   </button>
                 </>
               ) : (

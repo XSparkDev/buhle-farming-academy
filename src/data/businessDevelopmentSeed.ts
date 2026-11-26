@@ -369,6 +369,22 @@ export const BD_SUBMISSION_KPIS: Kpi[] = [
   },
   {
     ...base,
+    id: BD_KPI_IDS.projectReportsOverdue,
+    name: "Project Reports Overdue",
+    unit: "count",
+    currentValue: 0,
+    previousValue: 0,
+    target: 0,
+    greenThreshold: 0,
+    amberThreshold: 2,
+    lowerIsBetter: true,
+    history: hist([0, 0, 0, 1, 0, 0]),
+    insight:
+      "Due project reports with no actual submission date. Proposed default thresholds: 0 green, 1-2 amber, 3 or more red - pending approval.",
+    sourceSystem: "BD submission - project reporting schedules",
+  },
+  {
+    ...base,
     id: BD_KPI_IDS.opportunitiesStalled,
     name: "Projects Below Minimum Contact",
     unit: "count",

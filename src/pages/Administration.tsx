@@ -8,6 +8,7 @@ import {
   ENTERPRISE_CODES,
   FUNDER_CODES,
   TO_CONFIRM_REGISTER,
+  departmentDisplayName,
   type EvidenceStatus,
   type MasterRecord,
 } from "../data/masterData";
@@ -917,7 +918,7 @@ export function Administration() {
         </h2>
         <div className="card-surface flex flex-col gap-5 rounded-3xl border border-ink/10 p-6 shadow-sm">
           <div className="rounded-2xl border border-dashed border-ink/25 bg-white/40 p-4">
-            <p className="text-sm font-semibold text-ink">Seven of the nine Farming figures have no approved threshold</p>
+            <p className="text-sm font-semibold text-ink">Seven of the nine Farmer Support figures have no approved threshold</p>
             <p className="mt-1 text-xs leading-relaxed text-ink-soft/50">
               Only <span className="font-medium text-ink-soft/70">Livestock Mortality Rate</span> carries confirmed
               limits, because a Board-level escalation is open against it and the limits that triggered it must survive.
@@ -932,7 +933,7 @@ export function Administration() {
 
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
             <label className="flex max-w-sm flex-col gap-1">
-              <span className="text-xs font-medium text-ink-soft/60">Farming reporting frequency</span>
+              <span className="text-xs font-medium text-ink-soft/60">Farmer Support reporting frequency</span>
               <select
                 className="rounded-xl border border-ink/10 bg-white px-3 py-2 text-sm text-ink"
                 value={farmingConfig.reportingFrequency}
@@ -949,7 +950,7 @@ export function Administration() {
                 ))}
               </select>
               <span className="text-[11px] text-ink-soft/40">
-                Drives the calculated next submission date for every Farming cycle. Per Season is the default, because a
+                Drives the calculated next submission date for every Farmer Support cycle. Per Season is the default, because a
                 crop cycle and a livestock cycle are both seasonal: a monthly cycle would report the same standing herd
                 and the same standing water meter reading twelve times and make them look like they moved.
               </span>
@@ -995,7 +996,7 @@ export function Administration() {
           <div className="rounded-2xl border border-dashed border-ink/25 bg-white/40 p-4">
             <p className="text-sm font-semibold text-ink">An empty register is a gap, never a completed section</p>
             <p className="mt-1 text-xs leading-relaxed text-ink-soft/50">
-              All seven Farming registers are typed in, so a submission with nothing in a register would otherwise
+              All seven Farmer Support registers are typed in, so a submission with nothing in a register would otherwise
               validate as finished and report every figure as no data. Each register therefore has to hold at least one
               row, or be explicitly marked Not Applicable. A month with genuinely no disease is recorded as Not
               Applicable, which is a deliberate exclusion rather than missing evidence, and the two are never conflated.
@@ -1434,9 +1435,12 @@ export function Administration() {
       </section>
 
       <section>
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-ink-soft/50">
+        <h2 className="mb-1 text-sm font-semibold uppercase tracking-wide text-ink-soft/50">
           Audit Log <span className="normal-case text-ink-soft/40">- who changed what, and when</span>
         </h2>
+        <p className="mb-3 text-xs text-ink-soft/40">
+          Kept for this demo session only. Status and stage changes are recorded here, not only on the row.
+        </p>
         <div className="card-surface overflow-hidden rounded-3xl border border-ink/10 shadow-sm">
           {auditLog.length === 0 ? (
             <p className="p-4 text-sm text-ink-soft/40">
@@ -1459,7 +1463,7 @@ export function Administration() {
                       {new Date(a.timestamp).toLocaleString("en-ZA")}
                     </td>
                     <td className="px-4 py-2 text-ink-soft/70">{a.actor}</td>
-                    <td className="px-4 py-2 text-ink-soft/70">{a.department}</td>
+                    <td className="px-4 py-2 text-ink-soft/70">{departmentDisplayName(a.department)}</td>
                     <td className="px-4 py-2 text-ink-soft/80">{a.summary}</td>
                   </tr>
                 ))}
@@ -1487,7 +1491,7 @@ export function Administration() {
                   <td className="px-4 py-2 text-ink">{u.name}</td>
                   <td className="px-4 py-2 text-ink-soft/50">{u.email}</td>
                   <td className="px-4 py-2 text-ink-soft/70">{ROLE_LABELS[u.role] ?? u.role.replace("_", " ")}</td>
-                  <td className="px-4 py-2 text-ink-soft/70">{u.department ?? "-"}</td>
+                  <td className="px-4 py-2 text-ink-soft/70">{u.department ? departmentDisplayName(u.department) : "-"}</td>
                 </tr>
               ))}
             </tbody>

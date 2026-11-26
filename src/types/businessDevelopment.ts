@@ -188,6 +188,7 @@ export const BD_KPI_IDS = {
   newBusinessWonCount: "bd-new-business-won-count",
   opportunitiesStalled: "bd-opportunities-stalled",
   awaitingFundingOverdue: "bd-awaiting-funding-overdue",
+  projectReportsOverdue: "bd-project-reports-overdue",
   proposalConversionRate: "bd-proposal-conversion",
   leadToOpportunityConversion: "bd-lead-to-opportunity",
 } as const;

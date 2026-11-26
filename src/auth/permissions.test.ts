@@ -18,7 +18,7 @@ const ROLES: Role[] = [
 
 /**
  * Regression coverage for the post-login landing page. A department role must
- * land on ITS OWN dashboard: Business Development sits after Academy & Alumni
+ * land on ITS OWN dashboard: Business Development sits after Training & Alumni
  * in NAV_ITEMS and is permitted into both, so the "first permitted entry" rule
  * alone sent Zamo Shongwe to Grace Mokoena's dashboard.
  */
@@ -76,7 +76,7 @@ describe("post-login landing page", () => {
     expect(canAccess("hr", "/farming")).toBe(false);
   });
 
-  it("keeps Academy & Alumni out of the Business Development role", () => {
+  it("keeps Training & Alumni out of the Business Development role", () => {
     // Entering an Academy or Alumni submission is Grace Mokoena's; opening the
     // page is what grants it, so the role must not be listed for it.
     expect(canAccess("alumni", "/alumni")).toBe(true);

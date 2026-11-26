@@ -1,18 +1,17 @@
-import { useState } from "react";
 import { DepartmentDashboard } from "../components/dashboard/DepartmentDashboard";
 import { ProjectTracker } from "../components/dashboard/ProjectTracker";
-import { DEFAULT_TRACKED_PROJECTS } from "../data/projectTracker";
+import { useDataStore } from "../data/DataStoreContext";
 
 export function Farming() {
-  // Demo tracker data only: not part of the submission pipeline or any KPI.
-  const [projects] = useState(DEFAULT_TRACKED_PROJECTS);
+  // Shared demo tracker data: not part of the submission pipeline or any KPI.
+  const { trackedProjects } = useDataStore();
   return (
     <div className="flex flex-col gap-8">
       <DepartmentDashboard
         department="Commercial Farming"
         description="Farmer Support projects, livestock, resources and commercial performance."
       />
-      <ProjectTracker projects={projects} />
+      <ProjectTracker projects={trackedProjects} />
     </div>
   );
 }

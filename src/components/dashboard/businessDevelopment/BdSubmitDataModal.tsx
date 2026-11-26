@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Modal } from "../../common/Modal";
 import { HowItWorksPanel } from "../../common/HowItWorksPanel";
+import { ProjectTrackerEditor } from "../ProjectTracker";
 import { StatusBadge } from "../../kpi/StatusBadge";
 import { useDataStore } from "../../../data/DataStoreContext";
 import { useAuth } from "../../../auth/AuthContext";
@@ -34,7 +35,7 @@ import {
 import type { Kpi } from "../../../types";
 import { LeadSection, NewBusinessSection, OpportunitySection, ProposalSection } from "./BdSections";
 
-type Step = BdSectionKey | "review";
+type Step = BdSectionKey | "projectTracker" | "review";
 
 const DONE_STATES = ["complete", "not_applicable"] as const;
 
@@ -64,7 +65,8 @@ const stateLabel: Record<string, string> = {
  * not the weighted pipeline, not the stall count - is typeable.
  */
 export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { cycles, kpis, bdConfig, bdReports, saveBdDraft, submitBdReport } = useDataStore();
+  const { cycles, kpis, bdConfig, bdReports, trackedProjects, setTrackedProjects, saveBdDraft, submitBdReport } =
+    useDataStore();
   const { user } = useAuth();
   const toast = useToast();
 
@@ -317,6 +319,20 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
                   </button>
                 );
               })}
+              <button
+                type="button"
+                onClick={() => {
+                  setShowReview(false);
+                  setStep("projectTracker");
+                }}
+                className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                  step === "projectTracker"
+                    ? "border-ink bg-ink text-butter"
+                    : "border-ink/10 bg-white text-ink-soft/70 hover:bg-ink/5"
+                }`}
+              >
+                Project Tracker
+              </button>
             </div>
           </div>
 
@@ -353,6 +369,7 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
                   onChange={(leads) => update({ leads })}
                   kpis={kpis}
                   config={bdConfig}
+                  actor={user?.name ?? "Unknown"}
                   onMoveToProject={(lead) => {
                     if (working.opportunities.opportunities.some((o) => o.sourceLeadId === lead.id)) return;
                     update({
@@ -400,7 +417,11 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
                   onChange={(newBusiness) => update({ newBusiness })}
                   kpis={kpis}
                   config={bdConfig}
+                  actor={user?.name ?? "Unknown"}
                 />
+              )}
+              {step === "projectTracker" && (
+                <ProjectTrackerEditor projects={trackedProjects} onChange={setTrackedProjects} />
               )}
             </div>
           )}
@@ -436,23 +457,24 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
                   <button
                     type="button"
                     onClick={() => {
-                      if (stepIndex > 0) setStep(BD_SECTION_KEYS[stepIndex - 1]);
+                      if (step === "projectTracker") setStep(BD_SECTION_KEYS[BD_SECTION_KEYS.length - 1]);
+                      else if (stepIndex > 0) setStep(BD_SECTION_KEYS[stepIndex - 1]);
                     }}
                     className="rounded-full border border-ink/10 px-4 py-2 text-sm font-medium text-ink-soft/70 hover:bg-ink/5 disabled:opacity-30"
-                    disabled={stepIndex <= 0}
+                    disabled={step !== "projectTracker" && stepIndex <= 0}
                   >
                     ← Previous
                   </button>
                   <button
                     type="button"
                     onClick={() => {
-                      if (stepIndex < 0) return;
-                      if (stepIndex < BD_SECTION_KEYS.length - 1) setStep(BD_SECTION_KEYS[stepIndex + 1]);
-                      else handleReview();
+                      if (step === "projectTracker") handleReview();
+                      else if (stepIndex === BD_SECTION_KEYS.length - 1) setStep("projectTracker");
+                      else if (stepIndex >= 0) setStep(BD_SECTION_KEYS[stepIndex + 1]);
                     }}
                     className="rounded-full border border-ink/15 px-4 py-2 text-sm font-medium text-ink hover:bg-ink/5"
                   >
-                    {stepIndex === BD_SECTION_KEYS.length - 1 ? "Review Submission →" : "Next →"}
+                    {step === "projectTracker" ? "Review Submission →" : "Next →"}
                   </button>
                 </>
               )}

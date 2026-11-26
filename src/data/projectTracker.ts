@@ -15,6 +15,21 @@ export interface TrackedProject {
   status: string;
 }
 
+export function blankTrackedProject(): TrackedProject {
+  return {
+    id: `pt-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+    project: "",
+    funder: "",
+    contracted: 0,
+    recruited: 0,
+    droppedOut: 0,
+    replaced: 0,
+    startDate: "",
+    endDate: "",
+    status: "Awaiting funding",
+  };
+}
+
 export const DEFAULT_TRACKED_PROJECTS: TrackedProject[] = [
   {
     id: "pt-1",

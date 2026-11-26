@@ -34,7 +34,7 @@ const BUDGET_MONITOR_NOTE =
 /** User-facing department name. The internal Department literal stays
  *  "Commercial Farming" so the data chain is not disturbed; the client asked
  *  for every visible label to read "Farmer Support". */
-export function departmentDisplayName(department: Department): string {
+export function departmentDisplayName(department: Department | string): string {
   return department === "Commercial Farming" ? "Farmer Support" : department;
 }
 

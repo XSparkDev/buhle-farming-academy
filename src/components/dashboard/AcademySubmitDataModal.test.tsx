@@ -10,7 +10,7 @@ import { Alumni } from "../../pages/Alumni";
 import { ACADEMY_KPI_IDS } from "../../types/academy";
 
 /**
- * End-to-end coverage of the combined Academy & Alumni page: both dashboards
+ * End-to-end coverage of the combined Training & Alumni page: both dashboards
  * are reachable from one page, and the Academy submission opens on the demo
  * draft and flows through to the KPIs when submitted.
  */
@@ -46,10 +46,10 @@ beforeEach(() => {
   user = userEvent.setup();
 });
 
-describe("Academy & Alumni page", () => {
+describe("Training & Alumni page", () => {
   it("shows Academy by default and switches to Alumni", async () => {
     renderPage();
-    expect(screen.getByRole("heading", { level: 1, name: "Academy & Alumni" })).not.toBeNull();
+    expect(screen.getByRole("heading", { level: 1, name: "Training & Alumni" })).not.toBeNull();
     expect(screen.getByRole("heading", { level: 2, name: "Academy" })).not.toBeNull();
 
     await user.click(screen.getByRole("tab", { name: "Alumni" }));

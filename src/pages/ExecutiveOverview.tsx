@@ -48,13 +48,19 @@ function generateDataQualityNotes(kpis: Kpi[]): string[] {
   // unavailable by design, or it is simply waiting on someone to submit it.
   const unavailable = kpis
     .filter((k) => getStatus(k) === "not_available")
-    .map((k) => `${k.department}: "${k.name}" is not yet available - ${k.notAvailableReason ?? k.insight}`);
+    .map(
+      (k) =>
+        `${departmentDisplayName(k.department)}: "${k.name}" is not yet available - ${k.notAvailableReason ?? k.insight}`
+    );
   const notSubmitted = kpis
     .filter((k) => getStatus(k) === "no_data")
-    .map((k) => `${k.department}: "${k.name}" has not been submitted this period - ${k.insight}`);
+    .map((k) => `${departmentDisplayName(k.department)}: "${k.name}" has not been submitted this period - ${k.insight}`);
   const noThreshold = kpis
     .filter((k) => getStatus(k) === "threshold_unset")
-    .map((k) => `${k.department}: "${k.name}" has a reported value but no approved threshold yet - ${k.insight}`);
+    .map(
+      (k) =>
+        `${departmentDisplayName(k.department)}: "${k.name}" has a reported value but no approved threshold yet - ${k.insight}`
+    );
   return [...unavailable, ...notSubmitted, ...noThreshold];
 }
 
@@ -329,7 +335,10 @@ export function ExecutiveOverview() {
       {/* Section 57: consolidated view of departmental submission status */}
       <section>
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-ink-soft/50">
-          Departmental Submission Status <span className="normal-case text-ink-soft/40">- is the data current?</span>
+          Departmental Submission Status{" "}
+          <span className="normal-case text-ink-soft/40">
+            - {new Set(submissionRows.map((row) => row.department)).size} departments, {allCycles.length} cycles in total
+          </span>
         </h2>
         <div className="card-surface overflow-x-auto rounded-3xl border border-ink/10 shadow-sm">
           <table className="w-full min-w-[48rem] text-left text-sm">

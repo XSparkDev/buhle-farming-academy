@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { departmentDisplayName } from "../../../data/masterData";
 
 /**
  * Shared form primitives for the Finance submission.
@@ -166,7 +167,7 @@ export function FinSelectField<T extends string>({
         <option value="">{placeholder}</option>
         {options.map((o) => {
           const val = typeof o === "string" ? o : o.value;
-          const text = typeof o === "string" ? o : o.label;
+          const text = typeof o === "string" ? departmentDisplayName(o) : o.label;
           return (
             <option key={val} value={val}>
               {text}

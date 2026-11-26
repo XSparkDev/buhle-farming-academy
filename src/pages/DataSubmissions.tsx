@@ -60,7 +60,7 @@ export function DataSubmissions() {
             <option value="all">All Departments</option>
             {departments.map((d) => (
               <option key={d} value={d}>
-                {d}
+                {departmentDisplayName(d)}
               </option>
             ))}
           </select>

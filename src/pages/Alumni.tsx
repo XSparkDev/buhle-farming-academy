@@ -17,7 +17,7 @@ import { DepartmentDashboard } from "../components/dashboard/DepartmentDashboard
 const TABS = [
   {
     key: "academy",
-    label: "Academy",
+    label: "Academy (Training)",
     department: "Academy" as const,
     description: "Programme accreditation, intakes, assessment outcomes and certification.",
   },
@@ -37,7 +37,7 @@ export function Alumni() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-ink">Academy &amp; Alumni</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-ink">Training &amp; Alumni</h1>
           <p className="text-sm text-ink-soft/60">
             The learner pipeline from programme intake through certification to graduate outcomes.
           </p>

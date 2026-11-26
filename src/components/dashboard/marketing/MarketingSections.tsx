@@ -127,6 +127,15 @@ function MarketingSourceTag({ source, reportingPeriod }: { source: MarketingData
   );
 }
 
+export function DataSourceHint() {
+  return (
+    <p className="text-[11px] text-ink-soft/50">
+      Data source shows how this section's figures got here: Manual entry = typed in by a person; Analytics Import =
+      loaded from website analytics (demo); Not submitted = nothing recorded yet.
+    </p>
+  );
+}
+
 function MarketingWarningPreview({
   items,
   config,
@@ -196,6 +205,7 @@ export function EnquirySection({
   return (
     <div className="flex flex-col gap-4">
       <MarketingSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
+      <DataSourceHint />
       <NotApplicable
         checked={data.notApplicable}
         onChange={(notApplicable) => onChange({ ...data, notApplicable })}
@@ -476,6 +486,7 @@ export function CampaignSection({
   return (
     <div className="flex flex-col gap-4">
       <MarketingSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
+      <DataSourceHint />
       <NotApplicable
         checked={data.notApplicable}
         onChange={(notApplicable) => onChange({ ...data, notApplicable })}
@@ -604,23 +615,23 @@ export function CampaignSection({
                 },
                 {
                   key: "likes",
-                  label: "Likes",
+                  label: "Likes (total)",
                   render: (row, patch) => (
-                    <NumberField label="Likes" value={row.likes ?? null} onChange={(v) => patch({ likes: v } as never)} />
+                    <NumberField label="Likes (total)" value={row.likes ?? null} onChange={(v) => patch({ likes: v } as never)} />
                   ),
                 },
                 {
                   key: "comments",
-                  label: "Comments",
+                  label: "Comments (total)",
                   render: (row, patch) => (
-                    <NumberField label="Comments" value={row.comments ?? null} onChange={(v) => patch({ comments: v } as never)} />
+                    <NumberField label="Comments (total)" value={row.comments ?? null} onChange={(v) => patch({ comments: v } as never)} />
                   ),
                 },
                 {
                   key: "shares",
-                  label: "Shares / Retweets",
+                  label: "Retweets / shares (total)",
                   render: (row, patch) => (
-                    <NumberField label="Shares / Retweets" value={row.shares ?? null} onChange={(v) => patch({ shares: v } as never)} />
+                    <NumberField label="Retweets / shares (total)" value={row.shares ?? null} onChange={(v) => patch({ shares: v } as never)} />
                   ),
                 },
               ]}
@@ -650,9 +661,11 @@ export function CampaignSection({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <Readout label="Total engagement" value={count((summary?.totalLikes ?? 0) + (summary?.totalComments ?? 0) + (summary?.totalShares ?? 0))} />
-          </div>
+          <Fieldset title="Performance" description="Engagement recorded for each campaign, regardless of channel.">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Readout label="Total engagement" value={count((summary?.totalLikes ?? 0) + (summary?.totalComments ?? 0) + (summary?.totalShares ?? 0))} />
+            </div>
+          </Fieldset>
 
           <Fieldset
             title="Cost per enquiry (derived)"
@@ -730,6 +743,7 @@ export function LeadSection({
   return (
     <div className="flex flex-col gap-4">
       <MarketingSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
+      <DataSourceHint />
       <NotApplicable
         checked={data.notApplicable}
         onChange={(notApplicable) => onChange({ ...data, notApplicable })}
@@ -917,6 +931,7 @@ export function PartnershipSection({
   return (
     <div className="flex flex-col gap-4">
       <MarketingSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
+      <DataSourceHint />
       <NotApplicable
         checked={data.notApplicable}
         onChange={(notApplicable) => onChange({ ...data, notApplicable })}
@@ -1133,6 +1148,7 @@ export function WebsiteSection({
   return (
     <div className="flex flex-col gap-4">
       <MarketingSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
+      <DataSourceHint />
       <NotApplicable
         checked={data.notApplicable}
         onChange={(notApplicable) => onChange({ ...data, notApplicable })}

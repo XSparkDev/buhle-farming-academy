@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import { useDataStore } from "../data/DataStoreContext";
 import { StatusBadge } from "../components/kpi/StatusBadge";
 import { SelectChevron } from "../components/common/SelectChevron";
+import { departmentDisplayName } from "../data/masterData";
 import type { Department, RiskCategory, RiskLevel } from "../types";
 
 type DepartmentFilter = Department | "all" | "mine";
@@ -18,12 +19,12 @@ export function RiskCentre() {
   const { risks: allRisks } = useDataStore();
   const { user } = useAuth();
   const isCombinedRole = user?.role === "business_development_marketing";
-  const [department, setDepartment] = useState<DepartmentFilter>("all");
+  // Derived from the role until she picks a filter herself. No effect is
+  // needed, so the first render already shows her departments and a later
+  // login change is reflected without a cascading update.
+  const [departmentChoice, setDepartmentChoice] = useState<DepartmentFilter | null>(null);
+  const department = departmentChoice ?? (isCombinedRole ? "mine" : "all");
   const [category, setCategory] = useState<RiskCategory | "all">("all");
-
-  useEffect(() => {
-    setDepartment(isCombinedRole ? "mine" : "all");
-  }, [isCombinedRole]);
 
   const departments = useMemo(
     () => Array.from(new Set(allRisks.map((r) => r.department))) as Department[],
@@ -55,13 +56,13 @@ export function RiskCentre() {
           <select
             className="whitespace-nowrap appearance-none rounded-full bg-ink py-2 pl-7 pr-10 text-sm font-semibold text-butter hover:bg-ink-soft"
             value={department}
-            onChange={(e) => setDepartment(e.target.value as DepartmentFilter)}
+            onChange={(e) => setDepartmentChoice(e.target.value as DepartmentFilter)}
           >
             {isCombinedRole && <option value="mine">My departments</option>}
             <option value="all">{isCombinedRole ? "All departments" : "All Departments"}</option>
             {departments.map((d) => (
               <option key={d} value={d}>
-                {d}
+                {departmentDisplayName(d)}
               </option>
             ))}
           </select>
@@ -116,7 +117,7 @@ export function RiskCentre() {
                           <div className="mt-1 text-xs italic text-ink-soft/40">Recommended: {r.recommendedAction}</div>
                         </td>
                         <td className="px-4 py-3 text-ink-soft/70">{r.category}</td>
-                        <td className="px-4 py-3 text-ink-soft/70">{r.department}</td>
+                        <td className="px-4 py-3 text-ink-soft/70">{departmentDisplayName(r.department)}</td>
                         <td className="px-4 py-3 text-ink-soft/70">{r.owner}</td>
                         <td className="px-4 py-3 text-ink-soft/70">{new Date(r.dateDetected).toLocaleDateString("en-ZA")}</td>
                         <td className="px-4 py-3 text-ink-soft/70">{r.escalationLevel}</td>

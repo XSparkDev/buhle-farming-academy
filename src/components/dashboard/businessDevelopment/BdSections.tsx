@@ -3,6 +3,7 @@ import {
   Checkbox,
   Fieldset,
   NumberField,
+  OwnerField,
   Readout,
   RecordTable,
   SelectField,
@@ -13,7 +14,12 @@ import { NoDataNote, NotApplicableToggle, SourceTag, WarningPreview } from "../R
 import { ProjectContactsEditor } from "./ProjectContactsEditor";
 import { ProjectReportingEditor } from "./ProjectReportingEditor";
 import { ProjectTracker } from "../ProjectTracker";
-import { DEFAULT_TRACKED_PROJECTS } from "../../../data/projectTracker";
+import { DEMO_USERS } from "../../../data/demoData";
+import { useDataStore } from "../../../data/DataStoreContext";
+
+const OWNER_SUGGESTIONS = DEMO_USERS.filter(
+  (u) => u.role === "business_development" || u.role === "business_development_marketing"
+).map((u) => u.name);
 import type { Kpi } from "../../../types";
 import {
   BD_KPI_IDS,
@@ -37,9 +43,11 @@ import {
   blankProposal,
 } from "../../../data/businessDevelopmentSeed";
 import {
+  convertedByNextAction,
   deriveClientList,
   generateBdSectionCommentary,
   leadAttention,
+  overdueReports,
   previewBdStatus,
   projectAwaitingFundingOverdue,
   summariseLeads,
@@ -113,6 +121,10 @@ function SectionShell({
         period={report.reportingPeriod}
         footnote="Typed by the Business Development office from the pipeline record"
       />
+      <p className="text-[11px] text-ink-soft/50">
+        Data source shows how this section's figures got here: Manual entry = typed in by a person; Analytics Import =
+        loaded from website analytics (demo); Not submitted = nothing recorded yet.
+      </p>
       <p className="text-xs text-ink-soft/60">{purpose}</p>
       <NotApplicableToggle checked={notApplicable} onChange={onNotApplicable} what={what} />
       {notApplicable ? (
@@ -217,7 +229,7 @@ export function LeadSection({
           rows={data.leads}
           onUpdate={update}
           onRemove={(id) => onChange({ ...data, leads: data.leads.filter((r) => r.id !== id) })}
-          onAdd={() => onChange({ ...data, leads: [...data.leads, { ...blankLead(), id: uid() }] })}
+          onAdd={() => onChange({ ...data, leads: [...data.leads, { ...blankLead(), id: uid(), owner: actor }] })}
           addLabel="Add lead"
           emptyText="No leads recorded yet."
           columns={[
@@ -335,7 +347,7 @@ export function LeadSection({
               key: "owner",
               label: "Owner",
               render: (row, patch) => (
-                <TextField label="Owner" value={row.owner} onChange={(v) => patch({ owner: v } as never)} />
+                <OwnerField value={row.owner} suggestions={OWNER_SUGGESTIONS} onChange={(v) => patch({ owner: v } as never)} />
               ),
             },
             {
@@ -395,6 +407,16 @@ export function LeadSection({
         <Readout label="Estimated value" value={money(summary?.estimatedValue)} />
       </div>
 
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <Readout
+          label="Converted leads by stage reached"
+          value={Object.entries(convertedByNextAction(data.leads))
+            .map(([stage, count]) => `${stage}: ${count}`)
+            .join(" · ")}
+          hint="Meeting 1 / Meeting 2 / Meeting 3 / Proposal"
+        />
+      </div>
+
       <Preview
         items={[
           {
@@ -426,6 +448,7 @@ export function OpportunitySection({
   actor = "Unknown",
   onReturnToLeads,
 }: SectionProps<BdOpportunitiesData>) {
+  const { trackedProjects } = useDataStore();
   const summary = summariseOpportunities(report, config);
   const update = (id: string, patch: Partial<Opportunity>) =>
     onChange({
@@ -471,7 +494,7 @@ export function OpportunitySection({
           rows={data.opportunities}
           onUpdate={update}
           onRemove={(id) => onChange({ ...data, opportunities: data.opportunities.filter((r) => r.id !== id) })}
-          onAdd={() => onChange({ ...data, opportunities: [...data.opportunities, { ...blankOpportunity(), id: uid() }] })}
+          onAdd={() => onChange({ ...data, opportunities: [...data.opportunities, { ...blankOpportunity(), id: uid(), owner: actor }] })}
           addLabel="Add project"
           emptyText="No projects recorded yet."
           columns={[
@@ -515,13 +538,28 @@ export function OpportunitySection({
               label: "Stage",
               required: true,
               render: (row, patch) => (
-                <SelectField
-                  label="Stage"
-                  value={row.stage}
-                  options={config.opportunityStages as string[]}
-                  required
-                  onChange={(v) => patch({ stage: v } as never)}
-                />
+                <div className="flex flex-col gap-2">
+                  <SelectField
+                    label="Stage"
+                    value={row.stage}
+                    options={config.opportunityStages as string[]}
+                    required
+                    onChange={(v) => patch({ stage: v } as never)}
+                  />
+                  <details className="rounded-xl border border-ink/10 bg-white/50 px-2 py-1">
+                    <summary className="cursor-pointer text-[11px] text-ink-soft/50">Parked fields</summary>
+                    <div className="mt-2">
+                      <NumberField
+                        label="Probability % (parked - under review)"
+                        value={row.probability ?? null}
+                        onChange={(v) => patch({ probability: v } as never)}
+                      />
+                      <p className="mt-1 text-[10px] text-ink-soft/40">
+                        Optional and ignored. No KPI or validation reads this field.
+                      </p>
+                    </div>
+                  </details>
+                </div>
               ),
             },
             {
@@ -557,15 +595,25 @@ export function OpportunitySection({
             {
               key: "reporting",
               label: "Reporting schedule",
-              render: (row, patch) => (
-                <ProjectReportingEditor
-                  reporting={
-                    row.reporting ?? { frequency: config.reportFrequencies[0] ?? "Monthly", dueDates: [], submissions: [] }
-                  }
-                  frequencies={config.reportFrequencies}
-                  onChange={(reporting) => patch({ reporting } as never)}
-                />
-              ),
+              render: (row, patch) => {
+                const overdue = overdueReports(row);
+                return (
+                  <div className="flex flex-col gap-2">
+                    <ProjectReportingEditor
+                      reporting={
+                        row.reporting ?? { frequency: config.reportFrequencies[0] ?? "Monthly", dueDates: [], submissions: [] }
+                      }
+                      frequencies={config.reportFrequencies}
+                      onChange={(reporting) => patch({ reporting } as never)}
+                    />
+                    {overdue > 0 && (
+                      <p className="rounded-xl border border-butter-dark/50 bg-butter/20 px-2 py-1 text-[11px] font-medium text-ink">
+                        {overdue} report{overdue === 1 ? "" : "s"} overdue: past due date with no submission date.
+                      </p>
+                    )}
+                  </div>
+                );
+              },
             },
             {
               key: "contacts",
@@ -583,7 +631,7 @@ export function OpportunitySection({
               label: "Owner",
               required: true,
               render: (row, patch) => (
-                <TextField label="Owner" value={row.owner} required onChange={(v) => patch({ owner: v } as never)} />
+                <OwnerField value={row.owner} required suggestions={OWNER_SUGGESTIONS} onChange={(v) => patch({ owner: v } as never)} />
               ),
             },
             {
@@ -655,6 +703,11 @@ export function OpportunitySection({
           value={`${num(summary?.reportsOnTime)} / ${num(summary?.reportsDue)}`}
           hint="Expected reports from each project's frequency over its span"
         />
+        <Readout
+          label="Reports overdue"
+          value={num(summary?.reportsOverdue)}
+          hint="Due dates with no actual submission date"
+        />
       </div>
 
       <Preview
@@ -679,6 +732,11 @@ export function OpportunitySection({
             value: summary?.awaitingFundingOverdue ?? null,
             emptyNote: "No projects recorded.",
           },
+          {
+            kpi: kpis.find((k) => k.id === BD_KPI_IDS.projectReportsOverdue),
+            value: summary?.reportsOverdue ?? null,
+            emptyNote: "No projects recorded.",
+          },
         ]}
       />
 
@@ -689,28 +747,30 @@ export function OpportunitySection({
         {deriveClientList(report).length === 0 ? (
           <p className="text-xs text-ink-soft/50">No active projects to list.</p>
         ) : (
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-ink/10 text-ink-soft/50">
-              <tr>
-                <th className="py-1.5 font-medium">Client</th>
-                <th className="py-1.5 font-medium">Projects</th>
-                <th className="py-1.5 font-medium">Project value</th>
-              </tr>
-            </thead>
-            <tbody>
-              {deriveClientList(report).map((client) => (
-                <tr key={client.client} className="border-b border-ink/5 last:border-0">
-                  <td className="py-1.5 text-ink-soft/80">{client.client}</td>
-                  <td className="py-1.5 text-ink-soft/70">{client.projects}</td>
-                  <td className="py-1.5 text-ink-soft/70">{money(client.totalValue)}</td>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[20rem] text-left text-xs">
+              <thead className="border-b border-ink/10 text-ink-soft/50">
+                <tr>
+                  <th className="py-1.5 font-medium">Client</th>
+                  <th className="py-1.5 font-medium">Projects</th>
+                  <th className="py-1.5 font-medium">Project value</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {deriveClientList(report).map((client) => (
+                  <tr key={client.client} className="border-b border-ink/5 last:border-0">
+                    <td className="py-1.5 text-ink-soft/80">{client.client}</td>
+                    <td className="py-1.5 text-ink-soft/70">{client.projects}</td>
+                    <td className="py-1.5 text-ink-soft/70">{money(client.totalValue)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </Fieldset>
 
-      <ProjectTracker projects={DEFAULT_TRACKED_PROJECTS} />
+      <ProjectTracker projects={trackedProjects} />
     </SectionShell>
   );
 }
@@ -766,7 +826,7 @@ export function ProposalSection({
           rows={data.proposals}
           onUpdate={update}
           onRemove={(id) => onChange({ ...data, proposals: data.proposals.filter((r) => r.id !== id) })}
-          onAdd={() => onChange({ ...data, proposals: [...data.proposals, { ...blankProposal(), id: uid() }] })}
+          onAdd={() => onChange({ ...data, proposals: [...data.proposals, { ...blankProposal(), id: uid(), owner: actor }] })}
           addLabel="Add proposal"
           emptyText="No proposals recorded yet."
           columns={[
@@ -917,7 +977,7 @@ export function ProposalSection({
               label: "Owner",
               required: true,
               render: (row, patch) => (
-                <TextField label="Owner" value={row.owner} required onChange={(v) => patch({ owner: v } as never)} />
+                <OwnerField value={row.owner} required suggestions={OWNER_SUGGESTIONS} onChange={(v) => patch({ owner: v } as never)} />
               ),
             },
             {
@@ -979,7 +1039,14 @@ export function ProposalSection({
 // Section 4 - New Business
 // ---------------------------------------------------------------------------
 
-export function NewBusinessSection({ report, data, onChange, kpis, config }: SectionProps<BdNewBusinessData>) {
+export function NewBusinessSection({
+  report,
+  data,
+  onChange,
+  kpis,
+  config,
+  actor = "Unknown",
+}: SectionProps<BdNewBusinessData>) {
   const summary = summariseNewBusiness(report);
   const update = (id: string, patch: Partial<NewBusiness>) =>
     onChange({ ...data, newBusiness: data.newBusiness.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
@@ -1000,7 +1067,7 @@ export function NewBusinessSection({ report, data, onChange, kpis, config }: Sec
           rows={data.newBusiness}
           onUpdate={update}
           onRemove={(id) => onChange({ ...data, newBusiness: data.newBusiness.filter((r) => r.id !== id) })}
-          onAdd={() => onChange({ ...data, newBusiness: [...data.newBusiness, { ...blankNewBusiness(), id: uid() }] })}
+          onAdd={() => onChange({ ...data, newBusiness: [...data.newBusiness, { ...blankNewBusiness(), id: uid(), owner: actor }] })}
           addLabel="Add win"
           emptyText="No new business recorded yet."
           columns={[
@@ -1080,7 +1147,7 @@ export function NewBusinessSection({ report, data, onChange, kpis, config }: Sec
               label: "Owner",
               required: true,
               render: (row, patch) => (
-                <TextField label="Owner" value={row.owner} required onChange={(v) => patch({ owner: v } as never)} />
+                <OwnerField value={row.owner} required suggestions={OWNER_SUGGESTIONS} onChange={(v) => patch({ owner: v } as never)} />
               ),
             },
             {

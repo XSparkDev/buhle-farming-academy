@@ -4,11 +4,13 @@ import {
   carryProposalForward,
   combineBdCommentary,
   computeBdKpis,
+  convertedByNextAction,
   deriveClientList,
   expectedReports,
   generateBdSectionCommentary,
   leadAttention,
   leadToProject,
+  overdueReports,
   previewBdStatus,
   projectToLead,
   summariseOpportunities,
@@ -231,6 +233,21 @@ describe("Business Development cross-register actions", () => {
     expect(carried.project.stage).toBe("Awaiting funding");
   });
 
+  it("groups converted leads by the stage reached", () => {
+    const draft = createDemoBdDraft();
+    const leads = draft.leads.leads.map((lead, i) => ({
+      ...lead,
+      status: "Converted",
+      nextAction: i === 0 ? "Meeting 2" : "Proposal",
+    }));
+    const groups = convertedByNextAction(leads);
+    expect(groups["Meeting 2"]).toBe(1);
+    expect(groups.Proposal).toBe(5);
+    expect(generateBdSectionCommentary({ ...draft, leads: { ...draft.leads, leads } }, "leads")).toMatch(
+      /converted by stage reached/
+    );
+  });
+
   it("warns on Meeting 3 with New or Contacted, but never blocks submission", () => {
     const draft = createDemoBdDraft();
     const stuck = { ...draft.leads.leads[0], nextAction: "Meeting 3", status: "Contacted" };
@@ -275,6 +292,27 @@ describe("Business Development cross-register actions", () => {
 
     const edited = { ...draft, leads: { ...draft.leads, commentary: "Manager's note", commentaryGenerated: false } };
     expect(withGeneratedCommentary(edited, DEFAULT_BD_CONFIG, TODAY_FIXED).leads.commentary).toBe("Manager's note");
+  });
+
+  it("counts overdue project reports and grades the KPI", () => {
+    const project = {
+      ...blankOpportunity(),
+      reporting: {
+        frequency: "Monthly",
+        dueDates: ["2026-08-25", "2026-09-25", "2026-12-25"],
+        submissions: [{ dueDate: "2026-08-25", submittedDate: "2026-08-24" }],
+      },
+    };
+    expect(overdueReports(project, TODAY_FIXED)).toBe(1);
+
+    const report = blank();
+    report.opportunities.opportunities = [{ ...project, id: "p1" }];
+    const value = compute(report).entries.find((e) => e.kpiId === BD_KPI_IDS.projectReportsOverdue)!.value;
+    expect(value).toBe(1);
+    const kpi = BD_SUBMISSION_KPIS.find((k) => k.id === BD_KPI_IDS.projectReportsOverdue)!;
+    expect(previewBdStatus(kpi, 3).status).toBe("red");
+    const { risks } = reconcileRiskForKpi({ ...kpi, currentValue: 3 }, "red", DEMO_RISKS);
+    expect(risks.some((r) => r.kpiId === BD_KPI_IDS.projectReportsOverdue && r.level === "red")).toBe(true);
   });
 
   it("combines section commentaries under their names and tolerates empty sections", () => {

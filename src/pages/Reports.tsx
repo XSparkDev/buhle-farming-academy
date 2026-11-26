@@ -6,6 +6,7 @@ import { formatTarget, formatValue, getStatus, statusLabel } from "../data/kpiEn
 import { daysUntilDue, getEffectiveStatus, getSubmissionEwsStatus } from "../data/cycleEngine";
 import { StatusBadge } from "../components/kpi/StatusBadge";
 import { departmentDisplayName } from "../data/masterData";
+import { projectTrackerFlag } from "../data/projectTracker";
 import type { ActionStatus } from "../types";
 
 const TABS = [
@@ -47,7 +48,7 @@ function Empty({ what }: { what: string }) {
 }
 
 export function Reports() {
-  const { kpis, cycles, risks, actions } = useDataStore();
+  const { kpis, cycles, risks, actions, trackedProjects } = useDataStore();
   const toast = useToast();
   const [params, setParams] = useSearchParams();
   const requested = params.get("view");
@@ -78,12 +79,16 @@ export function Reports() {
 
   function exportKpis() {
     const rows = [["KPI", "Department", "Current", "Target", "Status"]];
-    kpis.forEach((k) => rows.push([k.name, k.department, String(k.currentValue), String(k.target), getStatus(k)]));
+    kpis.forEach((k) =>
+      rows.push([k.name, departmentDisplayName(k.department), String(k.currentValue), String(k.target), getStatus(k)])
+    );
     runExport("KPIs", "buhle-kpi-export.csv", rows);
   }
   function exportRisks() {
     const rows = [["Risk", "Category", "Department", "Level", "Owner", "Status"]];
-    risks.forEach((r) => rows.push([r.name, r.category, r.department, r.level, r.owner, r.status]));
+    risks.forEach((r) =>
+      rows.push([r.name, r.category, departmentDisplayName(r.department), r.level, r.owner, r.status])
+    );
     runExport("Risks", "buhle-risk-export.csv", rows);
   }
   function exportActions() {
@@ -169,7 +174,7 @@ export function Reports() {
                   <ul className="flex flex-col gap-1.5 text-sm text-ink-soft/70">
                     {overdueCycles.map((c) => (
                       <li key={c.cycleId}>
-                        • {c.department}: {c.dataset}
+                        • {departmentDisplayName(c.department)}: {c.dataset}
                       </li>
                     ))}
                   </ul>
@@ -183,7 +188,7 @@ export function Reports() {
                     {cycles.map((c) => (
                       <li key={c.cycleId} className="flex items-center gap-2">
                         <span className="min-w-0 flex-1">
-                          {c.department}: {c.reportingPeriod}
+                          {departmentDisplayName(c.department)}: {c.reportingPeriod}
                         </span>
                         <StatusBadge status={getSubmissionEwsStatus(c)} compact />
                       </li>
@@ -274,6 +279,12 @@ export function Reports() {
                 <p className="text-sm text-ink-soft/70">
                   {cycles.length} cycles · {overdueCycles.length} overdue
                 </p>
+              </Panel>
+              <Panel title="Farmer Support projects">
+                <p className="text-sm text-ink-soft/70">
+                  {trackedProjects.length} projects · {trackedProjects.filter((p) => projectTrackerFlag(p)).length} flagged
+                </p>
+                <p className="mt-1 text-xs text-ink-soft/40">Demo tracker - requirements to be confirmed with the client.</p>
               </Panel>
             </div>
           </div>

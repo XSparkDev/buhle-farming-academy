@@ -8,6 +8,7 @@ import { useAuth } from "../../auth/AuthContext";
 import { useToast } from "../common/ToastContext";
 import { computeNextDueDate, getEffectiveStatus } from "../../data/cycleEngine";
 import { formatTarget, getStatusForValue } from "../../data/kpiEngine";
+import { departmentDisplayName } from "../../data/masterData";
 
 const unitSuffix: Record<string, string> = {
   currency: "R",
@@ -87,14 +88,14 @@ export function SubmitDataModal({
         // One toast for the whole submission - fold in the worst EWS outcome
         // it triggered rather than firing a second, separate risk toast.
         if (newAlerts.some((a) => a.level === "red")) {
-          toast.error(`${department} submission saved - Red warning detected`);
+          toast.error(`${departmentDisplayName(department)} submission saved - Red warning detected`);
         } else if (newAlerts.some((a) => a.level === "amber")) {
-          toast.warning(`${department} submission saved - Amber warning detected`);
+          toast.warning(`${departmentDisplayName(department)} submission saved - Amber warning detected`);
         } else {
-          toast.success(`${department} submission saved successfully`);
+          toast.success(`${departmentDisplayName(department)} submission saved successfully`);
         }
       } catch {
-        toast.error(`Unable to save ${department} submission`);
+        toast.error(`Unable to save ${departmentDisplayName(department)} submission`);
       }
       pendingSubmission.current = null;
     }
@@ -107,7 +108,7 @@ export function SubmitDataModal({
     <Modal
       open={open}
       onClose={handleClose}
-      title={`Submit ${department} Data`}
+      title={`Submit ${departmentDisplayName(department)} Data`}
       subtitle="Recorded to this demo session only - no backend is connected yet."
     >
       {submitted ? (
@@ -252,7 +253,7 @@ export function SubmitDataModal({
               type="submit"
               className="rounded-full bg-ink px-5 py-2 text-sm font-semibold text-butter hover:bg-ink-soft"
             >
-              Submit {department} Data
+              Submit {departmentDisplayName(department)} Data
             </button>
           </div>
         </form>

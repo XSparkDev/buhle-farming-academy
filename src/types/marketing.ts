@@ -157,6 +157,8 @@ export interface EnquiryRecord {
   dateReceived: string;
   /** Programme or qualification the person asked about. */
   programmeInterest: string;
+  /** Specific course, once the client supplies the course list. */
+  courseOfInterest?: string;
   /** Province or region the person is in, for the geographic read. */
   province: string;
   /** Whether the contact details were verified. Required before an enquiry can
@@ -420,6 +422,8 @@ export interface MarketingConfig {
   partnershipContributions: PartnershipContribution[];
   /** Approved programmes or qualifications, for the enquiry interest field. */
   programmes: string[];
+  /** Approved courses. Empty until the client supplies the course list. */
+  courses: string[];
   /** Approved provinces. */
   provinces: string[];
 }

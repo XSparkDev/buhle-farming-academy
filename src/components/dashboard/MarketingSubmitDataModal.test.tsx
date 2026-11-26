@@ -132,6 +132,17 @@ describe("Marketing submission modal", () => {
     expect(within(channel).getByRole("option", { name: "Walk-in / Campus visit" })).toBeTruthy();
   });
 
+  it("shows a disabled Course of interest option until courses are added", async () => {
+    renderModal();
+    await goToSection(/^Enquiries/);
+    await user.click(screen.getByRole("button", { name: /Add enquiry/ }));
+    const row = screen.getByRole("group", { name: /Row 1/ });
+    const course = within(row).getByLabelText(/^Course of interest/);
+    const option = within(course).getByRole("option", { name: "No courses added yet" });
+    expect(option.hasAttribute("disabled")).toBe(true);
+    expect(within(row).getByText(/Courses are added in Administration/)).toBeTruthy();
+  });
+
   it("offers no field in which a conversion rate could be typed", async () => {
     renderModal();
     await goToSection(/^Enquiries/);

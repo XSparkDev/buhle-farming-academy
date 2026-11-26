@@ -264,6 +264,21 @@ export function EnquirySection({
                   ),
                 },
                 {
+                  key: "courseOfInterest",
+                  label: "Course of interest",
+                  render: (row, patch) => (
+                    <SelectField
+                      label="Course of interest"
+                      value={row.courseOfInterest ?? ""}
+                      options={config.courses}
+                      blankLabel={config.courses.length === 0 ? "No courses added yet" : "Not set"}
+                      blankDisabled={config.courses.length === 0}
+                      onChange={(v) => patch({ courseOfInterest: v } as never)}
+                      hint="Courses are added in Administration."
+                    />
+                  ),
+                },
+                {
                   key: "province",
                   label: "Province",
                   render: (row, patch) => (

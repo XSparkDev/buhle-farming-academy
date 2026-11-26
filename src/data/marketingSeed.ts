@@ -154,6 +154,7 @@ export const DEFAULT_MARKETING_CONFIG: MarketingConfig = {
   partnershipStatuses: [...DEFAULT_PARTNERSHIP_STATUSES],
   partnershipContributions: [...DEFAULT_PARTNERSHIP_CONTRIBUTIONS],
   programmes: [...DEFAULT_PROGRAMMES],
+  courses: [],
   provinces: [...DEFAULT_PROVINCES],
 };
 
@@ -163,6 +164,7 @@ export function blankEnquiryRecord() {
     channel: "" as EnquiryChannel | "",
     dateReceived: "",
     programmeInterest: "",
+    courseOfInterest: "",
     province: "",
     contactVerified: false,
     status: "" as EnquiryStatus | "",

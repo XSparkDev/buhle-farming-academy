@@ -1,0 +1,99 @@
+import { act, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useEffect } from "react";
+import { beforeEach, describe, expect, it } from "vitest";
+import { DataStoreProvider, useDataStore, type DataStoreValue } from "../data/DataStoreContext";
+import { ToastProvider } from "../components/common/ToastContext";
+import { Administration } from "./Administration";
+import { blankEnquiryRecord, createBlankMarketingReport } from "../data/marketingSeed";
+import type { ReportingFrequency } from "../types";
+
+let currentStore: DataStoreValue;
+
+function StoreProbe() {
+  const store = useDataStore();
+  useEffect(() => {
+    currentStore = store;
+  }, [store]);
+  return null;
+}
+
+function renderAdmin() {
+  return render(
+    <ToastProvider>
+      <DataStoreProvider>
+        <StoreProbe />
+        <Administration />
+      </DataStoreProvider>
+    </ToastProvider>
+  );
+}
+
+function marketingSection(): HTMLElement {
+  return screen.getByText(/Marketing Configuration/).closest("section") as HTMLElement;
+}
+
+function sectionFor(title: string): HTMLElement {
+  return within(marketingSection()).getByText(title).parentElement as HTMLElement;
+}
+
+beforeEach(() => {
+  currentStore = undefined as unknown as DataStoreValue;
+});
+
+describe("Marketing vocabulary administration", () => {
+  it("offers add and remove controls for channels, programmes, courses and campaign channels", () => {
+    renderAdmin();
+    for (const title of [
+      "Approved enquiry channels",
+      "Approved programmes",
+      "Approved courses",
+      "Approved campaign channels",
+    ]) {
+      const section = sectionFor(title);
+      expect(within(section).getByRole("button", { name: /Add/ })).toBeTruthy();
+      if (title !== "Approved courses") {
+        expect(within(section).getAllByRole("button", { name: /^Remove / }).length).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it("never allows the hard-coded Website form channel to be removed", async () => {
+    const user = userEvent.setup();
+    renderAdmin();
+    const section = sectionFor("Approved enquiry channels");
+    await user.click(within(section).getByRole("button", { name: "Remove Website form" }));
+    expect(currentStore.marketingConfig.enquiryChannels).toContain("Website form");
+    expect(screen.getByText(/Website form is used to reconcile website enquiries/)).toBeTruthy();
+  });
+
+  it("blocks removing a value that saved rows still use", async () => {
+    const user = userEvent.setup();
+    renderAdmin();
+    const report = createBlankMarketingReport({
+      cycleId: "cyc-marketing-test",
+      reportingPeriod: "September 2026",
+      frequency: "Monthly" as ReportingFrequency,
+      startDate: "2026-09-01",
+      dueDate: "2026-09-30",
+    });
+    report.enquiries.records = [
+      { ...blankEnquiryRecord(), channel: "Phone", dateReceived: "2026-09-02", programmeInterest: "Learnership", status: "New" },
+    ];
+    act(() => currentStore.saveMarketingDraft(report, "Tester"));
+
+    const section = sectionFor("Approved enquiry channels");
+    await user.click(within(section).getByRole("button", { name: "Remove Phone" }));
+    expect(currentStore.marketingConfig.enquiryChannels).toContain("Phone");
+    expect(screen.getByText(/Phone is used by saved rows/)).toBeTruthy();
+  });
+
+  it("adds a course to the empty course list", async () => {
+    const user = userEvent.setup();
+    renderAdmin();
+    const section = sectionFor("Approved courses");
+    await user.click(within(section).getByRole("button", { name: /Add/ }));
+    expect(currentStore.marketingConfig.courses).toEqual(["New course"]);
+    expect(within(section).getByDisplayValue("New course")).toBeTruthy();
+  });
+});

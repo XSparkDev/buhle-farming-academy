@@ -110,7 +110,7 @@ function notApproved(section: MarketingSectionKey, field: string, value: string)
 
 function validateEnquiries(report: MarketingReport, options: ValidateMarketingOptions): MarketingValidationIssue[] {
   const issues: MarketingValidationIssue[] = [];
-  const { enquiryChannels, enquiryOutcomes, enquiryStatuses, programmes, provinces } = options.config;
+  const { enquiryChannels, enquiryOutcomes, enquiryStatuses, programmes, courses, provinces } = options.config;
   const today = options.today ?? new Date();
 
   report.enquiries.records.forEach((r, i) => {
@@ -128,6 +128,11 @@ function validateEnquiries(report: MarketingReport, options: ValidateMarketingOp
     if (isBlank(r.programmeInterest)) issues.push(missing("enquiries", `Enquiry ${n} - Programme interest`));
     else if (programmes.length > 0 && !programmes.includes(r.programmeInterest)) {
       issues.push(notApproved("enquiries", `Enquiry ${n} - Programme interest`, r.programmeInterest));
+    }
+
+    const course = r.courseOfInterest ?? "";
+    if (!isBlank(course) && !courses.includes(course)) {
+      issues.push(notApproved("enquiries", `Enquiry ${n} - Course of interest`, course));
     }
 
     if (!isBlank(r.province) && provinces.length > 0 && !provinces.includes(r.province)) {

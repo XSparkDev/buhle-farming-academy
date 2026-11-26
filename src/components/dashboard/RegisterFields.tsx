@@ -113,6 +113,7 @@ export function SelectField<T extends string>({
   hint,
   allowBlank = true,
   blankLabel = "Not set",
+  blankDisabled = false,
   wide,
 }: {
   label: string;
@@ -123,6 +124,7 @@ export function SelectField<T extends string>({
   hint?: string;
   allowBlank?: boolean;
   blankLabel?: string;
+  blankDisabled?: boolean;
   wide?: boolean;
 }) {
   return (
@@ -132,7 +134,11 @@ export function SelectField<T extends string>({
         {required && <span className="ml-1 text-rose-500">*</span>}
       </span>
       <select className={inputClass} value={value} onChange={(e) => onChange(e.target.value as T | "")}>
-        {allowBlank && <option value="">{blankLabel}</option>}
+        {allowBlank && (
+          <option value="" disabled={blankDisabled}>
+            {blankLabel}
+          </option>
+        )}
         {options.map((o) => (
           <option key={o} value={o}>
             {o}

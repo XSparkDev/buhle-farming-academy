@@ -203,6 +203,7 @@ export function Administration() {
     updateOperationsConfig,
     marketingConfig,
     updateMarketingConfig,
+    marketingReports,
     farmingConfig,
     updateFarmingConfig,
     alumniConfig,
@@ -214,6 +215,36 @@ export function Administration() {
     useDataStore();
   const [kpiDeptFilter, setKpiDeptFilter] = useState<Department | "all">("all");
   const toast = useToast();
+
+  /** Removes a Marketing list value only when no saved row still uses it.
+   *  "Website form" is never removable because the website reconciliation in
+   *  the engine and validation looks for that exact label. */
+  function removeMarketingValue(list: "enquiryChannels" | "programmes" | "courses" | "campaignChannels", value: string) {
+    if (list === "enquiryChannels" && value === "Website form") {
+      toast.error("Website form is used to reconcile website enquiries and cannot be removed.");
+      return;
+    }
+    const inUse = marketingReports.some((report) => {
+      if (list === "enquiryChannels") return report.enquiries.records.some((r) => r.channel === value);
+      if (list === "programmes") return report.enquiries.records.some((r) => r.programmeInterest === value);
+      if (list === "courses") return report.enquiries.records.some((r) => r.courseOfInterest === value);
+      return report.campaigns.records.some((r) => r.channel === value);
+    });
+    if (inUse) {
+      toast.error(`${value} is used by saved rows. Edit those rows before removing it.`);
+      return;
+    }
+    if (list === "enquiryChannels") {
+      updateMarketingConfig({ enquiryChannels: marketingConfig.enquiryChannels.filter((c) => c !== value) });
+    } else if (list === "programmes") {
+      updateMarketingConfig({ programmes: marketingConfig.programmes.filter((c) => c !== value) });
+    } else if (list === "courses") {
+      updateMarketingConfig({ courses: marketingConfig.courses.filter((c) => c !== value) });
+    } else {
+      updateMarketingConfig({ campaignChannels: marketingConfig.campaignChannels.filter((c) => c !== value) });
+    }
+  }
+
   // Threshold inputs fire onChange per keystroke (so live cross-role display
   // stays in sync as before) but the confirmation toast should only fire
   // once, when the user actually finishes editing a field - tracked here and
@@ -786,6 +817,10 @@ export function Administration() {
                 enquiryChannels: marketingConfig.enquiryChannels.map((c, i) => (i === index ? (label as EnquiryChannel) : c)),
               })
             }
+            onAdd={() =>
+              updateMarketingConfig({ enquiryChannels: [...marketingConfig.enquiryChannels, "New channel" as EnquiryChannel] })
+            }
+            onRemove={(index) => removeMarketingValue("enquiryChannels", marketingConfig.enquiryChannels[index])}
           />
 
           <CategoryList
@@ -808,6 +843,12 @@ export function Administration() {
                 campaignChannels: marketingConfig.campaignChannels.map((c, i) => (i === index ? (label as CampaignChannel) : c)),
               })
             }
+            onAdd={() =>
+              updateMarketingConfig({
+                campaignChannels: [...marketingConfig.campaignChannels, "New campaign channel" as CampaignChannel],
+              })
+            }
+            onRemove={(index) => removeMarketingValue("campaignChannels", marketingConfig.campaignChannels[index])}
           />
 
           <CategoryList
@@ -841,6 +882,19 @@ export function Administration() {
                 programmes: marketingConfig.programmes.map((c, i) => (i === index ? label : c)),
               })
             }
+            onAdd={() => updateMarketingConfig({ programmes: [...marketingConfig.programmes, "New programme"] })}
+            onRemove={(index) => removeMarketingValue("programmes", marketingConfig.programmes[index])}
+          />
+
+          <CategoryList
+            title="Approved courses"
+            description="Course-level choices for an enquiry. The list starts empty until the client supplies it; add courses here."
+            items={marketingConfig.courses.map((label) => ({ label }))}
+            onRename={(index, label) =>
+              updateMarketingConfig({ courses: marketingConfig.courses.map((c, i) => (i === index ? label : c)) })
+            }
+            onAdd={() => updateMarketingConfig({ courses: [...marketingConfig.courses, "New course"] })}
+            onRemove={(index) => removeMarketingValue("courses", marketingConfig.courses[index])}
           />
 
           <CategoryList

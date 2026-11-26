@@ -148,6 +148,12 @@ describe("a valid submission", () => {
 });
 
 describe("enquiries", () => {
+  it("refuses a course of interest outside the approved course list", () => {
+    const r = validReport();
+    r.enquiries.records[0].courseOfInterest = "Unknown course";
+    expect(validate(r).issues.some((i) => /Course of interest/i.test(i.field))).toBe(true);
+  });
+
   it("refuses a conversion recorded on an unverified contact", () => {
     const r = validReport();
     r.enquiries.records[0].contactVerified = false;

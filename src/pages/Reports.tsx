@@ -7,10 +7,12 @@ import { daysUntilDue, getEffectiveStatus, getSubmissionEwsStatus } from "../dat
 import { StatusBadge } from "../components/kpi/StatusBadge";
 import { departmentDisplayName } from "../data/masterData";
 import { projectTrackerFlag } from "../data/projectTracker";
+import { projectReportRows } from "../data/businessDevelopmentEngine";
 import type { ActionStatus } from "../types";
 
 const TABS = [
   { key: "weekly", label: "Weekly Management" },
+  { key: "projectReports", label: "Project Reports" },
   { key: "monthly", label: "Monthly Executive" },
   { key: "board", label: "Board Pack" },
   { key: "exports", label: "Exports" },
@@ -48,7 +50,7 @@ function Empty({ what }: { what: string }) {
 }
 
 export function Reports() {
-  const { kpis, cycles, risks, actions, trackedProjects } = useDataStore();
+  const { kpis, cycles, risks, actions, trackedProjects, bdReports } = useDataStore();
   const toast = useToast();
   const [params, setParams] = useSearchParams();
   const requested = params.get("view");
@@ -59,6 +61,17 @@ export function Reports() {
   const overdueCycles = cycles.filter((c) => getEffectiveStatus(c) === "Overdue");
   const openActions = actions.filter((a) => a.status !== "Completed" && a.status !== "Cancelled");
   const completedActions = actions.filter((a) => a.status === "Completed").length;
+
+  // The project report register is drawn from the latest BD submission rather
+  // than typed in here. She asked for every report to be visible in one tab.
+  const bdProjects = bdReports[bdReports.length - 1]?.opportunities.opportunities ?? [];
+  const reportRows = projectReportRows(bdProjects);
+  const reportCounts = {
+    "On time": reportRows.filter((r) => r.status === "On time").length,
+    Late: reportRows.filter((r) => r.status === "Late").length,
+    Overdue: reportRows.filter((r) => r.status === "Overdue").length,
+    Due: reportRows.filter((r) => r.status === "Due").length,
+  };
 
   const counts = { green: 0, amber: 0, red: 0, no_data: 0, not_available: 0, threshold_unset: 0 };
   kpis.forEach((k) => counts[getStatus(k)]++);
@@ -95,6 +108,13 @@ export function Reports() {
     const rows = [["Action", "Owner", "Due Date", "Status"]];
     actions.forEach((a) => rows.push([a.description, a.owner, a.dueDate, a.status]));
     runExport("Corrective actions", "buhle-actions-export.csv", rows);
+  }
+  function exportProjectReports() {
+    const rows = [["Project", "Client", "Frequency", "Due Date", "Submitted On", "Status"]];
+    reportRows.forEach((r) =>
+      rows.push([r.project, r.client, r.frequency, r.dueDate, r.submittedDate ?? "", r.status])
+    );
+    runExport("Project reports", "buhle-project-reports-export.csv", rows);
   }
 
   return (
@@ -232,6 +252,78 @@ export function Reports() {
           </div>
         )}
 
+        {active === "projectReports" && (
+          <div className="flex flex-col gap-5">
+            <p className="text-xs text-ink-soft/50">
+              Drawn from each project's reporting schedule - due dates, what was submitted and whether it was on time.
+            </p>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <Panel title="Reports required">
+                <p className="text-2xl font-bold text-ink">{reportRows.length}</p>
+              </Panel>
+              <Panel title="On time">
+                <p className="text-2xl font-bold text-emerald-600">{reportCounts["On time"]}</p>
+              </Panel>
+              <Panel title="Late">
+                <p className="text-2xl font-bold text-rose-500">{reportCounts.Late}</p>
+              </Panel>
+              <Panel title="Overdue">
+                <p className="text-2xl font-bold text-butter-dark">{reportCounts.Overdue}</p>
+              </Panel>
+            </div>
+            <Panel title={`Project report register (${reportRows.length})`}>
+              {reportRows.length === 0 ? (
+                <Empty what="project reports" />
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[52rem] text-left text-sm">
+                    <thead className="border-b border-ink/10 text-xs uppercase text-ink-soft/40">
+                      <tr>
+                        <th className="py-2 font-medium">Project</th>
+                        <th className="py-2 font-medium">Client</th>
+                        <th className="py-2 font-medium">Frequency</th>
+                        <th className="py-2 font-medium">Due date</th>
+                        <th className="py-2 font-medium">Submitted on</th>
+                        <th className="py-2 font-medium">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {reportRows.map((r, index) => (
+                        <tr key={`${r.project}-${r.dueDate}-${index}`} className="border-b border-ink/5 last:border-0">
+                          <td className="py-2 pr-3 font-medium text-ink">{r.project}</td>
+                          <td className="py-2 pr-3 text-ink-soft/60">{r.client}</td>
+                          <td className="py-2 pr-3 text-ink-soft/60">{r.frequency}</td>
+                          <td className="py-2 pr-3 text-ink-soft/70">{r.dueDate}</td>
+                          <td className="py-2 pr-3 text-ink-soft/70">{r.submittedDate ?? "-"}</td>
+                          <td className="py-2">
+                            <span
+                              className={`font-medium ${
+                                r.status === "On time"
+                                  ? "text-emerald-600"
+                                  : r.status === "Overdue" || r.status === "Late"
+                                    ? "text-rose-500"
+                                    : "text-ink-soft/50"
+                              }`}
+                            >
+                              {r.status}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </Panel>
+            <Panel title="Farmer Support projects (demo tracker)">
+              <p className="text-sm text-ink-soft/70">
+                {trackedProjects.length} projects · {trackedProjects.filter((p) => projectTrackerFlag(p)).length} flagged
+              </p>
+              <p className="mt-1 text-xs text-ink-soft/40">Demo - requirements to be confirmed with the client.</p>
+            </Panel>
+          </div>
+        )}
+
         {active === "monthly" && (
           <div className="flex flex-col gap-5">
             <Panel title={`KPI performance (${kpis.length} indicators)`}>
@@ -353,6 +445,9 @@ export function Reports() {
               </button>
               <button onClick={exportActions} className="rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-butter hover:bg-ink-soft">
                 Export Corrective Actions
+              </button>
+              <button onClick={exportProjectReports} className="rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-butter hover:bg-ink-soft">
+                Export Project Reports
               </button>
             </div>
             <p className="mt-4 text-xs text-ink-soft/40">PDF export is planned for a later phase.</p>

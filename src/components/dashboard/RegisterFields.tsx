@@ -304,6 +304,9 @@ export function RecordTable<T extends { id: string }>({
     key: string;
     label: string;
     required?: boolean;
+    /** Nested editors (reporting schedule, contact log) need the full row;
+     *  forcing them into a third of the width leaves a large empty gap. */
+    wide?: boolean;
     render: (row: T, patch: (value: never) => void) => ReactNode;
   }[];
   onUpdate: (id: string, patch: Partial<T>) => void;
@@ -336,9 +339,11 @@ export function RecordTable<T extends { id: string }>({
                 Remove
               </button>
             </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {columns.map((c) => (
-                <div key={c.key}>{c.render(row, (patch) => onUpdate(row.id, patch as Partial<T>))}</div>
+                <div key={c.key} className={c.wide ? "sm:col-span-2 lg:col-span-3" : ""}>
+                  {c.render(row, (patch) => onUpdate(row.id, patch as Partial<T>))}
+                </div>
               ))}
             </div>
           </div>

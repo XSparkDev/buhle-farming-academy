@@ -595,6 +595,7 @@ export function OpportunitySection({
             {
               key: "reporting",
               label: "Reporting schedule",
+              wide: true,
               render: (row, patch) => {
                 const overdue = overdueReports(row);
                 return (
@@ -618,6 +619,7 @@ export function OpportunitySection({
             {
               key: "contacts",
               label: "Funder contact log",
+              wide: true,
               render: (row, patch) => (
                 <ProjectContactsEditor
                   contacts={row.contacts ?? []}

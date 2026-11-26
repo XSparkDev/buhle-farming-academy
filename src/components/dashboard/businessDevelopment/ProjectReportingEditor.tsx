@@ -31,18 +31,20 @@ export function ProjectReportingEditor({
   return (
     <div className="flex flex-col gap-2 rounded-xl bg-ink/[0.03] p-3">
       <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">Reporting schedule</span>
-      <SelectField
-        label="Frequency"
-        value={reporting.frequency}
-        options={frequencies}
-        onChange={(frequency) => onChange({ ...reporting, frequency })}
-      />
+      <div className="max-w-xs">
+        <SelectField
+          label="Frequency"
+          value={reporting.frequency}
+          options={frequencies}
+          onChange={(frequency) => onChange({ ...reporting, frequency })}
+        />
+      </div>
 
       <div className="flex flex-col gap-1">
         <span className="text-xs font-medium text-ink-soft/60">Due dates</span>
         {reporting.dueDates.map((date, index) => (
-          <div key={`${date}-${index}`} className="flex items-center gap-2">
-            <div className="min-w-0 flex-1">
+          <div key={`${date}-${index}`} className="flex items-start gap-2">
+            <div className="w-full max-w-xs">
               <TextField
                 label={`Due date ${index + 1}`}
                 type="date"
@@ -84,8 +86,11 @@ export function ProjectReportingEditor({
         {reporting.submissions.map((submission, index) => {
           const onTime = submission.onTime ?? Boolean(submission.submittedDate && submission.submittedDate <= submission.dueDate);
           return (
-            <div key={`${submission.dueDate}-${index}`} className="flex flex-col gap-2 rounded-xl border border-ink/10 bg-white p-2">
-              <div className="flex items-center justify-between">
+            <div
+              key={`${submission.dueDate}-${index}`}
+              className="grid grid-cols-1 items-start gap-2 rounded-xl border border-ink/10 bg-white p-2 sm:grid-cols-3"
+            >
+              <div className="flex items-center justify-between sm:col-span-3">
                 <span className="text-[11px] font-medium text-ink-soft/50">Submission {index + 1}</span>
                 <button
                   type="button"

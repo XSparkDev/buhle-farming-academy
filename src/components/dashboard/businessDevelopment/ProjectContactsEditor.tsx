@@ -39,8 +39,11 @@ export function ProjectContactsEditor({
         <p className="text-xs text-ink-soft/50">No contacts recorded yet.</p>
       ) : (
         contacts.map((contact, index) => (
-          <div key={index} className="flex flex-col gap-2 rounded-xl border border-ink/10 bg-white p-2">
-            <div className="flex items-center justify-between">
+          <div
+            key={index}
+            className="grid grid-cols-1 items-start gap-2 rounded-xl border border-ink/10 bg-white p-2 sm:grid-cols-3"
+          >
+            <div className="flex items-center justify-between sm:col-span-3">
               <span className="text-[11px] font-medium text-ink-soft/50">Contact {index + 1}</span>
               <button
                 type="button"
@@ -50,22 +53,20 @@ export function ProjectContactsEditor({
                 Remove
               </button>
             </div>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <TextField
-                label="Date"
-                type="date"
-                value={contact.date}
-                required
-                onChange={(v) => patch(index, { date: v })}
-              />
-              <SelectField
-                label="Channel"
-                value={contact.channel}
-                options={channels}
-                required
-                onChange={(v) => patch(index, { channel: v })}
-              />
-            </div>
+            <TextField
+              label="Date"
+              type="date"
+              value={contact.date}
+              required
+              onChange={(v) => patch(index, { date: v })}
+            />
+            <SelectField
+              label="Channel"
+              value={contact.channel}
+              options={channels}
+              required
+              onChange={(v) => patch(index, { channel: v })}
+            />
             <TextArea
               label="Note"
               value={contact.note ?? ""}

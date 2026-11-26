@@ -43,6 +43,20 @@ describe("Reports tabs", () => {
     expect(screen.getByText(/Open corrective actions/)).toBeTruthy();
   });
 
+  it("shows every project report in its own tab, drawn from the BD register", async () => {
+    const user = userEvent.setup();
+    renderReports();
+    await user.click(screen.getByRole("tab", { name: "Project Reports" }));
+
+    expect(screen.getByText(/Drawn from each project's reporting schedule/)).toBeTruthy();
+    expect(screen.getByText(/Project report register/)).toBeTruthy();
+    for (const column of ["Project", "Client", "Frequency", "Due date", "Submitted on", "Status"]) {
+      expect(screen.getByRole("columnheader", { name: column })).toBeTruthy();
+    }
+    expect(screen.getAllByText("Overdue").length).toBeGreaterThan(0);
+    expect(screen.getByText(/Demo - requirements to be confirmed with the client/)).toBeTruthy();
+  });
+
   it("renders the Monthly Executive KPI table and counts", async () => {
     const user = userEvent.setup();
     renderReports();
@@ -70,6 +84,7 @@ describe("Reports tabs", () => {
     expect(screen.getByRole("button", { name: "Export KPIs" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Export Risks" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Export Corrective Actions" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Export Project Reports" })).toBeTruthy();
     expect(screen.getByText("PDF export is planned for a later phase.")).toBeTruthy();
   });
 });

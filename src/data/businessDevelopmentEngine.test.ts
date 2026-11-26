@@ -12,6 +12,7 @@ import {
   leadToProject,
   overdueReports,
   previewBdStatus,
+  projectReportRows,
   projectToLead,
   summariseOpportunities,
   withGeneratedCommentary,
@@ -246,6 +247,27 @@ describe("Business Development cross-register actions", () => {
     expect(generateBdSectionCommentary({ ...draft, leads: { ...draft.leads, leads } }, "leads")).toMatch(
       /converted by stage reached/
     );
+  });
+
+  it("builds a report register with on time, late, overdue and due rows", () => {
+    const today = new Date("2026-10-07T12:00:00");
+    const project = {
+      ...blankOpportunity(),
+      opportunityName: "Riverside project",
+      client: "Riverside Co-op",
+      reporting: {
+        frequency: "Quarterly",
+        dueDates: ["2026-09-30", "2026-10-02", "2026-10-06", "2026-11-30", ""],
+        submissions: [
+          { dueDate: "2026-09-30", submittedDate: "2026-09-28" },
+          { dueDate: "2026-10-02", submittedDate: "2026-10-04" },
+        ],
+      },
+    };
+    const rows = projectReportRows([project], today);
+    expect(rows).toHaveLength(4);
+    expect(rows.map((r) => r.status)).toEqual(["On time", "Late", "Overdue", "Due"]);
+    expect(rows[0]).toMatchObject({ project: "Riverside project", client: "Riverside Co-op", frequency: "Quarterly" });
   });
 
   it("warns on Meeting 3 with New or Contacted, but never blocks submission", () => {

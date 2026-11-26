@@ -160,6 +160,48 @@ const REPORTS_PER_YEAR: Record<string, number> = {
 };
 
 /** Due dates in the past with no actual submission date recorded. */
+export interface ProjectReportRow {
+  project: string;
+  client: string;
+  frequency: string;
+  dueDate: string;
+  submittedDate: string | null;
+  status: "On time" | "Late" | "Overdue" | "Due";
+}
+
+/** Every due date in the project registers, with its actual submission where
+ *  one was recorded. This is the report register Zamo asked to see "all of
+ *  them … in their own tab" - it is read live from the submitted rows, not
+ *  typed again. Date strings are ISO, so they sort and compare directly. */
+export function projectReportRows(projects: Opportunity[], today: Date = new Date()): ProjectReportRow[] {
+  const rows: ProjectReportRow[] = [];
+  for (const project of projects) {
+    const reporting = project.reporting;
+    if (!reporting) continue;
+    for (const dueDate of reporting.dueDates) {
+      if (!dueDate) continue;
+      const submission = reporting.submissions.find((s) => s.dueDate === dueDate && Boolean(s.submittedDate));
+      const submittedDate = submission?.submittedDate ?? null;
+      const status: ProjectReportRow["status"] = submittedDate
+        ? submittedDate <= dueDate
+          ? "On time"
+          : "Late"
+        : new Date(dueDate).getTime() < today.getTime()
+          ? "Overdue"
+          : "Due";
+      rows.push({
+        project: project.opportunityName,
+        client: project.client,
+        frequency: reporting.frequency,
+        dueDate,
+        submittedDate,
+        status,
+      });
+    }
+  }
+  return rows.sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+}
+
 export function overdueReports(project: Opportunity, today: Date = new Date()): number {
   const dueDates = project.reporting?.dueDates ?? [];
   const submissions = project.reporting?.submissions ?? [];

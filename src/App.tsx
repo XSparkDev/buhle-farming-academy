@@ -13,6 +13,7 @@ const ExecutiveOverview = lazy(() =>
 const Finance = lazy(() => import("./pages/Finance").then((m) => ({ default: m.Finance })));
 const Operations = lazy(() => import("./pages/Operations").then((m) => ({ default: m.Operations })));
 const Farming = lazy(() => import("./pages/Farming").then((m) => ({ default: m.Farming })));
+const FarmerSupport = lazy(() => import("./pages/FarmerSupport").then((m) => ({ default: m.FarmerSupport })));
 const Hr = lazy(() => import("./pages/Hr").then((m) => ({ default: m.Hr })));
 const Marketing = lazy(() => import("./pages/Marketing").then((m) => ({ default: m.Marketing })));
 const Alumni = lazy(() => import("./pages/Alumni").then((m) => ({ default: m.Alumni })));
@@ -80,6 +81,7 @@ function AppRoutes() {
       <Route path="/finance" element={<Protected path="/finance"><Finance /></Protected>} />
       <Route path="/operations" element={<Protected path="/operations"><Operations /></Protected>} />
       <Route path="/farming" element={<Protected path="/farming"><Farming /></Protected>} />
+      <Route path="/farmer-support" element={<Protected path="/farmer-support"><FarmerSupport /></Protected>} />
       <Route path="/hr" element={<Protected path="/hr"><Hr /></Protected>} />
       <Route path="/marketing" element={<Protected path="/marketing"><Marketing /></Protected>} />
       <Route path="/alumni" element={<Protected path="/alumni"><Alumni /></Protected>} />

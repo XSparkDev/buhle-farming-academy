@@ -69,6 +69,14 @@ describe("post-login landing page", () => {
     expect(canAccess(role, "/alumni")).toBe(false);
   });
 
+  it("opens Farmer Support for Zano, Finance, Executive and Admin, but not the farm role", () => {
+    for (const role of ["business_development_marketing", "finance", "executive", "admin"] as Role[]) {
+      expect(canAccess(role, "/farmer-support"), `${role} should see Farmer Support`).toBe(true);
+    }
+    expect(canAccess("farm", "/farmer-support")).toBe(false);
+    expect(canAccess("hr", "/farmer-support")).toBe(false);
+  });
+
   it("keeps Academy & Alumni out of the Business Development role", () => {
     // Entering an Academy or Alumni submission is Grace Mokoena's; opening the
     // page is what grants it, so the role must not be listed for it.

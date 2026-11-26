@@ -79,13 +79,14 @@ describe("Business Development dashboard", () => {
     expect(screen.getByRole("button", { name: "Submit BD Data" })).not.toBeNull();
   });
 
-  it("shows the derived client list and the Project Tracker placeholder in Active Projects", async () => {
+  it("shows the derived client list and the demo Project Tracker in Active Projects", async () => {
     renderPage();
     await user.click(screen.getByRole("button", { name: "Submit BD Data" }));
     await user.click(await screen.findByRole("button", { name: /^Active Projects/ }));
 
     expect(screen.getByText("Client list (derived from active projects)")).not.toBeNull();
-    expect(screen.getByText("Project Tracker (coming soon)")).not.toBeNull();
+    expect(screen.getByText("Project Tracker")).not.toBeNull();
+    expect(screen.getByText(/Demo - requirements to be confirmed with the client/)).toBeTruthy();
   });
 
   it("shows a project value history line with the demo-session note after an edit", async () => {

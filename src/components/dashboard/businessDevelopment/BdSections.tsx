@@ -12,6 +12,8 @@ import {
 import { NoDataNote, NotApplicableToggle, SourceTag, WarningPreview } from "../RegisterChrome";
 import { ProjectContactsEditor } from "./ProjectContactsEditor";
 import { ProjectReportingEditor } from "./ProjectReportingEditor";
+import { ProjectTracker } from "../ProjectTracker";
+import { DEFAULT_TRACKED_PROJECTS } from "../../../data/projectTracker";
 import type { Kpi } from "../../../types";
 import {
   BD_KPI_IDS,
@@ -681,13 +683,7 @@ export function OpportunitySection({
         )}
       </Fieldset>
 
-      <div className="rounded-2xl border border-dashed border-ink/20 bg-white/40 p-4">
-        <p className="text-sm font-semibold text-ink">Project Tracker (coming soon)</p>
-        <p className="mt-1 text-xs leading-relaxed text-ink-soft/50">
-          Per-project health tracking, including contracted against recruited beneficiaries, will be added once the
-          requirements are confirmed. Nothing here is derived from a placeholder.
-        </p>
-      </div>
+      <ProjectTracker projects={DEFAULT_TRACKED_PROJECTS} />
     </SectionShell>
   );
 }

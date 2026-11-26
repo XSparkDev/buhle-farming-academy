@@ -14,6 +14,12 @@ export const NAV_ITEMS: NavItem[] = [
   { path: "/finance", label: "Finance", shortLabel: "Finance", roles: ["executive", "finance", "admin"] },
   { path: "/operations", label: "Operations", shortLabel: "Operations", roles: ["executive", "operations", "admin"] },
   { path: "/farming", label: "Commercial Farming", shortLabel: "Farming", roles: ["executive", "farm", "admin"] },
+  {
+    path: "/farmer-support",
+    label: "Farmer Support",
+    shortLabel: "Farmer Support",
+    roles: ["executive", "finance", "business_development_marketing", "admin"],
+  },
   { path: "/hr", label: "Human Resources", shortLabel: "HR", roles: ["executive", "hr", "admin"] },
   { path: "/marketing", label: "Marketing", shortLabel: "Marketing", roles: ["executive", "marketing", "business_development_marketing", "admin"] },
   { path: "/alumni", label: "Academy & Alumni", shortLabel: "Academy & Alumni", roles: ["executive", "alumni", "admin"] },

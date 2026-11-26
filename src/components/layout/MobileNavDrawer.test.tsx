@@ -186,6 +186,27 @@ describe("MobileNavDrawer", () => {
     expect(within(panel).getByRole("link", { name: "Reports" })).not.toBeNull();
   });
 
+  it("offers Farmer Support to Zano", async () => {
+    const user = userEvent.setup();
+    renderDrawer("u11");
+    const panel = await open(user);
+    expect(within(panel).getByRole("link", { name: "Farmer Support" })).not.toBeNull();
+  });
+
+  it("offers Farmer Support to Finance", async () => {
+    const user = userEvent.setup();
+    renderDrawer("u3");
+    const panel = await open(user);
+    expect(within(panel).getByRole("link", { name: "Farmer Support" })).not.toBeNull();
+  });
+
+  it("does not offer Farmer Support to the farm role", async () => {
+    const user = userEvent.setup();
+    renderDrawer("u5");
+    const panel = await open(user);
+    expect(within(panel).queryByRole("link", { name: "Farmer Support" })).toBeNull();
+  });
+
   it("does not offer a Finance user the departments they cannot see", async () => {
     const user = userEvent.setup();
     renderDrawer("u3"); // Finance

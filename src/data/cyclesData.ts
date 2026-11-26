@@ -113,7 +113,7 @@ export const DEMO_CYCLES: DataCollectionCycle[] = [
     status: "Upcoming",
     owner: "Farm Manager",
     completionPct: 0,
-    notes: "No Commercial Farming discovery questionnaire has been submitted yet.",
+    notes: "No Farmer Support discovery questionnaire has been submitted yet.",
     primaryKpiId: "kpi-mortality",
   },
   {
@@ -160,7 +160,7 @@ export const DEMO_CYCLES: DataCollectionCycle[] = [
     status: "Open",
     owner: "Business Development Manager",
     completionPct: 45,
-    notes: "Demo draft saved - owned by the Business Development manager (Thabo Molefe).",
+    notes: "Demo draft saved - owned by the Business Development and Marketing manager (Zamo Shongwe).",
     primaryKpiId: "bd-pipeline-value",
   },
   {

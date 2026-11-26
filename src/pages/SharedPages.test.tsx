@@ -56,26 +56,26 @@ describe("submitter names on shared pages", () => {
   });
 
   it("shows who submitted a cycle in the Executive Overview submission table", () => {
-    withProviders(<ExecutiveOverview />, "u11");
-    act(() => currentStore.submitCycle("cyc-finance-2026-09", "Pieter van der Merwe"));
+    withProviders(<ExecutiveOverview />, "u10");
+    act(() => currentStore.submitCycle("cyc-finance-2026-09", "Thabiso"));
 
     expect(screen.getByText("Submitted by")).toBeTruthy();
-    expect(screen.getByText("Pieter van der Merwe")).toBeTruthy();
+    expect(screen.getByText("Thabiso")).toBeTruthy();
   });
 
   it("shows who submitted the current cycle on the department dashboard", () => {
-    withProviders(<BusinessDevelopment />, "u11");
-    act(() => currentStore.submitCycle("cyc-bd-2026-10", "Zano Shongwe"));
+    withProviders(<BusinessDevelopment />, "u10");
+    act(() => currentStore.submitCycle("cyc-bd-2026-10", "Zamo Shongwe"));
 
     expect(screen.getByText("Submitted by")).toBeTruthy();
-    expect(screen.getAllByText("Zano Shongwe").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Zamo Shongwe").length).toBeGreaterThan(0);
   });
 });
 
 describe("Risk Centre department filter", () => {
   it("defaults the combined BD and Marketing role to My departments", async () => {
     const user = userEvent.setup();
-    withProviders(<RiskCentre />, "u11");
+    withProviders(<RiskCentre />, "u10");
 
     // The department select is the first combobox on the page.
     const select = screen.getAllByRole("combobox")[0] as HTMLSelectElement;

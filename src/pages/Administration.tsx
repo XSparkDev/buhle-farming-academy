@@ -39,7 +39,7 @@ const KPI_DEPARTMENT_TABS: { label: string; department: Department | "all" }[] =
   { label: "All", department: "all" },
   { label: "Finance", department: "Finance" },
   { label: "Operations", department: "Operations" },
-  { label: "Farming", department: "Commercial Farming" },
+  { label: "Farmer Support", department: "Commercial Farming" },
   { label: "HR", department: "Human Resources" },
   { label: "Marketing", department: "Marketing" },
   { label: "Academy", department: "Academy" },
@@ -739,7 +739,7 @@ export function Administration() {
           <div className="rounded-2xl border border-dashed border-ink/25 bg-white/40 p-4">
             <p className="text-sm font-semibold text-ink">Six of the eight Marketing KPIs have no approved threshold</p>
             <p className="mt-1 text-xs leading-relaxed text-ink-soft/50">
-              Only <span className="font-medium text-ink-soft/70">Student Enquiries</span> and{" "}
+              Only <span className="font-medium text-ink-soft/70">Student (Training) Enquiries</span> and{" "}
               <span className="font-medium text-ink-soft/70">Enquiry to Enrolment Conversion</span> carry approved
               limits, because those two were already on the dashboard before this submission existed and the demo data
               already depends on the enquiry KPI. The six new figures report{" "}
@@ -912,7 +912,7 @@ export function Administration() {
 
       <section>
         <h2 className="mb-1 text-sm font-semibold uppercase tracking-wide text-ink-soft/50">
-          Commercial Farming Configuration{" "}
+          Farmer Support Configuration{" "}
           <span className="normal-case text-ink-soft/40">- what counts, and what may be named</span>
         </h2>
         <div className="card-surface flex flex-col gap-5 rounded-3xl border border-ink/10 p-6 shadow-sm">

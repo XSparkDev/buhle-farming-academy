@@ -176,7 +176,7 @@ export function MarketingHealthSummary() {
       <p className="mt-3 text-[11px] text-ink-soft/40">
         Every figure above is calculated from a Marketing register by the Marketing engine. Rows marked No data are
         waiting on a submission, not reporting a result of zero. Six of the eight carry no approved threshold yet and
-        are monitored without a Green/Amber/Red verdict; only Student Enquiries and Enquiry to Enrolment Conversion
+        are monitored without a Green/Amber/Red verdict; only Student (Training) Enquiries and Enquiry to Enrolment Conversion
         have approved limits.
       </p>
     </section>

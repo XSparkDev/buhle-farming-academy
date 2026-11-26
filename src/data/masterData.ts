@@ -1,3 +1,5 @@
+import type { Department } from "../types";
+
 // ============================================================================
 // MASTER / REFERENCE DATA
 // ----------------------------------------------------------------------------
@@ -28,6 +30,13 @@ export interface MasterRecord {
 // actual cost-centre tabs in Buhle's own budget monitor.
 const BUDGET_MONITOR_NOTE =
   "Confirmed directly from Buhle's own 2026 Budget Monitor (Finance discovery submission, Sept 2026).";
+
+/** User-facing department name. The internal Department literal stays
+ *  "Commercial Farming" so the data chain is not disturbed; the client asked
+ *  for every visible label to read "Farmer Support". */
+export function departmentDisplayName(department: Department): string {
+  return department === "Commercial Farming" ? "Farmer Support" : department;
+}
 
 export const COST_CENTRES: MasterRecord[] = [
   { code: "DELMAS", label: "Delmas Campus", status: "confirmed", note: BUDGET_MONITOR_NOTE },
@@ -106,7 +115,7 @@ export const DEPARTMENTS: DepartmentRecord[] = [
   },
   {
     code: "COMMERCIAL_FARMING",
-    label: "Commercial Farming",
+    label: "Farmer Support",
     status: "proposed",
     manager: "TO CONFIRM",
     note: "Proposed - named in the discovery brief; manager and data not yet confirmed.",
@@ -116,14 +125,14 @@ export const DEPARTMENTS: DepartmentRecord[] = [
     label: "Vegetable Production",
     status: "to_confirm",
     manager: "TO CONFIRM",
-    note: "To Confirm - whether this shares a manager with Commercial Farming or Livestock is still open.",
+    note: "To Confirm - whether this shares a manager with Farmer Support or Livestock is still open.",
   },
   {
     code: "LIVESTOCK",
     label: "Livestock",
     status: "to_confirm",
     manager: "TO CONFIRM",
-    note: "To Confirm - whether this shares a manager with Commercial Farming or Vegetable Production is still open.",
+    note: "To Confirm - whether this shares a manager with Farmer Support or Vegetable Production is still open.",
   },
   {
     code: "MARKETING",
@@ -153,7 +162,7 @@ export const DATA_SOURCES: Record<string, string> = {
 
 export const TO_CONFIRM_REGISTER: { item: string; note?: string }[] = [
   { item: "Final departmental structure", note: "8 areas named in discovery brief; grouping under ~7 managers unresolved." },
-  { item: "Seventh departmental manager / ownership", note: "Which of Commercial Farming / Vegetable Production / Livestock share a manager." },
+  { item: "Seventh departmental manager / ownership", note: "Which of Farmer Support / Vegetable Production / Livestock share a manager." },
   { item: "Final KPI targets", note: "Only Finance (Pastel budget) and HR (KPI Calc workbook, SABPP benchmarks) have supplied real targets so far." },
   { item: "Final enterprise-specific farming thresholds" },
   { item: "Final enrolment / completion targets", note: "No Operations/Training questionnaire submitted yet." },

@@ -92,7 +92,9 @@ export function Login() {
               >
                 <span>
                   <span className="block font-medium text-ink">{u.name}</span>
-                  <span className="block text-xs text-ink-soft/40">{u.department ?? "Cross-functional"}</span>
+                  <span className="block text-xs text-ink-soft/40">
+                    {u.subtitle ?? u.department ?? "Cross-functional"}
+                  </span>
                 </span>
                 <span className="rounded-full bg-ink/5 px-2 py-1 text-xs font-medium text-ink-soft/70">
                   {ROLE_LABELS[u.role]}

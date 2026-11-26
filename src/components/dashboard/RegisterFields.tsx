@@ -114,6 +114,7 @@ export function SelectField<T extends string>({
   allowBlank = true,
   blankLabel = "Not set",
   blankDisabled = false,
+  optionLabel,
   wide,
 }: {
   label: string;
@@ -125,6 +126,7 @@ export function SelectField<T extends string>({
   allowBlank?: boolean;
   blankLabel?: string;
   blankDisabled?: boolean;
+  optionLabel?: (value: string) => string;
   wide?: boolean;
 }) {
   return (
@@ -141,7 +143,7 @@ export function SelectField<T extends string>({
         )}
         {options.map((o) => (
           <option key={o} value={o}>
-            {o}
+            {optionLabel ? optionLabel(o) : o}
           </option>
         ))}
       </select>

@@ -71,7 +71,7 @@ export const DEFAULT_BUSINESS_CATEGORIES = ["Agriculture", "Training", "Consulta
 
 export const DEFAULT_NEXT_ACTIONS = ["Meeting 1", "Meeting 2", "Meeting 3", "Proposal"] as const;
 
-export const DEFAULT_CONTACT_CHANNELS = ["Email", "Phone call", "WhatsApp", "Meeting", "Other"] as const;
+export const DEFAULT_CONTACT_CHANNELS = ["Email", "Phone call", "WhatsApp", "Meeting", "Teams / chat", "Other"] as const;
 
 export const DEFAULT_REPORT_FREQUENCIES = ["Monthly", "Quarterly", "Six-monthly", "Annually"] as const;
 
@@ -112,6 +112,7 @@ export const blankLead = (): Lead => ({
   estimatedValue: null,
   owner: "",
   status: "New",
+  statusChanges: [],
   nextAction: "",
   nextActionDate: "",
   notes: "",
@@ -128,6 +129,7 @@ export const blankOpportunity = (): Opportunity => ({
   estimatedValue: null,
   valueHistory: [],
   stage: "Awaiting funding",
+  statusChanges: [],
   reporting: { frequency: "Monthly", dueDates: [], submissions: [] },
   expectedCloseDate: "",
   owner: "",
@@ -147,6 +149,7 @@ export const blankProposal = (): Proposal => ({
   expectedDecisionDate: "",
   owner: "",
   status: "Draft",
+  statusChanges: [],
   won: null,
   whatWasWon: "",
   notes: "",
@@ -398,7 +401,7 @@ const lead = (
   source: LeadSource,
   status: string,
   estimatedValue: number | null,
-  owner = "Thabo Molefe"
+  owner = "Zamo Shongwe"
 ): Lead => ({
   id: did("lead"),
   dateReceived,
@@ -408,6 +411,7 @@ const lead = (
   estimatedValue,
   owner,
   status,
+  statusChanges: [],
   nextAction: "",
   nextActionDate: "",
   notes: "",
@@ -428,14 +432,15 @@ const opportunity = (
   client,
   dateCreated,
   estimatedValue,
-  valueHistory: [{ date: dateCreated, value: estimatedValue, changedBy: "Thabo Molefe" }],
+  valueHistory: [{ date: dateCreated, value: estimatedValue, changedBy: "Zamo Shongwe" }],
+  statusChanges: [],
   stage,
   contacts: [1, 2, 3, 4].map((n) => ({
     date: latestContactDate,
     channel: n === 1 ? "Meeting" : n === 2 ? "Email" : n === 3 ? "Phone call" : "WhatsApp",
     note: "Recorded in the demo project register.",
   })),
-  owner: "Thabo Molefe",
+  owner: "Zamo Shongwe",
   opportunityType: "New business",
   source: "Referral",
   expectedCloseDate: "",
@@ -456,8 +461,9 @@ const proposal = (
   client,
   dateSubmitted,
   proposalValue,
-  owner: "Thabo Molefe",
+  owner: "Zamo Shongwe",
   status,
+  statusChanges: [],
   won: status === "Won" ? true : status === "Lost" ? false : null,
   whatWasWon: status === "Won" ? "Contract awarded" : "",
   notes: "",
@@ -471,7 +477,7 @@ const win = (client: string, businessService: string, awardDate: string, wonValu
   awardDate,
   contractStartDate: awardDate,
   wonValue,
-  owner: "Thabo Molefe",
+  owner: "Zamo Shongwe",
   businessCategory: category,
   notes: "",
 });
@@ -479,7 +485,7 @@ const win = (client: string, businessService: string, awardDate: string, wonValu
 /**
  * A draft for October 2026, pre-filled with sample rows so the BD submission
  * opens with realistic data. It is a DRAFT: none of these rows count towards
- * the KPIs until Thabo reviews and submits it.
+ * the KPIs until Zamo reviews and submits it.
  */
 export function createDemoBdDraft(): BdReport {
   const report = createBlankBdReport({
@@ -548,6 +554,6 @@ export function createDemoBdDraft(): BdReport {
         win("AgriSETA", "Short-course delivery partnership", "2026-10-03", 310000, "Training"),
       ],
     },
-    dataSource: { kind: "Manual Entry", enteredBy: "Thabo Molefe", enteredAt: "2026-10-06T08:15:00.000Z" },
+    dataSource: { kind: "Manual Entry", enteredBy: "Zamo Shongwe", enteredAt: "2026-10-06T08:15:00.000Z" },
   };
 }

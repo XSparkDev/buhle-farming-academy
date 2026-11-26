@@ -175,10 +175,31 @@ function Preview({ items }: { items: { kpi: Kpi | undefined; value: number | nul
 // Section 1 - Leads
 // ---------------------------------------------------------------------------
 
-export function LeadSection({ report, data, onChange, kpis, config, onMoveToProject }: SectionProps<BdLeadsData>) {
+export function LeadSection({
+  report,
+  data,
+  onChange,
+  kpis,
+  config,
+  actor = "Unknown",
+  onMoveToProject,
+}: SectionProps<BdLeadsData>) {
   const summary = summariseLeads(report);
   const update = (id: string, patch: Partial<Lead>) =>
-    onChange({ ...data, leads: data.leads.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
+    onChange({
+      ...data,
+      leads: data.leads.map((r) => {
+        if (r.id !== id) return r;
+        const next = { ...r, ...patch };
+        if (patch.status !== undefined && patch.status !== r.status) {
+          next.statusChanges = [
+            ...(r.statusChanges ?? []),
+            { from: r.status, to: patch.status, at: new Date().toISOString(), by: actor },
+          ];
+        }
+        return next;
+      }),
+    });
 
   return (
     <SectionShell
@@ -412,6 +433,12 @@ export function OpportunitySection({
       opportunities: data.opportunities.map((r) => {
         if (r.id !== id) return r;
         const next = { ...r, ...patch };
+        if (patch.stage !== undefined && patch.stage !== r.stage) {
+          next.statusChanges = [
+            ...(r.statusChanges ?? []),
+            { from: r.stage, to: patch.stage, at: new Date().toISOString(), by: actor },
+          ];
+        }
         if (patch.estimatedValue !== undefined && patch.estimatedValue !== r.estimatedValue) {
           const existing =
             r.valueHistory && r.valueHistory.length > 0
@@ -698,6 +725,7 @@ export function ProposalSection({
   onChange,
   kpis,
   config,
+  actor = "Unknown",
   onCarryForward,
   onAutoCarry,
 }: SectionProps<BdProposalsData>) {
@@ -709,6 +737,12 @@ export function ProposalSection({
         if (r.id !== id) return r;
         const next = { ...r, ...patch };
         if (patch.status !== undefined) {
+          if (patch.status !== r.status) {
+            next.statusChanges = [
+              ...(r.statusChanges ?? []),
+              { from: r.status, to: patch.status, at: new Date().toISOString(), by: actor },
+            ];
+          }
           next.won = patch.status === "Won" ? true : patch.status === "Lost" ? false : null;
           if (next.status === "Won" && next.whatWasWon?.trim()) onAutoCarry?.(next);
         }

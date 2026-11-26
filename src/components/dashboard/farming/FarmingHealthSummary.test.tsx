@@ -140,7 +140,7 @@ describe("FarmingHealthSummary", () => {
 
     expect(within(quality()).getByText("Not submitted")).toBeTruthy();
     expect(quality().textContent).toMatch(/no submission yet/i);
-    expect(screen.getByText(/No Commercial Farming report submitted yet/)).toBeTruthy();
+    expect(screen.getByText(/No Farmer Support report submitted yet/)).toBeTruthy();
   });
 
   it("names the register behind each headline figure", () => {

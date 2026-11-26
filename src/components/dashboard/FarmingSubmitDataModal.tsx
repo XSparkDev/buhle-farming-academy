@@ -258,9 +258,9 @@ export function FarmingSubmitDataModal({ open, onClose }: { open: boolean; onClo
 
   if (!cycle || !working || !validation || !computation) {
     return (
-      <Modal open={open} onClose={handleClose} title="Submit Farming Data" subtitle="No open Commercial Farming reporting cycle.">
+      <Modal open={open} onClose={handleClose} title="Submit Farmer Support Data" subtitle="No open Farmer Support reporting cycle.">
         <p className="text-sm text-ink-soft/60">
-          There is no open Commercial Farming reporting cycle to submit against. An administrator can open one from
+          There is no open Farmer Support reporting cycle to submit against. An administrator can open one from
           Data / Submissions.
         </p>
       </Modal>
@@ -276,7 +276,7 @@ export function FarmingSubmitDataModal({ open, onClose }: { open: boolean; onClo
       open={open}
       onClose={handleClose}
       size="xl"
-      title="Commercial Farming Data Submission"
+      title="Farmer Support Data Submission"
       subtitle="Recorded to this demo session only - no backend is connected yet."
     >
       {done ? (
@@ -689,7 +689,7 @@ function ReviewPanel({
       )}
 
       <p className="text-[11px] text-ink-soft/45">
-        On submission the next Commercial Farming cycle opens for{" "}
+        On submission the next Farmer Support cycle opens for{" "}
         {new Date(nextDueDate).toLocaleDateString("en-ZA")}.
       </p>
     </div>
@@ -717,7 +717,7 @@ function SuccessPanel({
       <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
         ✓
       </div>
-      <h3 className="text-lg font-semibold text-ink">Commercial Farming data submitted</h3>
+      <h3 className="text-lg font-semibold text-ink">Farmer Support data submitted</h3>
       <p className="max-w-md text-xs leading-relaxed text-ink-soft/60">
         {period} has been submitted. The Farming KPIs were calculated from the production, livestock, mortality,
         disease, water, sales and cost records in this submission, the Early Warning System has been evaluated, and

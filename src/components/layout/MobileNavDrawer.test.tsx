@@ -100,7 +100,7 @@ describe("MobileNavDrawer", () => {
       "Executive Overview",
       "Finance",
       "Operations",
-      "Commercial Farming",
+      "Farmer Support",
       "Human Resources",
       "Marketing",
       "Academy & Alumni",
@@ -176,7 +176,7 @@ describe("MobileNavDrawer", () => {
 
   it("offers the combined BD and Marketing role both dashboards, without Administration", async () => {
     const user = userEvent.setup();
-    renderDrawer("u11"); // Zano Shongwe
+    renderDrawer("u10"); // Zamo Shongwe
     const panel = await open(user);
 
     expect(within(panel).getByRole("link", { name: "Business Development" })).not.toBeNull();
@@ -186,9 +186,9 @@ describe("MobileNavDrawer", () => {
     expect(within(panel).getByRole("link", { name: "Reports" })).not.toBeNull();
   });
 
-  it("offers Farmer Support to Zano", async () => {
+  it("offers Farmer Support to Zamo", async () => {
     const user = userEvent.setup();
-    renderDrawer("u11");
+    renderDrawer("u10");
     const panel = await open(user);
     expect(within(panel).getByRole("link", { name: "Farmer Support" })).not.toBeNull();
   });
@@ -200,11 +200,11 @@ describe("MobileNavDrawer", () => {
     expect(within(panel).getByRole("link", { name: "Farmer Support" })).not.toBeNull();
   });
 
-  it("does not offer Farmer Support to the farm role", async () => {
+  it("offers Farmer Support to the farm role", async () => {
     const user = userEvent.setup();
     renderDrawer("u5");
     const panel = await open(user);
-    expect(within(panel).queryByRole("link", { name: "Farmer Support" })).toBeNull();
+    expect(within(panel).getByRole("link", { name: "Farmer Support" })).not.toBeNull();
   });
 
   it("does not offer a Finance user the departments they cannot see", async () => {

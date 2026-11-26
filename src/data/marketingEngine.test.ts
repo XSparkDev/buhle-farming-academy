@@ -48,7 +48,7 @@ const entry = (over: Partial<MarketingReport["enquiries"]["records"][number]> = 
   status: "Closed" as const,
   outcome: "Enrolled" as const,
   outcomeDate: "2026-09-10",
-  handledBy: "Karabo",
+  handledBy: "Zamo",
   notes: "",
   ...over,
 });
@@ -140,8 +140,8 @@ describe("response time", () => {
   it("counts days from the first New status to the first Contacted status", () => {
     const enquiry = entry({
       statusChanges: [
-        { from: "", to: "New", at: "2026-09-02T08:00:00.000Z", by: "Karabo" },
-        { from: "New", to: "Contacted", at: "2026-09-05T08:00:00.000Z", by: "Karabo" },
+        { from: "", to: "New", at: "2026-09-02T08:00:00.000Z", by: "Zamo" },
+        { from: "New", to: "Contacted", at: "2026-09-05T08:00:00.000Z", by: "Zamo" },
       ],
     });
     expect(responseTimeDays(enquiry)).toBe(3);
@@ -151,7 +151,7 @@ describe("response time", () => {
     expect(responseTimeDays(entry())).toBeNull();
     expect(
       responseTimeDays(
-        entry({ statusChanges: [{ from: "", to: "New", at: "2026-09-02T08:00:00.000Z", by: "Karabo" }] })
+        entry({ statusChanges: [{ from: "", to: "New", at: "2026-09-02T08:00:00.000Z", by: "Zamo" }] })
       )
     ).toBeNull();
   });

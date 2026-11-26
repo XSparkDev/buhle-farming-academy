@@ -42,7 +42,7 @@ const valueOf = (report: BdReport, kpiId: string) =>
   compute(report).entries.find((e) => e.kpiId === kpiId)?.value;
 
 describe("Business Development demo draft", () => {
-  it("passes validation, so Thabo can submit the mock data as-is", () => {
+  it("passes validation, so Zamo can submit the mock data as-is", () => {
     const result = validateBdReport(createDemoBdDraft(), { config: DEFAULT_BD_CONFIG, today: TODAY });
     expect(result.issues).toEqual([]);
     expect(result.valid).toBe(true);
@@ -90,7 +90,7 @@ describe("Business Development engine rules", () => {
         client: "Kgatelopele Co-op",
         dateSubmitted: "2026-10-02",
         proposalValue: 100000,
-        owner: "Thabo Molefe",
+        owner: "Zamo Shongwe",
         status: "Under Review",
         won: null,
         notes: "",
@@ -164,7 +164,7 @@ describe("Business Development engine rules", () => {
     const base = {
       estimatedValue: 100000,
       stage: "Implementation" as const,
-      owner: "Thabo Molefe",
+      owner: "Zamo Shongwe",
       dateCreated: "2026-06-01",
     };
     const contact = (date: string) => ({ date, channel: "Email" });
@@ -377,7 +377,7 @@ describe("Business Development validation", () => {
     const project = report.opportunities.opportunities[0];
     report.opportunities.opportunities = report.opportunities.opportunities.map((o) =>
       o.id === project.id
-        ? { ...o, valueHistory: [{ date: "2026-09-01", value: -100, changedBy: "Thabo Molefe" }] }
+        ? { ...o, valueHistory: [{ date: "2026-09-01", value: -100, changedBy: "Zamo Shongwe" }] }
         : o
     );
     const result = validateBdReport(report, { config: DEFAULT_BD_CONFIG, today: TODAY });

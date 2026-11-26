@@ -1,7 +1,7 @@
 /**
  * A collapsed, plain-language guide at the top of a submission modal.
  *
- * Zano missed the training session and asked to be walked through what each
+ * Zamo missed the training session and asked to be walked through what each
  * part means. Keeping the answer next to the form means she does not have to
  * rely on a live walkthrough to understand the states or the buttons.
  */

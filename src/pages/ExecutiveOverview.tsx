@@ -12,6 +12,7 @@ import { DataFreshnessTag } from "../components/common/DataFreshnessTag";
 import { TipRow, Tooltip } from "../components/common/Tooltip";
 import { Link } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
+import { departmentDisplayName } from "../data/masterData";
 
 const STRATEGIC_KPI_IDS = [
   "kpi-revenue",
@@ -348,7 +349,7 @@ export function ExecutiveOverview() {
                 const days = daysUntilDue(cycle);
                 return (
                   <tr key={department} className="border-b border-ink/5 last:border-0">
-                    <td className="px-4 py-3 font-medium text-ink">{department}</td>
+                    <td className="px-4 py-3 font-medium text-ink">{departmentDisplayName(department)}</td>
                     <td className="px-4 py-3 text-ink-soft/70">{cycle.reportingPeriod}</td>
                     <td className="px-4 py-3 text-ink-soft/70">{status}</td>
                     <td className="px-4 py-3 text-ink-soft/70">{cycle.submittedBy || "-"}</td>

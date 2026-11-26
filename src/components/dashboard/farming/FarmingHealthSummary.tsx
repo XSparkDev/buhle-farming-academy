@@ -126,9 +126,9 @@ export function FarmingHealthSummary() {
   return (
     <section className="card-surface rounded-3xl border border-ink/10 p-5 shadow-[0_4px_20px_rgba(23,20,15,0.05)]">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-sm font-semibold tracking-tight text-ink">Commercial Farming health</h2>
+        <h2 className="text-sm font-semibold tracking-tight text-ink">Farmer Support health</h2>
         <p className="text-xs text-ink-soft/50">
-          {report ? `Reporting period: ${report.reportingPeriod}` : "No Commercial Farming report submitted yet"}
+          {report ? `Reporting period: ${report.reportingPeriod}` : "No Farmer Support report submitted yet"}
         </p>
       </div>
 
@@ -210,7 +210,7 @@ export function FarmingHealthSummary() {
       </div>
 
       <p className="mt-3 text-[11px] text-ink-soft/40">
-        Every figure above is calculated from a Commercial Farming register by the Farming engine. Rows marked No data
+        Every figure above is calculated from a Farmer Support register by the Farming engine. Rows marked No data
         are waiting on a submission, not reporting a result of zero. The mortality rate keeps its limits because a
         live Board escalation rests on it; farm revenue still carries a proposed target, so it is reported as a
         variance rather than a confirmed one.
@@ -245,8 +245,8 @@ function describeDataQuality({
       state: "not_submitted",
       label: "Not submitted",
       detail: hasCycle
-        ? "The current Commercial Farming cycle has no submission yet. No KPI below reports a performance result."
-        : "No open Commercial Farming cycle. The latest submitted position is shown.",
+        ? "The current Farmer Support cycle has no submission yet. No KPI below reports a performance result."
+        : "No open Farmer Support cycle. The latest submitted position is shown.",
     };
   }
 
@@ -274,7 +274,7 @@ function describeDataQuality({
     state: "complete",
     label: "Submitted",
     detail: `${report.reportingPeriod}, submitted manually. Submitted by ${
-      report.submittedBy ?? "Commercial Farming"
+      report.submittedBy ?? "Farmer Support"
     } on ${formatDay(report.submittedAt)}.`,
   };
 }

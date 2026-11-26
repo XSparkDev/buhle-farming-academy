@@ -91,7 +91,7 @@ function enquiry(over: Partial<EnquiryRecord> = {}): EnquiryRecord {
     status: "Closed",
     outcome: "Enrolled",
     outcomeDate: "2026-09-10",
-    handledBy: "Karabo",
+    handledBy: "Zamo",
     notes: "",
     ...over,
   };

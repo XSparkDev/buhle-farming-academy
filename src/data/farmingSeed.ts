@@ -324,7 +324,7 @@ export const FARMING_SUBMISSION_KPIS: Kpi[] = [
     dataAvailable: false,
     insight:
       "Sales value for the season, derived from every sales line (quantity x unit price). No approved revenue target has been confirmed yet.",
-    sourceSystem: "Commercial Farming submission - sales register",
+    sourceSystem: "Farmer Support submission - sales register",
     thresholdApproval: "proposed",
   },
   {
@@ -346,7 +346,7 @@ export const FARMING_SUBMISSION_KPIS: Kpi[] = [
     dataAvailable: false,
     insight:
       "Deaths as a percentage of stock on hand, derived from the mortality register over the livestock register. Confirmed deaths only unless an administrator includes suspected ones.",
-    sourceSystem: "Commercial Farming submission - mortality and livestock registers",
+    sourceSystem: "Farmer Support submission - mortality and livestock registers",
     thresholdApproval: "confirmed",
   },
   {
@@ -366,7 +366,7 @@ export const FARMING_SUBMISSION_KPIS: Kpi[] = [
     dataAvailable: false,
     insight:
       "Quantity harvested across all crops, derived from the production register. Mixed-unit harvests are reported as a total count of recorded quantities, so the unit is read alongside the figure rather than converted away.",
-    sourceSystem: "Commercial Farming submission - production register",
+    sourceSystem: "Farmer Support submission - production register",
     thresholdApproval: "proposed",
   },
   {
@@ -386,7 +386,7 @@ export const FARMING_SUBMISSION_KPIS: Kpi[] = [
     dataAvailable: false,
     insight:
       "Head on hand across all livestock groups at the latest count date. This is the denominator of the mortality rate, so it is recorded per group rather than as a single standing total.",
-    sourceSystem: "Commercial Farming submission - livestock register",
+    sourceSystem: "Farmer Support submission - livestock register",
     thresholdApproval: "proposed",
   },
   {
@@ -406,7 +406,7 @@ export const FARMING_SUBMISSION_KPIS: Kpi[] = [
     dataAvailable: false,
     insight:
       "Animals recorded ill as a percentage of stock on hand, derived from the disease register. Not the same as mortality: an animal can fall ill and recover, and that case still matters to biosecurity.",
-    sourceSystem: "Commercial Farming submission - disease and livestock registers",
+    sourceSystem: "Farmer Support submission - disease and livestock registers",
     thresholdApproval: "proposed",
   },
   {
@@ -426,7 +426,7 @@ export const FARMING_SUBMISSION_KPIS: Kpi[] = [
     dataAvailable: false,
     insight:
       "Water drawn per season, derived from the water register in the units the meters read. Reported with its unit rather than converted, so an abstraction figure can be checked against the bill.",
-    sourceSystem: "Commercial Farming submission - water register",
+    sourceSystem: "Farmer Support submission - water register",
     thresholdApproval: "proposed",
   },
   {
@@ -446,7 +446,7 @@ export const FARMING_SUBMISSION_KPIS: Kpi[] = [
     dataAvailable: false,
     insight:
       "Total quantity sold across every line in the sales register. Kept separate from revenue so a price change cannot masquerade as a production change.",
-    sourceSystem: "Commercial Farming submission - sales register",
+    sourceSystem: "Farmer Support submission - sales register",
     thresholdApproval: "proposed",
   },
   {
@@ -466,7 +466,7 @@ export const FARMING_SUBMISSION_KPIS: Kpi[] = [
     dataAvailable: false,
     insight:
       "All costs recorded for the season, derived from the cost register. Reported before any allocation, because the application does not know which cost centre each cost truly belongs to.",
-    sourceSystem: "Commercial Farming submission - cost register",
+    sourceSystem: "Farmer Support submission - cost register",
     thresholdApproval: "proposed",
   },
   {
@@ -486,7 +486,7 @@ export const FARMING_SUBMISSION_KPIS: Kpi[] = [
     dataAvailable: false,
     insight:
       "Feed as a percentage of total cost, derived from the cost register. On a livestock enterprise feed dominates cost, so this is the first figure to check when margin moves.",
-    sourceSystem: "Commercial Farming submission - cost register",
+    sourceSystem: "Farmer Support submission - cost register",
     thresholdApproval: "proposed",
   },
 ];

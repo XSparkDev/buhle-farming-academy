@@ -435,6 +435,78 @@ function auditEntry(
   };
 }
 
+interface StatusChangeLike {
+  from: string;
+  to: string;
+  at: string;
+  by: string;
+}
+
+/** Appends one audit entry per recorded status/stage change. The id is derived
+ *  from the report and the change itself, so saving or submitting the same
+ *  draft twice cannot create duplicates. */
+function appendStatusAudit(
+  prev: AuditEntry[],
+  reportId: string,
+  department: Kpi["department"],
+  action: AuditAction,
+  groups: { reference: string; changes: StatusChangeLike[] }[],
+  actor: string
+): AuditEntry[] {
+  const seen = new Set(prev.map((e) => e.id));
+  const additions: AuditEntry[] = [];
+  groups.forEach((group, groupIndex) =>
+    group.changes.forEach((change, changeIndex) => {
+      const id = `status-${reportId}-${action}-${groupIndex}-${changeIndex}-${change.at}`;
+      if (seen.has(id)) return;
+      seen.add(id);
+      additions.push({
+        ...auditEntry(
+          change.by || actor,
+          action,
+          department,
+          `${group.reference}: ${change.from || "Not set"} → ${change.to}`,
+          { changeId: id, reference: group.reference, from: change.from || "", to: change.to, at: change.at }
+        ),
+        id,
+      });
+    })
+  );
+  return [...prev, ...additions];
+}
+
+/** All BD status/stage changes across the four registers, mapped to audit actions. */
+function bdStatusAudit(prev: AuditEntry[], report: BdReport, actor: string): AuditEntry[] {
+  let next = appendStatusAudit(
+    prev,
+    report.reportId,
+    "Business Development",
+    "bd_lead_status_changed",
+    report.leads.leads.map((r) => ({ reference: r.organisation || r.id, changes: r.statusChanges ?? [] })),
+    actor
+  );
+  next = appendStatusAudit(
+    next,
+    report.reportId,
+    "Business Development",
+    "bd_project_stage_changed",
+    report.opportunities.opportunities.map((r) => ({
+      reference: r.opportunityName || r.id,
+      changes: r.statusChanges ?? [],
+    })),
+    actor
+  );
+  next = appendStatusAudit(
+    next,
+    report.reportId,
+    "Business Development",
+    "bd_proposal_status_changed",
+    report.proposals.proposals.map((r) => ({ reference: r.client || r.id, changes: r.statusChanges ?? [] })),
+    actor
+  );
+  return next;
+}
+
 export function DataStoreProvider({ children }: { children: ReactNode }) {
   const [hrConfig, setHrConfig] = useState<HrConfig>(DEFAULT_HR_CONFIG);
   const [financeConfig, setFinanceConfig] = useState<FinanceConfig>(DEFAULT_FINANCE_CONFIG);
@@ -1305,6 +1377,19 @@ export function DataStoreProvider({ children }: { children: ReactNode }) {
             cycleId: report.cycleId,
           }),
         ]);
+        setAuditLog((prev) =>
+          appendStatusAudit(
+            prev,
+            report.id,
+            "Marketing",
+            "marketing_status_changed",
+            report.enquiries.records.map((r) => ({
+              reference: r.handledBy || r.id,
+              changes: r.statusChanges ?? [],
+            })),
+            actor
+          )
+        );
       },
       submitMarketingReport: async (report, submittedBy, nextDueDateOverride) => {
         // Step 1: VALIDATE. Refusal, not acceptance-with-caveats: a half-filled
@@ -1383,6 +1468,19 @@ export function DataStoreProvider({ children }: { children: ReactNode }) {
             }
           ),
         ]);
+        setAuditLog((prev) =>
+          appendStatusAudit(
+            prev,
+            submitted.id,
+            "Marketing",
+            "marketing_status_changed",
+            submitted.enquiries.records.map((r) => ({
+              reference: r.handledBy || r.id,
+              changes: r.statusChanges ?? [],
+            })),
+            submittedBy
+          )
+        );
 
         return {
           ok: true,
@@ -1484,6 +1582,7 @@ export function DataStoreProvider({ children }: { children: ReactNode }) {
             cycleId: report.cycleId,
           }),
         ]);
+        setAuditLog((prev) => bdStatusAudit(prev, report, actor));
       },
       submitBdReport: async (report, submittedBy, nextDueDateOverride) => {
         // Step 1: VALIDATE. Refusal, not acceptance-with-caveats: every BD KPI
@@ -1547,6 +1646,7 @@ export function DataStoreProvider({ children }: { children: ReactNode }) {
             }
           ),
         ]);
+        setAuditLog((prev) => bdStatusAudit(prev, submitted, submittedBy));
 
         return {
           ok: true,

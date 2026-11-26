@@ -388,6 +388,7 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
                   onChange={(proposals) => update({ proposals })}
                   kpis={kpis}
                   config={bdConfig}
+                  actor={user?.name ?? "Unknown"}
                   onCarryForward={carryForwardProposal}
                   onAutoCarry={carryForwardProposal}
                 />

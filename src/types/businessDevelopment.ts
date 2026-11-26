@@ -61,6 +61,8 @@ export interface Lead {
   estimatedValue?: number | null;
   owner: string;
   status: string;
+  /** Status changes made in this demo session, newest last. */
+  statusChanges?: { from: string; to: string; at: string; by: string }[];
   nextAction?: string;
   nextActionDate?: string;
   /** Optional note, used when a project is returned to Leads. */
@@ -83,6 +85,8 @@ export interface Opportunity {
   /** @deprecated Kept so older demo drafts still load. No longer edited or derived. */
   weightedValue?: number | null;
   stage: OpportunityStage;
+  /** Stage changes made in this demo session, newest last. */
+  statusChanges?: { from: string; to: string; at: string; by: string }[];
   expectedCloseDate?: string;
   owner: string;
   status?: string;
@@ -114,6 +118,8 @@ export interface Proposal {
   expectedDecisionDate?: string;
   owner: string;
   status: ProposalStatus;
+  /** Status changes made in this demo session, newest last. */
+  statusChanges?: { from: string; to: string; at: string; by: string }[];
   won: boolean | null;
   /** What the client actually awarded, used when carrying a win forward. */
   whatWasWon?: string;

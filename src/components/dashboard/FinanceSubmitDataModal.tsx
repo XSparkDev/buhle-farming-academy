@@ -39,6 +39,7 @@ const DEPARTMENT_OPTIONS: Department[] = [
   "Marketing",
   "Academy",
   "Alumni",
+  "Business Development",
 ];
 
 const stateStyles: Record<FinanceSectionState, string> = {

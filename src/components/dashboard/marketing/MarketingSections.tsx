@@ -436,7 +436,7 @@ export function EnquirySection({
                 kpi: enqKpi,
                 value: summary?.total ?? null,
                 emptyNote: "No enquiries recorded.",
-                label: "Student Enquiries",
+                label: "Student (Training) Enquiries",
               },
               {
                 kpi: convKpi,
@@ -618,9 +618,9 @@ export function CampaignSection({
                 },
                 {
                   key: "shares",
-                  label: "Shares",
+                  label: "Shares / Retweets",
                   render: (row, patch) => (
-                    <NumberField label="Shares" value={row.shares ?? null} onChange={(v) => patch({ shares: v } as never)} />
+                    <NumberField label="Shares / Retweets" value={row.shares ?? null} onChange={(v) => patch({ shares: v } as never)} />
                   ),
                 },
               ]}
@@ -651,9 +651,7 @@ export function CampaignSection({
           </div>
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <Readout label="Total likes" value={count(summary?.totalLikes)} />
-            <Readout label="Total comments" value={count(summary?.totalComments)} />
-            <Readout label="Total shares" value={count(summary?.totalShares)} />
+            <Readout label="Total engagement" value={count((summary?.totalLikes ?? 0) + (summary?.totalComments ?? 0) + (summary?.totalShares ?? 0))} />
           </div>
 
           <Fieldset

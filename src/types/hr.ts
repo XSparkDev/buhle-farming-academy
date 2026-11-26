@@ -385,7 +385,11 @@ export type AuditAction =
   | "academy_report_submitted"
   | "bd_draft_saved"
   | "bd_report_submitted"
-  | "bd_config_updated";
+  | "bd_config_updated"
+  | "marketing_status_changed"
+  | "bd_lead_status_changed"
+  | "bd_proposal_status_changed"
+  | "bd_project_stage_changed";
 
 export interface AuditEntry {
   id: string;

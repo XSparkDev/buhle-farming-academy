@@ -5,6 +5,7 @@ import { useToast } from "../components/common/ToastContext";
 import { formatTarget, formatValue, getStatus, statusLabel } from "../data/kpiEngine";
 import { daysUntilDue, getEffectiveStatus, getSubmissionEwsStatus } from "../data/cycleEngine";
 import { StatusBadge } from "../components/kpi/StatusBadge";
+import { departmentDisplayName } from "../data/masterData";
 import type { ActionStatus } from "../types";
 
 const TABS = [
@@ -141,7 +142,7 @@ export function Reports() {
                     <tbody>
                       {cycles.map((c) => (
                         <tr key={c.cycleId} className="border-b border-ink/5 last:border-0">
-                          <td className="py-2 pr-3 text-ink-soft/80">{c.department}</td>
+                          <td className="py-2 pr-3 text-ink-soft/80">{departmentDisplayName(c.department)}</td>
                           <td className="py-2 pr-3 text-ink-soft/60">{c.dataset}</td>
                           <td className="py-2 pr-3 text-ink-soft/60">{c.reportingPeriod}</td>
                           <td className="py-2 pr-3 text-ink-soft/60">{getEffectiveStatus(c)}</td>
@@ -201,7 +202,7 @@ export function Reports() {
                     {[...criticalRisks, ...emergingRisks].map((r) => (
                       <li key={r.id} className="flex items-center gap-2">
                         <span className="min-w-0 flex-1">
-                          {r.name} <span className="text-ink-soft/40">({r.department})</span>
+                          {r.name} <span className="text-ink-soft/40">({departmentDisplayName(r.department)})</span>
                         </span>
                         <StatusBadge status={r.level} compact />
                       </li>
@@ -247,7 +248,7 @@ export function Reports() {
                       {kpis.map((k) => (
                         <tr key={k.id} className="border-b border-ink/5 last:border-0">
                           <td className="py-2 pr-3 font-medium text-ink">{k.name}</td>
-                          <td className="py-2 pr-3 text-ink-soft/60">{k.department}</td>
+                          <td className="py-2 pr-3 text-ink-soft/60">{departmentDisplayName(k.department)}</td>
                           <td className="py-2 pr-3 text-ink-soft/70">{formatValue(k)}</td>
                           <td className="py-2 pr-3 text-ink-soft/60">{formatTarget(k)}</td>
                           <td className="py-2 text-ink-soft/60">{statusLabel[getStatus(k)]}</td>
@@ -308,7 +309,7 @@ export function Reports() {
                 <ul className="flex flex-col gap-2 text-sm text-ink-soft/70">
                   {criticalRisks.slice(0, 5).map((r) => (
                     <li key={r.id}>
-                      • {r.name} <span className="text-ink-soft/40">({r.department})</span>
+                      • {r.name} <span className="text-ink-soft/40">({departmentDisplayName(r.department)})</span>
                     </li>
                   ))}
                 </ul>

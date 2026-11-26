@@ -48,7 +48,7 @@ function validReport(): MarketingReport {
           status: "Closed",
           outcome: "Enrolled",
           outcomeDate: "2026-09-10",
-          handledBy: "Karabo",
+          handledBy: "Zamo",
           notes: "Winter Drive",
         },
         {
@@ -61,7 +61,7 @@ function validReport(): MarketingReport {
           status: "Closed",
           outcome: "Not enrolled - chose elsewhere",
           outcomeDate: "2026-09-11",
-          handledBy: "Karabo",
+          handledBy: "Zamo",
           notes: "",
         },
       ],

@@ -13,12 +13,11 @@ export const NAV_ITEMS: NavItem[] = [
   { path: "/", label: "Executive Overview", shortLabel: "Overview", roles: ["executive", "admin"] },
   { path: "/finance", label: "Finance", shortLabel: "Finance", roles: ["executive", "finance", "admin"] },
   { path: "/operations", label: "Operations", shortLabel: "Operations", roles: ["executive", "operations", "admin"] },
-  { path: "/farming", label: "Commercial Farming", shortLabel: "Farming", roles: ["executive", "farm", "admin"] },
   {
-    path: "/farmer-support",
+    path: "/farming",
     label: "Farmer Support",
     shortLabel: "Farmer Support",
-    roles: ["executive", "finance", "business_development_marketing", "admin"],
+    roles: ["executive", "farm", "finance", "business_development_marketing", "admin"],
   },
   { path: "/hr", label: "Human Resources", shortLabel: "HR", roles: ["executive", "hr", "admin"] },
   { path: "/marketing", label: "Marketing", shortLabel: "Marketing", roles: ["executive", "marketing", "business_development_marketing", "admin"] },
@@ -58,7 +57,7 @@ export const ROLE_LABELS: Record<Role, string> = {
   department_manager: "Department Manager",
   finance: "Finance",
   operations: "Operations / Academic",
-  farm: "Farm Management",
+  farm: "Farmer Support",
   hr: "Human Resources",
   marketing: "Marketing",
   alumni: "Academy & Alumni",
@@ -81,7 +80,7 @@ export function canAccess(role: Role, path: string): boolean {
 // The "first permitted entry" rule is not enough on its own: a role that is
 // also allowed into another department's page would land there instead of on
 // its own dashboard. That is what Business Development hit - it was permitted
-// into Academy & Alumni, which is listed before its own page, so Thabo Molefe
+// into Academy & Alumni, which is listed before its own page, so Zamo Shongwe
 // logged straight into Grace Mokoena's dashboard. (That access has since been
 // removed: entering an Academy submission belongs to Grace.) The override is
 // kept so a later permission change cannot quietly move another department's

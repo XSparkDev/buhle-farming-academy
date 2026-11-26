@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import type { Department } from "../../types";
 import { useDataStore } from "../../data/DataStoreContext";
+import { departmentDisplayName } from "../../data/masterData";
 import { daysUntilDue, getEffectiveStatus, getSubmissionEwsStatus } from "../../data/cycleEngine";
 import { KpiCard } from "../kpi/KpiCard";
 import { FinanceHealthSummary } from "./finance/FinanceHealthSummary";
@@ -116,9 +117,9 @@ export function DepartmentDashboard({
       <div className="flex items-start justify-between">
         <div>
           {embedded ? (
-            <h2 className="text-xl font-bold tracking-tight text-ink">{department}</h2>
+            <h2 className="text-xl font-bold tracking-tight text-ink">{departmentDisplayName(department)}</h2>
           ) : (
-            <h1 className="text-2xl font-bold tracking-tight text-ink">{department}</h1>
+            <h1 className="text-2xl font-bold tracking-tight text-ink">{departmentDisplayName(department)}</h1>
           )}
           <p className="text-sm text-ink-soft/60">{description}</p>
         </div>

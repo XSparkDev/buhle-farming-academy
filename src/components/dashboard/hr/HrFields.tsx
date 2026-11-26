@@ -219,7 +219,7 @@ export function HrSubheading({ children, className = "" }: { children: ReactNode
   return <div className={`col-span-full text-xs font-semibold text-ink-soft/60 ${className}`}>{children}</div>;
 }
 
-export const DEPARTMENT_OPTIONS: readonly Department[] = [
+export const DEPARTMENT_OPTIONS: Department[] = [
   "Executive",
   "Finance",
   "Operations",
@@ -228,6 +228,7 @@ export const DEPARTMENT_OPTIONS: readonly Department[] = [
   "Marketing",
   "Academy",
   "Alumni",
+  "Business Development",
 ];
 
 /** Repeating-record table shell shared by the movement/training/vacancy lists. */

@@ -7,7 +7,7 @@ import type { Department, RiskCategory, RiskLevel } from "../types";
 
 type DepartmentFilter = Department | "all" | "mine";
 
-/** The two departments Zano heads. Her view starts here so absenteeism and
+/** The two departments Zamo heads. Her view starts here so absenteeism and
  *  other departments' risks do not dominate the page. */
 const MY_DEPARTMENTS: Department[] = ["Business Development", "Marketing"];
 

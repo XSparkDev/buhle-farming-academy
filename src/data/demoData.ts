@@ -7,14 +7,18 @@ import type { AppUser, CorrectiveAction, Kpi, Risk } from "../types";
 
 export const DEMO_USERS: AppUser[] = [
   { id: "u2", name: "Lindiwe Dlamini", email: "lindiwe@buhle.demo", role: "executive" },
-  { id: "u3", name: "Pieter van der Merwe", email: "pieter@buhle.demo", role: "finance", department: "Finance" },
+  { id: "u3", name: "Thabiso", email: "thabiso@buhle.demo", role: "finance", department: "Finance" },
   { id: "u4", name: "Nomvula Khumalo", email: "nomvula@buhle.demo", role: "operations", department: "Operations" },
   { id: "u5", name: "Sipho Mahlangu", email: "sipho@buhle.demo", role: "farm", department: "Commercial Farming" },
-  { id: "u6", name: "Ayanda Zulu", email: "ayanda@buhle.demo", role: "hr", department: "Human Resources" },
-  { id: "u7", name: "Karabo Molefe", email: "karabo@buhle.demo", role: "marketing", department: "Marketing" },
+  { id: "u6", name: "Zinhle", email: "zinhle@buhle.demo", role: "hr", department: "Human Resources" },
   { id: "u8", name: "Grace Mokoena", email: "grace@buhle.demo", role: "alumni", department: "Alumni" },
-  { id: "u10", name: "Thabo Molefe", email: "thabo@buhle.demo", role: "business_development", department: "Business Development" },
-  { id: "u11", name: "Zano Shongwe", email: "zano.shongwe@buhle.demo", role: "business_development_marketing" },
+  {
+    id: "u10",
+    name: "Zamo Shongwe",
+    email: "zamo.shongwe@buhle.demo",
+    role: "business_development_marketing",
+    subtitle: "Business Development & Marketing",
+  },
   { id: "u9", name: "System Admin", email: "admin@buhle.demo", role: "admin" },
 ];
 
@@ -208,7 +212,7 @@ export const DEMO_KPIS: Kpi[] = [
   },
   {
     id: "kpi-enquiries",
-    name: "Student Enquiries",
+    name: "Student (Training) Enquiries",
     department: "Marketing",
     unit: "count",
     currentValue: 148,

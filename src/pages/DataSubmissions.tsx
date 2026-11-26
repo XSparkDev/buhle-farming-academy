@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useDataStore } from "../data/DataStoreContext";
 import { cycleBadgeStyle, cycleStatusMeaning, daysUntilDue, getEffectiveStatus } from "../data/cycleEngine";
 import { SelectChevron } from "../components/common/SelectChevron";
+import { departmentDisplayName } from "../data/masterData";
 import type { CycleStatus, Department } from "../types";
 
 const STATUS_ORDER: CycleStatus[] = [
@@ -93,7 +94,7 @@ export function DataSubmissions() {
                     <div className="text-xs text-ink-soft/40">{c.description}</div>
                     {c.notes && <div className="mt-1 text-xs italic text-ink-soft/40">{c.notes}</div>}
                   </td>
-                  <td className="px-4 py-3 text-ink-soft/70">{c.department}</td>
+                  <td className="px-4 py-3 text-ink-soft/70">{departmentDisplayName(c.department)}</td>
                   <td className="px-4 py-3 text-ink-soft/70">{c.frequency}</td>
                   <td className="px-4 py-3 text-ink-soft/70">{c.reportingPeriod}</td>
                   <td className="px-4 py-3 text-ink-soft/70">

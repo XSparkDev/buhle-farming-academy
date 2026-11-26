@@ -22,6 +22,8 @@ export interface AppUser {
   email: string;
   role: Role;
   department?: Department;
+  /** Display-only subtitle for the login card, e.g. a dual-department role. */
+  subtitle?: string;
 }
 
 export type Department =

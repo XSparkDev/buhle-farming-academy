@@ -330,13 +330,14 @@ export function ExecutiveOverview() {
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-ink-soft/50">
           Departmental Submission Status <span className="normal-case text-ink-soft/40">- is the data current?</span>
         </h2>
-        <div className="card-surface overflow-hidden rounded-3xl border border-ink/10 shadow-sm">
-          <table className="w-full text-left text-sm">
+        <div className="card-surface overflow-x-auto rounded-3xl border border-ink/10 shadow-sm">
+          <table className="w-full min-w-[48rem] text-left text-sm">
             <thead className="border-b border-ink/10 bg-ink/[0.03] text-xs uppercase text-ink-soft/40">
               <tr>
                 <th className="px-4 py-2.5 font-medium">Department</th>
                 <th className="px-4 py-2.5 font-medium">Current Period</th>
                 <th className="px-4 py-2.5 font-medium">Submission Status</th>
+                <th className="px-4 py-2.5 font-medium">Submitted by</th>
                 <th className="px-4 py-2.5 font-medium">Next Submission</th>
                 <th className="px-4 py-2.5 font-medium">Submission EWS</th>
               </tr>
@@ -350,6 +351,7 @@ export function ExecutiveOverview() {
                     <td className="px-4 py-3 font-medium text-ink">{department}</td>
                     <td className="px-4 py-3 text-ink-soft/70">{cycle.reportingPeriod}</td>
                     <td className="px-4 py-3 text-ink-soft/70">{status}</td>
+                    <td className="px-4 py-3 text-ink-soft/70">{cycle.submittedBy || "-"}</td>
                     <td className="px-4 py-3 text-ink-soft/70">
                       {new Date(cycle.dueDate).toLocaleDateString("en-ZA")}
                       <span className="ml-1 text-xs text-ink-soft/40">

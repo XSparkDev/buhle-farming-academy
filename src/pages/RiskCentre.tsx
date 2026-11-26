@@ -1,16 +1,29 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useAuth } from "../auth/AuthContext";
 import { useDataStore } from "../data/DataStoreContext";
 import { StatusBadge } from "../components/kpi/StatusBadge";
 import { SelectChevron } from "../components/common/SelectChevron";
 import type { Department, RiskCategory, RiskLevel } from "../types";
+
+type DepartmentFilter = Department | "all" | "mine";
+
+/** The two departments Zano heads. Her view starts here so absenteeism and
+ *  other departments' risks do not dominate the page. */
+const MY_DEPARTMENTS: Department[] = ["Business Development", "Marketing"];
 
 const LEVELS: RiskLevel[] = ["red", "amber", "green"];
 const levelTitle: Record<RiskLevel, string> = { red: "Critical Risks", amber: "Emerging Risks", green: "Monitoring / Resolved" };
 
 export function RiskCentre() {
   const { risks: allRisks } = useDataStore();
-  const [department, setDepartment] = useState<Department | "all">("all");
+  const { user } = useAuth();
+  const isCombinedRole = user?.role === "business_development_marketing";
+  const [department, setDepartment] = useState<DepartmentFilter>("all");
   const [category, setCategory] = useState<RiskCategory | "all">("all");
+
+  useEffect(() => {
+    setDepartment(isCombinedRole ? "mine" : "all");
+  }, [isCombinedRole]);
 
   const departments = useMemo(
     () => Array.from(new Set(allRisks.map((r) => r.department))) as Department[],
@@ -21,9 +34,12 @@ export function RiskCentre() {
     [allRisks]
   );
 
-  const filtered = allRisks.filter(
-    (r) => (department === "all" || r.department === department) && (category === "all" || r.category === category)
-  );
+  const filtered = allRisks.filter((r) => {
+    const matchesDepartment =
+      department === "all" ||
+      (department === "mine" ? MY_DEPARTMENTS.includes(r.department) : r.department === department);
+    return matchesDepartment && (category === "all" || r.category === category);
+  });
 
   return (
     <div className="flex flex-col gap-6">
@@ -39,9 +55,10 @@ export function RiskCentre() {
           <select
             className="whitespace-nowrap appearance-none rounded-full bg-ink py-2 pl-7 pr-10 text-sm font-semibold text-butter hover:bg-ink-soft"
             value={department}
-            onChange={(e) => setDepartment(e.target.value as Department | "all")}
+            onChange={(e) => setDepartment(e.target.value as DepartmentFilter)}
           >
-            <option value="all">All Departments</option>
+            {isCombinedRole && <option value="mine">My departments</option>}
+            <option value="all">{isCombinedRole ? "All departments" : "All Departments"}</option>
             {departments.map((d) => (
               <option key={d} value={d}>
                 {d}

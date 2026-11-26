@@ -67,8 +67,8 @@ export function DataSubmissions() {
         </div>
       </div>
 
-      <div className="card-surface overflow-hidden rounded-3xl border border-ink/10 shadow-sm">
-        <table className="w-full text-left text-sm">
+      <div className="card-surface overflow-x-auto rounded-3xl border border-ink/10 shadow-sm">
+        <table className="w-full min-w-[64rem] text-left text-sm">
           <thead className="border-b border-ink/10 bg-ink/[0.03] text-xs uppercase text-ink-soft/40">
             <tr>
               <th className="px-4 py-2.5 font-medium">Dataset</th>
@@ -77,6 +77,7 @@ export function DataSubmissions() {
               <th className="px-4 py-2.5 font-medium">Period</th>
               <th className="px-4 py-2.5 font-medium">Due</th>
               <th className="px-4 py-2.5 font-medium">Owner</th>
+              <th className="px-4 py-2.5 font-medium">Submitted by</th>
               <th className="px-4 py-2.5 font-medium">Progress</th>
               <th className="px-4 py-2.5 font-medium">Status</th>
             </tr>
@@ -106,6 +107,7 @@ export function DataSubmissions() {
                     </div>
                   </td>
                   <td className="px-4 py-3 text-ink-soft/70">{c.owner}</td>
+                  <td className="px-4 py-3 text-ink-soft/70">{c.submittedBy || "-"}</td>
                   <td className="px-4 py-3">
                     <div className="h-1.5 w-24 overflow-hidden rounded-full bg-ink/10">
                       <div className="h-full bg-butter" style={{ width: `${c.completionPct}%` }} />

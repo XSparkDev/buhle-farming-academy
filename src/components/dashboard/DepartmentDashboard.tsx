@@ -157,6 +157,7 @@ export function DepartmentDashboard({
             <div className="flex flex-wrap gap-x-8 gap-y-2">
               <Field label="Current period" value={nextCycle.cycle.reportingPeriod} />
               <Field label="Status" value={nextCycle.status} />
+              <Field label="Submitted by" value={nextCycle.cycle.submittedBy || "-"} />
               <Field
                 label="Next submission"
                 value={new Date(nextCycle.cycle.dueDate).toLocaleDateString("en-ZA")}

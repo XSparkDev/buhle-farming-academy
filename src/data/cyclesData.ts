@@ -150,7 +150,7 @@ export const DEMO_CYCLES: DataCollectionCycle[] = [
   {
     cycleId: "cyc-bd-2026-10",
     department: "Business Development",
-    dataset: "BD Pipeline & Win Log (Leads, Opportunities, Proposals, New Business, Clients, Partnerships)",
+    dataset: "BD Pipeline & Win Log (Leads, Active Projects, Proposals, New Business)",
     description:
       "Pipeline movement for the month: leads received, projects opened and their stage, proposals sent and decided, and business won.",
     frequency: "Monthly",

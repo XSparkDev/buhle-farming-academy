@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { Modal } from "../common/Modal";
+import { HowItWorksPanel } from "../common/HowItWorksPanel";
 import { StatusBadge } from "../kpi/StatusBadge";
 import { useDataStore } from "../../data/DataStoreContext";
 import { useAuth } from "../../auth/AuthContext";
@@ -268,6 +269,7 @@ export function MarketingSubmitDataModal({ open, onClose }: { open: boolean; onC
         <SuccessPanel done={done} period={working.reportingPeriod} onClose={handleClose} />
       ) : (
         <div className="flex flex-col gap-5">
+          <HowItWorksPanel area="marketing" />
           <div className="grid grid-cols-2 gap-3 rounded-2xl bg-ink/[0.04] p-4 lg:grid-cols-5">
             <HeaderField label="Reporting period" value={working.reportingPeriod} />
             <HeaderField label="Submission due" value={new Date(cycle.dueDate).toLocaleDateString("en-ZA")} />

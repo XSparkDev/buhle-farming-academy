@@ -95,7 +95,6 @@ export const DEFAULT_BD_CONFIG: BdConfig = {
   reportFrequencies: [...DEFAULT_REPORT_FREQUENCIES],
   minContactsPerQuarter: DEFAULT_MIN_CONTACTS_PER_QUARTER,
   awaitingFundingMaxDays: DEFAULT_AWAITING_FUNDING_MAX_DAYS,
-  greenTargetOverride: null,
 };
 
 // ---------------------------------------------------------------------------
@@ -419,7 +418,7 @@ const opportunity = (
   estimatedValue: number,
   _probability: number,
   stage: OpportunityStage,
-  lastActivityDate: string,
+  latestContactDate: string,
   extra: Partial<Opportunity> = {}
 ): Opportunity => ({
   id: did("opp"),
@@ -430,7 +429,7 @@ const opportunity = (
   valueHistory: [{ date: dateCreated, value: estimatedValue, changedBy: "Thabo Molefe" }],
   stage,
   contacts: [1, 2, 3, 4].map((n) => ({
-    date: lastActivityDate,
+    date: latestContactDate,
     channel: n === 1 ? "Meeting" : n === 2 ? "Email" : n === 3 ? "Phone call" : "WhatsApp",
     note: "Recorded in the demo project register.",
   })),

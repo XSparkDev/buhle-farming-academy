@@ -96,19 +96,11 @@ export interface Opportunity {
   };
   /** Contact log for this project, used to measure whether it is being worked. */
   contacts?: { date: string; channel: string; note?: string }[];
-  /** @deprecated Kept so older demo drafts still load. Use contacts. */
-  lastActivityDate?: string;
   nextAction?: string;
   nextActionDate?: string;
   notes?: string;
   /** Optional close-out date for a project that has reached its end. */
   closeOutDate?: string;
-  /** @deprecated Kept so older demo drafts still load. Use closeOutDate. */
-  wonDate?: string;
-  /** @deprecated Kept so older demo drafts still load. Use closeOutDate. */
-  lostDate?: string;
-  /** @deprecated Kept so older demo drafts still load; no longer edited or validated. */
-  lostReason?: string;
 }
 
 export interface Proposal {
@@ -214,5 +206,4 @@ export interface BdConfig {
   minContactsPerQuarter: number;
   /** Days in Awaiting funding before a project raises an Early Warning. */
   awaitingFundingMaxDays: number;
-  greenTargetOverride: number | null;
 }

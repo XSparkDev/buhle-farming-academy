@@ -356,7 +356,7 @@ export function LeadSection({ report, data, onChange, kpis, config, onMoveToProj
 }
 
 // ---------------------------------------------------------------------------
-// Section 2 - Opportunities
+// Section 2 - Active Projects
 // ---------------------------------------------------------------------------
 
 export function OpportunitySection({ report, data, onChange, kpis, config, actor = "Unknown" }: SectionProps<BdOpportunitiesData>) {
@@ -456,13 +456,30 @@ export function OpportunitySection({ report, data, onChange, kpis, config, actor
               key: "estimatedValue",
               label: "Project value",
               render: (row, patch) => (
-                <NumberField
-                  label="Project value"
-                  prefix="R"
-                  value={row.estimatedValue}
-                  required={row.stage !== "Project close-out"}
-                  onChange={(v) => patch({ estimatedValue: v } as never)}
-                />
+                <div className="flex flex-col gap-2">
+                  <NumberField
+                    label="Project value"
+                    prefix="R"
+                    value={row.estimatedValue}
+                    required={row.stage !== "Project close-out"}
+                    onChange={(v) => patch({ estimatedValue: v } as never)}
+                  />
+                  <div className="flex flex-col gap-1 rounded-xl bg-ink/[0.03] px-2 py-1.5">
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">
+                      Value history
+                    </span>
+                    {(row.valueHistory ?? []).length === 0 ? (
+                      <span className="text-[11px] text-ink-soft/50">No changes recorded.</span>
+                    ) : (
+                      (row.valueHistory ?? []).map((change, i) => (
+                        <span key={i} className="text-[11px] text-ink-soft/70">
+                          R{change.value.toLocaleString("en-ZA")} · {change.changedBy} · {change.date}
+                        </span>
+                      ))
+                    )}
+                    <span className="text-[10px] text-ink-soft/40">Kept for this demo session only.</span>
+                  </div>
+                </div>
               ),
             },
             {
@@ -480,7 +497,7 @@ export function OpportunitySection({ report, data, onChange, kpis, config, actor
             },
             {
               key: "contacts",
-              label: "Contact log",
+              label: "Funder contact log",
               render: (row, patch) => (
                 <ProjectContactsEditor
                   contacts={row.contacts ?? []}
@@ -495,27 +512,6 @@ export function OpportunitySection({ report, data, onChange, kpis, config, actor
               required: true,
               render: (row, patch) => (
                 <TextField label="Owner" value={row.owner} required onChange={(v) => patch({ owner: v } as never)} />
-              ),
-            },
-            {
-              key: "valueHistory",
-              label: "Value history",
-              render: (row) => (
-                <div className="flex flex-col gap-1 rounded-xl bg-ink/[0.03] px-2 py-1.5">
-                  <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">
-                    Value history
-                  </span>
-                  {(row.valueHistory ?? []).length === 0 ? (
-                    <span className="text-[11px] text-ink-soft/50">No changes recorded.</span>
-                  ) : (
-                    (row.valueHistory ?? []).map((change, i) => (
-                      <span key={i} className="text-[11px] text-ink-soft/70">
-                        R{change.value.toLocaleString("en-ZA")} · {change.changedBy} · {change.date}
-                      </span>
-                    ))
-                  )}
-                  <span className="text-[10px] text-ink-soft/40">Kept for this demo session only.</span>
-                </div>
               ),
             },
             {

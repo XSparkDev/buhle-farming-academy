@@ -55,6 +55,17 @@ describe("Business Development dashboard", () => {
     expect(currentStore.auditLog.some((entry) => entry.action === "bd_config_updated")).toBe(true);
   });
 
+  it("offers a collapsed How this works guide in the BD modal", async () => {
+    renderPage();
+    await user.click(screen.getByRole("button", { name: "Submit BD Data" }));
+
+    const summary = screen.getByText("How this works");
+    expect(summary.closest("details")?.hasAttribute("open")).toBe(false);
+    await user.click(summary);
+    expect(screen.getByText(/Complete means the section has enough rows/)).toBeTruthy();
+    expect(screen.getByText(/Move to Active Projects turns a Converted lead/)).toBeTruthy();
+  });
+
   it("shows the BD KPIs and the health block, not an empty page", () => {
     renderPage();
     expect(screen.getByRole("heading", { level: 1, name: "Business Development" })).not.toBeNull();

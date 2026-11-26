@@ -29,8 +29,12 @@ export function ProjectContactsEditor({
   return (
     <div className="flex flex-col gap-2 rounded-xl bg-ink/[0.03] p-3">
       <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">
-        Contact log
+        Funder contact log
       </span>
+      <p className="text-[11px] leading-relaxed text-ink-soft/50">
+        Record each time you contacted the funder: date and how (email, phone call, WhatsApp, meeting). Minimum contacts
+        per quarter is set in Administration.
+      </p>
       {contacts.length === 0 ? (
         <p className="text-xs text-ink-soft/50">No contacts recorded yet.</p>
       ) : (

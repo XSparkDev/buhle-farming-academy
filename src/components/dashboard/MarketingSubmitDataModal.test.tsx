@@ -106,6 +106,15 @@ async function excludeEverythingElse() {
 }
 
 describe("Marketing submission modal", () => {
+  it("offers a collapsed How this works guide in the Marketing modal", async () => {
+    renderModal();
+    const summary = screen.getByText("How this works");
+    expect(summary.closest("details")?.hasAttribute("open")).toBe(false);
+    await user.click(summary);
+    expect(screen.getByText(/Status history records each change on an enquiry/)).toBeTruthy();
+    expect(screen.getByText(/This is a demo. Data and history reset/)).toBeTruthy();
+  });
+
   it("offers all five reporting areas", async () => {
     renderModal();
 

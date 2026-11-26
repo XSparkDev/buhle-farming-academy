@@ -112,8 +112,8 @@ function validateOpportunities(report: BdReport, options: ValidateBdOptions): Bd
   const today = options.today ?? new Date();
 
   report.opportunities.opportunities.forEach((r, i) => {
-    const n = `Opportunity ${i + 1}`;
-    if (isBlank(r.opportunityName)) issues.push(missing("opportunities", `${n} - Opportunity name`));
+    const n = `Project ${i + 1}`;
+    if (isBlank(r.opportunityName)) issues.push(missing("opportunities", `${n} - Project name`));
     if (isBlank(r.client)) issues.push(missing("opportunities", `${n} - Client`));
     if (isBlank(r.owner)) issues.push(missing("opportunities", `${n} - Owner`));
     if (isBlank(r.dateCreated)) issues.push(missing("opportunities", `${n} - Date created`));

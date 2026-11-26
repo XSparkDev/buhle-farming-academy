@@ -63,6 +63,8 @@ export interface Lead {
   status: string;
   nextAction?: string;
   nextActionDate?: string;
+  /** Optional note, used when a project is returned to Leads. */
+  notes?: string;
 }
 
 export interface Opportunity {

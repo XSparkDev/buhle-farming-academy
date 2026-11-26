@@ -2,7 +2,7 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useEffect } from "react";
 import { MemoryRouter } from "react-router-dom";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DataStoreProvider, useDataStore, type DataStoreValue } from "../../data/DataStoreContext";
 import { AuthProvider } from "../../auth/AuthContext";
 import { ToastProvider } from "../common/ToastContext";
@@ -44,6 +44,10 @@ let user: ReturnType<typeof userEvent.setup>;
 
 beforeEach(() => {
   user = userEvent.setup();
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 describe("Business Development dashboard", () => {
@@ -120,6 +124,59 @@ describe("Business Development dashboard", () => {
     await user.click(carries[0]);
     expect(screen.getByText("Carried forward")).not.toBeNull();
     expect(screen.queryByRole("button", { name: "Carry forward" })).toBeNull();
+  });
+
+  it("adds a Won proposal automatically once What was won is filled, without duplicating", async () => {
+    renderPage();
+    await user.click(screen.getByRole("button", { name: "Submit BD Data" }));
+    await user.click(await screen.findByRole("button", { name: /^Proposals/ }));
+
+    const name = screen.getByDisplayValue("Thornhill Agri Services");
+    const row = name.closest("[role='group']") as HTMLElement;
+    const status = within(row).getByLabelText(/^Status/);
+    await user.selectOptions(status, "Under Review");
+    await user.selectOptions(status, "Won");
+
+    expect(screen.getAllByText("Added to New Business and Active Projects.").length).toBe(1);
+    await user.selectOptions(status, "Under Review");
+    await user.selectOptions(status, "Won");
+    expect(screen.getAllByText("Added to New Business and Active Projects.").length).toBe(1);
+  });
+
+  it("keeps carried rows when a proposal moves away from Won", async () => {
+    renderPage();
+    await user.click(screen.getByRole("button", { name: "Submit BD Data" }));
+    await user.click(await screen.findByRole("button", { name: /^Proposals/ }));
+
+    const row = screen.getByDisplayValue("Thornhill Agri Services").closest("[role='group']") as HTMLElement;
+    await user.click(within(row).getByRole("button", { name: "Carry forward" }));
+    await user.selectOptions(within(row).getByLabelText(/^Status/), "Under Review");
+    expect(screen.getByText(/Already added to New Business and Active Projects; those rows were kept/)).toBeTruthy();
+  });
+
+  it("returns an overdue Awaiting funding project to Leads after confirmation", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    renderPage();
+    act(() => currentStore.updateBdConfig({ awaitingFundingMaxDays: 60 }));
+    await user.click(screen.getByRole("button", { name: "Submit BD Data" }));
+    await user.click(await screen.findByRole("button", { name: /^Active Projects/ }));
+
+    const row = screen.getByDisplayValue("Siyazisiza enterprise support").closest("[role='group']") as HTMLElement;
+    await user.click(within(row).getByRole("button", { name: "Return to Leads" }));
+    await user.click(await screen.findByRole("button", { name: /^Leads/ }));
+    // One demo lead already existed; the returned project adds a second.
+    expect(screen.getAllByDisplayValue("Siyazisiza Co-operative").length).toBe(2);
+  });
+
+  it("shows combined commentary in the review step", async () => {
+    renderPage();
+    await user.click(screen.getByRole("button", { name: "Submit BD Data" }));
+    for (let i = 0; i < BD_SECTION_KEYS.length - 1; i += 1) {
+      await user.click(screen.getByRole("button", { name: "Next →" }));
+    }
+    await user.click(screen.getByRole("button", { name: /Review Submission/ }));
+    expect(screen.getAllByText("Combined commentary").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Leads:/).length).toBeGreaterThan(0);
   });
 
   it("submits the demo BD draft and recalculates the BD KPIs from the registers", async () => {

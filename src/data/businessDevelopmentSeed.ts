@@ -114,6 +114,7 @@ export const blankLead = (): Lead => ({
   status: "New",
   nextAction: "",
   nextActionDate: "",
+  notes: "",
 });
 
 export const blankOpportunity = (): Opportunity => ({
@@ -409,6 +410,7 @@ const lead = (
   status,
   nextAction: "",
   nextActionDate: "",
+  notes: "",
 });
 
 const opportunity = (

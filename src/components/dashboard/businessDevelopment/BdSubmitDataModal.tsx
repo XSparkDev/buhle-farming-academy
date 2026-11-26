@@ -11,9 +11,11 @@ import {
   BD_SECTION_KPIS,
   bdKpisNeedingExplanation,
   carryProposalForward,
+  combineBdCommentary,
   computeBdKpis,
   leadToProject,
   previewBdStatus,
+  projectToLead,
   withGeneratedCommentary,
 } from "../../../data/businessDevelopmentEngine";
 import {
@@ -26,6 +28,8 @@ import {
   BD_SECTION_LABELS,
   type BdReport,
   type BdSectionKey,
+  type Opportunity,
+  type Proposal,
 } from "../../../types/businessDevelopment";
 import type { Kpi } from "../../../types";
 import { LeadSection, NewBusinessSection, OpportunitySection, ProposalSection } from "./BdSections";
@@ -85,8 +89,8 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
             reportingPeriod: cycle.reportingPeriod,
             dueDate: cycle.dueDate,
           });
-    return withGeneratedCommentary(base);
-  }, [cycle, report, bdReports]);
+    return withGeneratedCommentary(base, bdConfig);
+  }, [cycle, report, bdReports, bdConfig]);
 
   const validation = useMemo(
     () => (working ? validateBdReport(working, { config: bdConfig }) : null),
@@ -134,6 +138,39 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
       const baseReport = prev && working && prev.cycleId === working.cycleId ? prev : working;
       return baseReport ? { ...baseReport, ...patch } : prev;
     });
+  }
+
+  function carryForwardProposal(proposal: Proposal) {
+    const alreadyCarried =
+      working?.newBusiness.newBusiness.some((n) => n.proposalId === proposal.id) ||
+      working?.opportunities.opportunities.some((o) => o.proposalId === proposal.id);
+    if (!working || alreadyCarried) return;
+    const carried = carryProposalForward(proposal);
+    update({
+      newBusiness: {
+        ...working.newBusiness,
+        newBusiness: [...working.newBusiness.newBusiness, carried.newBusiness],
+      },
+      opportunities: {
+        ...working.opportunities,
+        opportunities: [...working.opportunities.opportunities, carried.project],
+      },
+    });
+    toast.success("Added to New Business and Active Projects");
+  }
+
+  function returnProjectToLeads(project: Opportunity) {
+    if (!working) return;
+    const lead = projectToLead(project, bdConfig);
+    if (working.leads.leads.some((l) => l.id === lead.id)) return;
+    update({
+      leads: { ...working.leads, leads: [...working.leads.leads, lead] },
+      opportunities: {
+        ...working.opportunities,
+        opportunities: working.opportunities.opportunities.filter((o) => o.id !== project.id),
+      },
+    });
+    toast.success("Returned to Leads");
   }
 
   function handleSaveDraft() {
@@ -341,6 +378,7 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
                   kpis={kpis}
                   config={bdConfig}
                   actor={user?.name ?? "Unknown"}
+                  onReturnToLeads={returnProjectToLeads}
                 />
               )}
               {step === "proposals" && (
@@ -350,23 +388,8 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
                   onChange={(proposals) => update({ proposals })}
                   kpis={kpis}
                   config={bdConfig}
-                  onCarryForward={(proposal) => {
-                    const alreadyCarried =
-                      working.newBusiness.newBusiness.some((n) => n.proposalId === proposal.id) ||
-                      working.opportunities.opportunities.some((o) => o.proposalId === proposal.id);
-                    if (alreadyCarried) return;
-                    const carried = carryProposalForward(proposal);
-                    update({
-                      newBusiness: {
-                        ...working.newBusiness,
-                        newBusiness: [...working.newBusiness.newBusiness, carried.newBusiness],
-                      },
-                      opportunities: {
-                        ...working.opportunities,
-                        opportunities: [...working.opportunities.opportunities, carried.project],
-                      },
-                    });
-                  }}
+                  onCarryForward={carryForwardProposal}
+                  onAutoCarry={carryForwardProposal}
                 />
               )}
               {step === "newBusiness" && (
@@ -549,6 +572,17 @@ function ReviewPanel({
             </li>
           ))}
         </ul>
+      </div>
+
+      <div className="rounded-2xl border border-ink/10 bg-white/60 p-4">
+        <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft/50">Combined commentary</p>
+        {combineBdCommentary(report) ? (
+          <p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed text-ink-soft/70">
+            {combineBdCommentary(report)}
+          </p>
+        ) : (
+          <p className="mt-2 text-xs text-ink-soft/50">Nothing written yet.</p>
+        )}
       </div>
 
       <div className="rounded-2xl border border-ink/10 bg-white/60 p-4">

@@ -37,7 +37,9 @@ import {
 import {
   deriveClientList,
   generateBdSectionCommentary,
+  leadAttention,
   previewBdStatus,
+  projectAwaitingFundingOverdue,
   summariseLeads,
   summariseNewBusiness,
   summariseOpportunities,
@@ -81,6 +83,10 @@ interface SectionProps<T> {
   onMoveToProject?: (lead: Lead) => void;
   /** Carries a won proposal into New Business and Active Projects. */
   onCarryForward?: (proposal: Proposal) => void;
+  /** Fired when a proposal becomes Won with What was won filled in. */
+  onAutoCarry?: (proposal: Proposal) => void;
+  /** Returns an over-funding project to Leads. */
+  onReturnToLeads?: (project: Opportunity) => void;
 }
 
 function SectionShell({
@@ -122,6 +128,7 @@ function SectionShell({
 function SectionCommentary<T extends { commentary: string; commentaryGenerated?: boolean }>({
   section,
   report,
+  config,
   data,
   onChange,
   hint,
@@ -129,12 +136,13 @@ function SectionCommentary<T extends { commentary: string; commentaryGenerated?:
 }: {
   section: BdSectionKey;
   report: BdReport;
+  config: BdConfig;
   data: T;
   onChange: (data: T) => void;
   hint: string;
   placeholder: string;
 }) {
-  const generated = generateBdSectionCommentary(report, section);
+  const generated = generateBdSectionCommentary(report, section, config);
   return (
     <div className="flex flex-col gap-2">
       <TextArea
@@ -253,6 +261,20 @@ export function LeadSection({ report, data, onChange, kpis, config, onMoveToProj
               ),
             },
             {
+              key: "attention",
+              label: "Attention",
+              render: (row) => {
+                const note = leadAttention(row);
+                return note ? (
+                  <div className="rounded-xl border border-butter-dark/50 bg-butter/20 px-2 py-1.5 text-[11px] font-medium text-ink">
+                    {note}
+                  </div>
+                ) : (
+                  <span className="text-[11px] text-ink-soft/40">Nothing flagged.</span>
+                );
+              },
+            },
+            {
               key: "estimatedValue",
               label: "Estimated value",
               render: (row, patch) => (
@@ -317,6 +339,18 @@ export function LeadSection({ report, data, onChange, kpis, config, onMoveToProj
                 />
               ),
             },
+            {
+              key: "notes",
+              label: "Note",
+              render: (row, patch) => (
+                <TextArea
+                  label="Note"
+                  value={row.notes ?? ""}
+                  rows={1}
+                  onChange={(v) => patch({ notes: v } as never)}
+                />
+              ),
+            },
           ]}
         />
       </Fieldset>
@@ -324,6 +358,7 @@ export function LeadSection({ report, data, onChange, kpis, config, onMoveToProj
       <SectionCommentary
         section="leads"
         report={report}
+        config={config}
         data={data}
         onChange={onChange}
         hint="What changed this period, and why"
@@ -359,7 +394,15 @@ export function LeadSection({ report, data, onChange, kpis, config, onMoveToProj
 // Section 2 - Active Projects
 // ---------------------------------------------------------------------------
 
-export function OpportunitySection({ report, data, onChange, kpis, config, actor = "Unknown" }: SectionProps<BdOpportunitiesData>) {
+export function OpportunitySection({
+  report,
+  data,
+  onChange,
+  kpis,
+  config,
+  actor = "Unknown",
+  onReturnToLeads,
+}: SectionProps<BdOpportunitiesData>) {
   const summary = summariseOpportunities(report, config);
   const update = (id: string, patch: Partial<Opportunity>) =>
     onChange({
@@ -518,13 +561,30 @@ export function OpportunitySection({ report, data, onChange, kpis, config, actor
               key: "closeOutDate",
               label: "Close-out date",
               render: (row, patch) => (
-                <TextField
-                  label="Close-out date"
-                  type="date"
-                  value={row.closeOutDate ?? ""}
-                  onChange={(v) => patch({ closeOutDate: v } as never)}
-                  hint="Optional. Once the project has reached its end."
-                />
+                <div className="flex flex-col gap-2">
+                  <TextField
+                    label="Close-out date"
+                    type="date"
+                    value={row.closeOutDate ?? ""}
+                    onChange={(v) => patch({ closeOutDate: v } as never)}
+                    hint="Optional. Once the project has reached its end."
+                  />
+                  {row.stage === "Awaiting funding" && projectAwaitingFundingOverdue(row, config) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (
+                          window.confirm("This removes the project from Active Projects and creates a lead.")
+                        ) {
+                          onReturnToLeads?.(row);
+                        }
+                      }}
+                      className="rounded-full border border-butter-dark bg-butter/30 px-3 py-1 text-[11px] font-semibold text-ink hover:bg-butter/50"
+                    >
+                      Return to Leads
+                    </button>
+                  )}
+                </div>
               ),
             },
             {
@@ -541,6 +601,7 @@ export function OpportunitySection({ report, data, onChange, kpis, config, actor
       <SectionCommentary
         section="opportunities"
         report={report}
+        config={config}
         data={data}
         onChange={onChange}
         hint="What changed this period, and why"
@@ -635,7 +696,15 @@ export function OpportunitySection({ report, data, onChange, kpis, config, actor
 // Section 3 - Proposals
 // ---------------------------------------------------------------------------
 
-export function ProposalSection({ report, data, onChange, kpis, config, onCarryForward }: SectionProps<BdProposalsData>) {
+export function ProposalSection({
+  report,
+  data,
+  onChange,
+  kpis,
+  config,
+  onCarryForward,
+  onAutoCarry,
+}: SectionProps<BdProposalsData>) {
   const summary = summariseProposals(report);
   const update = (id: string, patch: Partial<Proposal>) =>
     onChange({
@@ -645,6 +714,7 @@ export function ProposalSection({ report, data, onChange, kpis, config, onCarryF
         const next = { ...r, ...patch };
         if (patch.status !== undefined) {
           next.won = patch.status === "Won" ? true : patch.status === "Lost" ? false : null;
+          if (next.status === "Won" && next.whatWasWon?.trim()) onAutoCarry?.(next);
         }
         return next;
       }),
@@ -721,13 +791,35 @@ export function ProposalSection({ report, data, onChange, kpis, config, onCarryF
             {
               key: "whatWasWon",
               label: "What was won",
-              render: (row, patch) => (
-                <TextField
-                  label="What was won"
-                  value={row.whatWasWon ?? ""}
-                  onChange={(v) => patch({ whatWasWon: v } as never)}
-                />
-              ),
+              render: (row, patch) => {
+                const carried =
+                  report.newBusiness.newBusiness.some((n) => n.proposalId === row.id) ||
+                  report.opportunities.opportunities.some((o) => o.proposalId === row.id);
+                return (
+                  <div className="flex flex-col gap-1.5">
+                    <TextField
+                      label="What was won"
+                      value={row.whatWasWon ?? ""}
+                      onChange={(v) => patch({ whatWasWon: v } as never)}
+                    />
+                    {row.status === "Won" && !row.whatWasWon?.trim() && (
+                      <p className="text-[11px] text-butter-dark">
+                        Enter what was won and it will be added to New Business and Active Projects automatically.
+                      </p>
+                    )}
+                    {carried && row.status === "Won" && (
+                      <p className="text-[11px] font-semibold text-emerald-600">
+                        Added to New Business and Active Projects.
+                      </p>
+                    )}
+                    {carried && row.status !== "Won" && (
+                      <p className="text-[11px] text-ink-soft/60">
+                        Already added to New Business and Active Projects; those rows were kept.
+                      </p>
+                    )}
+                  </div>
+                );
+              },
             },
             {
               key: "won",
@@ -812,6 +904,7 @@ export function ProposalSection({ report, data, onChange, kpis, config, onCarryF
       <SectionCommentary
         section="proposals"
         report={report}
+        config={config}
         data={data}
         onChange={onChange}
         hint="What changed this period, and why"
@@ -974,6 +1067,7 @@ export function NewBusinessSection({ report, data, onChange, kpis, config }: Sec
       <SectionCommentary
         section="newBusiness"
         report={report}
+        config={config}
         data={data}
         onChange={onChange}
         hint="What changed this period, and why"

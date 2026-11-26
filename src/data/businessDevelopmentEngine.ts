@@ -1,8 +1,9 @@
 import { getStatusForValue } from "./kpiEngine";
-import { blankNewBusiness, blankOpportunity } from "./businessDevelopmentSeed";
+import { blankLead, blankNewBusiness, blankOpportunity, DEFAULT_BD_CONFIG } from "./businessDevelopmentSeed";
 import {
   BD_KPI_IDS,
   BD_SECTION_KEYS,
+  BD_SECTION_LABELS,
   type BdConfig,
   type BdReport,
   type BdSectionEnvelope,
@@ -45,6 +46,19 @@ import type { Kpi } from "../types";
 const pct = (num: number, den: number) => (den > 0 ? (num / den) * 100 : null);
 const round1 = (v: number) => Math.round(v * 10) / 10;
 const dayMs = 86_400_000;
+
+/** Statuses in which a third meeting really does mean the lead is stuck.
+ *  Named so the warning and any future rule use exactly the same set. */
+export const LEAD_ATTENTION_STATUSES: readonly string[] = ["New", "Contacted"];
+
+/** A non-blocking warning shown on a lead row when the third meeting has been
+ *  reached but the lead has not progressed. */
+export function leadAttention(lead: Lead): string | null {
+  if (lead.nextAction === "Meeting 3" && LEAD_ATTENTION_STATUSES.includes(lead.status)) {
+    return "Third meeting reached and the lead has not progressed. Consider changing approach.";
+  }
+  return null;
+}
 
 // ---------------------------------------------------------------------------
 // Section summaries - the read-only figures shown under each register
@@ -142,6 +156,29 @@ function onTimeSubmissions(project: Opportunity): number {
   ).length;
 }
 
+/** A project is below contact when it has fewer than the configured minimum
+ *  of contacts in the last 90 days. Counting activity, not age, means an old
+ *  project that is still being worked is not reported as abandoned. */
+export function projectBelowContact(project: Opportunity, config: BdConfig, today: Date = new Date()): boolean {
+  const windowStart = today.getTime() - 90 * dayMs;
+  const recent = (project.contacts ?? []).filter((c) => {
+    const at = new Date(c.date).getTime();
+    return Number.isFinite(at) && at >= windowStart && at <= today.getTime();
+  }).length;
+  return recent < config.minContactsPerQuarter;
+}
+
+/** A project waiting for funding beyond the configured limit. */
+export function projectAwaitingFundingOverdue(
+  project: Opportunity,
+  config: BdConfig,
+  today: Date = new Date()
+): boolean {
+  if (project.stage !== "Awaiting funding") return false;
+  const started = new Date(project.dateCreated).getTime();
+  return Number.isFinite(started) && today.getTime() - started > config.awaitingFundingMaxDays * dayMs;
+}
+
 export function summariseOpportunities(
   report: BdReport,
   config: BdConfig,
@@ -152,23 +189,8 @@ export function summariseOpportunities(
 
   const active = rows.filter((r) => r.stage !== "Project close-out");
   const closed = rows.filter((r) => r.stage === "Project close-out");
-  // A project is below contact when it has fewer than the configured minimum
-  // of contacts in the last 90 days. Counting activity, not age, means an old
-  // project that is still being worked is not reported as abandoned.
-  const windowStart = today.getTime() - 90 * dayMs;
-  const recentContacts = (o: Opportunity) =>
-    (o.contacts ?? []).filter((c) => {
-      const at = new Date(c.date).getTime();
-      return Number.isFinite(at) && at >= windowStart && at <= today.getTime();
-    }).length;
-  const stalled = active.filter((o) => recentContacts(o) < config.minContactsPerQuarter).length;
-
-  const limitMs = config.awaitingFundingMaxDays * dayMs;
-  const awaitingFundingOverdue = active.filter((o) => {
-    if (o.stage !== "Awaiting funding") return false;
-    const started = new Date(o.dateCreated).getTime();
-    return Number.isFinite(started) && today.getTime() - started > limitMs;
-  }).length;
+  const stalled = active.filter((o) => projectBelowContact(o, config, today)).length;
+  const awaitingFundingOverdue = active.filter((o) => projectAwaitingFundingOverdue(o, config, today)).length;
 
   const byStage = new Map<string, { count: number; value: number }>();
   rows.forEach((r) => {
@@ -240,6 +262,25 @@ export function leadToProject(lead: Lead, today: Date = new Date()): Opportunity
   };
 }
 
+/** Returns an over-funding project to the Leads register. The new lead keeps
+ *  the client, value and owner, and names the project it came from. */
+export function projectToLead(project: Opportunity, config: BdConfig, today: Date = new Date()): Lead {
+  const source = config.leadSources.includes("Existing client") ? "Existing client" : "Other";
+  return {
+    ...blankLead(),
+    id: `bd-lead-from-${project.id}`,
+    dateReceived: today.toISOString().slice(0, 10),
+    organisation: project.client,
+    contact: project.contact ?? "",
+    source: source as Lead["source"],
+    estimatedValue: project.estimatedValue,
+    owner: project.owner,
+    status: config.leadStatuses[0] ?? "New",
+    nextAction: "",
+    notes: `Returned from project ${project.opportunityName}.`,
+  };
+}
+
 /** A won proposal carries into both New Business and Active Projects. Both
  *  rows keep the proposal id so the action can be guarded against duplicates. */
 export function carryProposalForward(
@@ -299,20 +340,31 @@ export function deriveClientList(report: BdReport): BDClientRow[] {
 
 /** A short plain-language summary of one register, generated from its rows.
  *  It is a starting point for the manager, never a verdict and never a KPI. */
-export function generateBdSectionCommentary(report: BdReport, section: BdSectionKey): string {
+export function generateBdSectionCommentary(
+  report: BdReport,
+  section: BdSectionKey,
+  config: BdConfig = DEFAULT_BD_CONFIG,
+  today: Date = new Date()
+): string {
   if (section === "leads") {
     const rows = report.leads.leads;
     if (rows.length === 0) return "";
-    const byStatus = new Map<string, number>();
     const bySource = new Map<string, number>();
+    const byAction = new Map<string, number>();
     rows.forEach((r) => {
-      byStatus.set(r.status, (byStatus.get(r.status) ?? 0) + 1);
       bySource.set(r.source, (bySource.get(r.source) ?? 0) + 1);
+      const action = r.nextAction?.trim() || "no next action";
+      byAction.set(action, (byAction.get(action) ?? 0) + 1);
     });
-    const statuses = [...byStatus.entries()].map(([k, v]) => `${k} ${v}`).join(", ");
-    const sources = [...bySource.entries()].map(([k, v]) => `${k} ${v}`).join(", ");
-    const actions = rows.filter((r) => r.nextAction?.trim()).length;
-    return `${rows.length} leads recorded (${sources}). By status: ${statuses}. ${actions} have a next action.`;
+    const sources = [...bySource.entries()].map(([k, v]) => `${v} from ${k}`).join(", ");
+    const actions = [...byAction.entries()].map(([k, v]) => `${v} x ${k}`).join(", ");
+    const converted = rows.filter((r) => r.status === "Converted").length;
+    const attention = rows.filter((r) => leadAttention(r)).length;
+    const warning =
+      attention > 0
+        ? ` ${attention} lead${attention === 1 ? " needs" : "s need"} a change of approach.`
+        : "";
+    return `${rows.length} leads recorded (${sources}). Next actions: ${actions}. ${converted} converted.${warning}`;
   }
   if (section === "opportunities") {
     const rows = report.opportunities.opportunities;
@@ -320,15 +372,20 @@ export function generateBdSectionCommentary(report: BdReport, section: BdSection
     const byStage = new Map<string, number>();
     rows.forEach((r) => byStage.set(r.stage, (byStage.get(r.stage) ?? 0) + 1));
     const stages = [...byStage.entries()].map(([k, v]) => `${k} ${v}`).join(", ");
-    const actions = rows.filter((r) => r.nextAction?.trim()).length;
-    return `${rows.length} projects recorded (${stages}). ${actions} have a next action; the rest need one.`;
+    const totalValue = rows.reduce((sum, r) => sum + (r.estimatedValue ?? 0), 0);
+    const active = rows.filter((r) => r.stage !== "Project close-out");
+    const belowContact = active.filter((r) => projectBelowContact(r, config, today)).length;
+    const awaiting = active.filter((r) => projectAwaitingFundingOverdue(r, config, today)).length;
+    return `${rows.length} projects (${stages}) worth R${totalValue.toLocaleString("en-ZA")}. ${belowContact} below minimum funder contact; ${awaiting} awaiting funding too long.`;
   }
   if (section === "proposals") {
     const rows = report.proposals.proposals;
     if (rows.length === 0) return "";
-    const won = rows.filter((r) => r.status === "Won").length;
-    const lost = rows.filter((r) => r.status === "Lost").length;
-    return `${rows.length} proposals sent; ${won} won, ${lost} lost and ${rows.length - won - lost} still undecided.`;
+    const byStatus = new Map<string, number>();
+    rows.forEach((r) => byStatus.set(r.status, (byStatus.get(r.status) ?? 0) + 1));
+    const statuses = [...byStatus.entries()].map(([k, v]) => `${k} ${v}`).join(", ");
+    const value = rows.reduce((sum, r) => sum + (r.proposalValue ?? 0), 0);
+    return `${rows.length} proposals sent (${statuses}) worth R${value.toLocaleString("en-ZA")}.`;
   }
   const rows = report.newBusiness.newBusiness;
   if (rows.length === 0) return "";
@@ -338,7 +395,11 @@ export function generateBdSectionCommentary(report: BdReport, section: BdSection
 
 /** Fills empty commentary on registers that hold rows. A manager's edit is
  *  marked generated:false and is never overwritten by this helper. */
-export function withGeneratedCommentary(report: BdReport): BdReport {
+export function withGeneratedCommentary(
+  report: BdReport,
+  config: BdConfig = DEFAULT_BD_CONFIG,
+  today: Date = new Date()
+): BdReport {
   const next: BdReport = { ...report };
   for (const section of BD_SECTION_KEYS) {
     const data = next[section] as unknown as BdSectionEnvelope & Record<string, unknown>;
@@ -347,10 +408,21 @@ export function withGeneratedCommentary(report: BdReport): BdReport {
     // Only an empty box is filled. Once a manager has typed (or regenerated)
     // text, it is left alone even if the generated flag is false.
     if (data.commentary.trim() !== "") continue;
-    data.commentary = generateBdSectionCommentary(next, section);
+    data.commentary = generateBdSectionCommentary(next, section, config, today);
     data.commentaryGenerated = true;
   }
   return next;
+}
+
+/** All four section commentaries in one place, under their section names.
+ *  Empty sections are skipped rather than shown as blank headings. */
+export function combineBdCommentary(report: BdReport): string {
+  return BD_SECTION_KEYS.map((section) => {
+    const text = report[section].commentary.trim();
+    return text ? `${BD_SECTION_LABELS[section]}: ${text}` : "";
+  })
+    .filter(Boolean)
+    .join("\n");
 }
 
 export interface SkippedBdKpi {

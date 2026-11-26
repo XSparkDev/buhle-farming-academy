@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useDataStore } from "../../../data/DataStoreContext";
 import { getOpenBdCycle } from "../../../data/cycleEngine";
-import { previewBdStatus } from "../../../data/businessDevelopmentEngine";
+import { combineBdCommentary, previewBdStatus } from "../../../data/businessDevelopmentEngine";
 import { formatValue } from "../../../data/kpiEngine";
 import { KpiFigure } from "../KpiFigure";
 import { StatusBadge } from "../../kpi/StatusBadge";
@@ -157,6 +157,17 @@ export function BdHealthSummary() {
         Every figure above is calculated from a Business Development register. Rates with no approved target report
         "threshold not set" rather than a colour, because no Board-approved win-rate or turnaround target exists yet.
       </p>
+
+      <div className="card-surface rounded-3xl border border-ink/10 p-5 shadow-sm">
+        <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft/50">Combined commentary</p>
+        {report && combineBdCommentary(report) ? (
+          <p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed text-ink-soft/70">
+            {combineBdCommentary(report)}
+          </p>
+        ) : (
+          <p className="mt-2 text-xs text-ink-soft/50">Nothing written yet.</p>
+        )}
+      </div>
     </section>
   );
 }

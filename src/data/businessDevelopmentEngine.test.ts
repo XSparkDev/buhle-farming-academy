@@ -2,12 +2,15 @@ import { describe, expect, it } from "vitest";
 import {
   bdKpisNeedingExplanation,
   carryProposalForward,
+  combineBdCommentary,
   computeBdKpis,
   deriveClientList,
   expectedReports,
   generateBdSectionCommentary,
+  leadAttention,
   leadToProject,
   previewBdStatus,
+  projectToLead,
   summariseOpportunities,
   withGeneratedCommentary,
 } from "./businessDevelopmentEngine";
@@ -228,18 +231,60 @@ describe("Business Development cross-register actions", () => {
     expect(carried.project.stage).toBe("Awaiting funding");
   });
 
-  it("generates a short commentary from rows but respects a manager's edit", () => {
+  it("warns on Meeting 3 with New or Contacted, but never blocks submission", () => {
     const draft = createDemoBdDraft();
-    const generated = generateBdSectionCommentary(draft, "leads");
-    expect(generated).toMatch(/6 leads recorded/);
-    expect(generated).toMatch(/Converted/);
+    const stuck = { ...draft.leads.leads[0], nextAction: "Meeting 3", status: "Contacted" };
+    expect(leadAttention(stuck)).toBe("Third meeting reached and the lead has not progressed. Consider changing approach.");
+    expect(leadAttention({ ...stuck, status: "Converted" })).toBeNull();
 
-    const filled = withGeneratedCommentary(draft);
+    draft.leads.leads[0] = stuck;
+    expect(validateBdReport(draft, { config: DEFAULT_BD_CONFIG, today: TODAY }).valid).toBe(true);
+  });
+
+  it("summarises sources, next actions and leads needing a change of approach", () => {
+    const draft = createDemoBdDraft();
+    draft.leads.leads[0] = { ...draft.leads.leads[0], source: "Referral", nextAction: "Meeting 1" };
+    draft.leads.leads[1] = { ...draft.leads.leads[1], nextAction: "Meeting 3", status: "Contacted" };
+    const generated = generateBdSectionCommentary(draft, "leads", DEFAULT_BD_CONFIG, TODAY_FIXED);
+    expect(generated).toMatch(/6 leads recorded/);
+    expect(generated).toMatch(/1 from Referral/);
+    expect(generated).toMatch(/1 x Meeting 1/);
+    expect(generated).toMatch(/1 lead needs a change of approach/);
+  });
+
+  it("returns an over-funding project to Leads with the client and value carried over", () => {
+    const draft = createDemoBdDraft();
+    const project = draft.opportunities.opportunities.find((o) => o.stage === "Awaiting funding")!;
+    const lead = projectToLead(project, DEFAULT_BD_CONFIG, TODAY_FIXED);
+    expect(lead.organisation).toBe(project.client);
+    expect(lead.estimatedValue).toBe(project.estimatedValue);
+    expect(lead.source).toBe("Existing client");
+    expect(lead.status).toBe(DEFAULT_BD_CONFIG.leadStatuses[0]);
+    expect(lead.notes).toMatch(project.opportunityName);
+  });
+
+  it("generates commentary from rows but respects a manager's edit", () => {
+    const draft = createDemoBdDraft();
+    const generated = generateBdSectionCommentary(draft, "leads", DEFAULT_BD_CONFIG, TODAY_FIXED);
+    expect(generated).toMatch(/6 leads recorded/);
+    expect(generated).toMatch(/converted/);
+
+    const filled = withGeneratedCommentary(draft, DEFAULT_BD_CONFIG, TODAY_FIXED);
     expect(filled.leads.commentary).toBe(generated);
     expect(filled.leads.commentaryGenerated).toBe(true);
 
     const edited = { ...draft, leads: { ...draft.leads, commentary: "Manager's note", commentaryGenerated: false } };
-    expect(withGeneratedCommentary(edited).leads.commentary).toBe("Manager's note");
+    expect(withGeneratedCommentary(edited, DEFAULT_BD_CONFIG, TODAY_FIXED).leads.commentary).toBe("Manager's note");
+  });
+
+  it("combines section commentaries under their names and tolerates empty sections", () => {
+    const draft = withGeneratedCommentary(createDemoBdDraft(), DEFAULT_BD_CONFIG, TODAY_FIXED);
+    draft.proposals.commentary = "";
+    const combined = combineBdCommentary(draft);
+    expect(combined).toMatch(/^Leads:/);
+    expect(combined).toMatch(/Active Projects:/);
+    expect(combined).not.toMatch(/Proposals:/);
+    expect(combined).toMatch(/New Business:/);
   });
 });
 

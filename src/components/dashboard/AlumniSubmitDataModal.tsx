@@ -4,7 +4,7 @@ import { StatusBadge } from "../kpi/StatusBadge";
 import { useDataStore } from "../../data/DataStoreContext";
 import { useAuth } from "../../auth/AuthContext";
 import { useToast } from "../common/ToastContext";
-import { computeNextDueDate, getEffectiveStatus, getOpenAlumniCycle } from "../../data/cycleEngine";
+import { computeNextDueDate, getOpenAlumniCycle } from "../../data/cycleEngine";
 import { createBlankAlumniReport } from "../../data/alumniSeed";
 import {
   alumniItemsNeedingExplanation,
@@ -139,13 +139,12 @@ export function AlumniSubmitDataModal({ open, onClose }: { open: boolean; onClos
   const toast = useToast();
 
   const cycle = useMemo(() => getOpenAlumniCycle(cycles), [cycles]);
-  const canOverrideDate = user?.role === "admin" || user?.role === "executive";
   const [report, setReport] = useState<AlumniReport | null>(null);
   const [step, setStep] = useState<Step>("cohort");
   const [showReview, setShowReview] = useState(false);
   const [issues, setIssues] = useState<AlumniValidationIssue[]>([]);
   const [attention, setAttention] = useState<AlumniValidationIssue[]>([]);
-  const [nextDateOverride, setNextDateOverride] = useState<string | null>(null);
+  const [nextDateOverride] = useState<string | null>(null);
   const [done, setDone] = useState<{ nextDueDate?: string; nextPeriod?: string; warnings: number } | null>(null);
 
   const working = useMemo(() => {
@@ -310,8 +309,6 @@ export function AlumniSubmitDataModal({ open, onClose }: { open: boolean; onClos
       </Modal>
     );
   }
-
-  const cycleStatus = getEffectiveStatus(cycle);
   const cohortSummary = summariseCohort(working, alumniConfig);
   const orderedSteps: Step[] = ["cohort", ...ALUMNI_SECTION_KEYS];
 
@@ -321,41 +318,12 @@ export function AlumniSubmitDataModal({ open, onClose }: { open: boolean; onClos
       onClose={handleClose}
       size="xl"
       title="Alumni Tracer Study Submission"
-      subtitle="Recorded to this demo session only - no backend is connected yet."
+      subtitle={`Reporting period: ${working.reportingPeriod} - demo only`}
     >
       {done ? (
         <SuccessPanel done={done} period={working.reportingPeriod} onClose={handleClose} />
       ) : (
         <div className="flex flex-col gap-5">
-          <div className="grid grid-cols-2 gap-3 rounded-2xl bg-ink/[0.04] p-4 lg:grid-cols-5">
-            <HeaderField label="Reporting period" value={working.reportingPeriod} />
-            <HeaderField label="Submission due" value={new Date(cycle.dueDate).toLocaleDateString("en-ZA")} />
-            <HeaderField label="Next submission" value={new Date(effectiveNextDate).toLocaleDateString("en-ZA")} />
-            <HeaderField label="Frequency" value={working.frequency} />
-            <div>
-              <div className="text-[11px] uppercase tracking-wide text-ink-soft/40">Submission status</div>
-              <div className="mt-0.5">
-                <StatusBadge
-                  status={cycleStatus === "Overdue" ? "red" : cycleStatus === "In Progress" ? "amber" : "green"}
-                  compact
-                />
-                <span className="ml-1.5 text-sm font-semibold text-ink">{cycleStatus}</span>
-              </div>
-            </div>
-            {canOverrideDate && (
-              <label className="col-span-2 flex flex-col gap-1 lg:col-span-5">
-                <span className="text-[11px] uppercase tracking-wide text-ink-soft/40">
-                  Override next submission date (optional)
-                </span>
-                <input
-                  type="date"
-                  value={effectiveNextDate}
-                  onChange={(e) => setNextDateOverride(e.target.value)}
-                  className="w-full max-w-[220px] rounded-full border border-ink/10 bg-white px-3 py-1.5 text-xs text-ink"
-                />
-              </label>
-            )}
-          </div>
 
           {issues.length > 0 && (
             <IssuePanel
@@ -628,14 +596,6 @@ function countWarnings(
   return fromKpis + attentionCount;
 }
 
-function HeaderField({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <div className="text-[11px] uppercase tracking-wide text-ink-soft/40">{label}</div>
-      <div className="mt-0.5 text-sm font-semibold text-ink">{value}</div>
-    </div>
-  );
-}
 
 function IssuePanel({
   issues,

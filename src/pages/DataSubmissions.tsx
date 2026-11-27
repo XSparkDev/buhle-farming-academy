@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useDataStore } from "../data/DataStoreContext";
+import { useAuth } from "../auth/AuthContext";
 import { cycleBadgeStyle, cycleStatusMeaning, daysUntilDue, getEffectiveStatus } from "../data/cycleEngine";
 import { SelectChevron } from "../components/common/SelectChevron";
 import { departmentDisplayName } from "../data/masterData";
@@ -18,7 +19,9 @@ const STATUS_ORDER: CycleStatus[] = [
 ];
 
 export function DataSubmissions() {
-  const { cycles: allCycles } = useDataStore();
+  const { cycles: allCycles, overrideCycleDueDate } = useDataStore();
+  const { user } = useAuth();
+  const canOverride = user?.role === "admin" || user?.role === "executive";
   const [department, setDepartment] = useState<Department | "all">("all");
   const departments = useMemo(
     () => Array.from(new Set(allCycles.map((c) => c.department))) as Department[],
@@ -81,6 +84,7 @@ export function DataSubmissions() {
               <th className="px-4 py-2.5 font-medium">Submitted by</th>
               <th className="px-4 py-2.5 font-medium">Progress</th>
               <th className="px-4 py-2.5 font-medium">Status</th>
+              {canOverride && <th className="px-4 py-2.5 font-medium">Admin action</th>}
             </tr>
           </thead>
           <tbody>
@@ -123,6 +127,20 @@ export function DataSubmissions() {
                       {status}
                     </span>
                   </td>
+                  {canOverride && (
+                    <td className="px-4 py-3">
+                      <label className="flex flex-col gap-1">
+                        <span className="text-[11px] text-ink-soft/50">Change next submission date</span>
+                        <input
+                          type="date"
+                          aria-label={`Change next submission date for ${c.dataset}`}
+                          value={c.dueDate}
+                          onChange={(e) => e.target.value && overrideCycleDueDate(c.cycleId, e.target.value)}
+                          className="rounded-full border border-ink/10 bg-white px-2 py-1 text-xs"
+                        />
+                      </label>
+                    </td>
+                  )}
                 </tr>
               );
             })}

@@ -59,7 +59,6 @@ export function HrSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
   const { kpis, cycles, hrReports, hrConfig, saveHrDraft, submitHrReport } = useDataStore();
   const { user } = useAuth();
   const toast = useToast();
-  const canOverrideDate = user?.role === "admin" || user?.role === "executive";
 
   // The cycle this submission fulfils: the soonest-due HR cycle that has not
   // been closed out, using the same cycle engine the dashboard reads.
@@ -147,7 +146,7 @@ export function HrSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
   const progressPct = Math.round((completedCount / HR_SECTION_KEYS.length) * 100);
 
   const nextDueDate = useMemo(() => (cycle ? computeNextDueDate(cycle) : ""), [cycle]);
-  const [nextDateOverride, setNextDateOverride] = useState<string | null>(null);
+  const [nextDateOverride] = useState<string | null>(null);
   const effectiveNextDate = nextDateOverride ?? nextDueDate;
 
   const notes = useMemo(() => (working ? hrDataNotes(working) : []), [working]);
@@ -225,47 +224,19 @@ export function HrSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
     );
   }
 
-  const cycleStatus = getEffectiveStatus(cycle);
-
   return (
     <Modal
       open={open}
       onClose={handleClose}
       size="xl"
       title="HR Data Submission"
-      subtitle="Recorded to this demo session only - no backend is connected yet."
+      subtitle={`Reporting period: ${working.reportingPeriod} - demo only`}
     >
       {done ? (
         <SuccessPanel done={done} onClose={handleClose} />
       ) : (
         <div className="flex flex-col gap-5">
           {/* Cycle header - what period, when due, when next (Sections 2, 21) */}
-          <div className="grid grid-cols-2 gap-3 rounded-2xl bg-ink/[0.04] p-4 lg:grid-cols-5">
-            <HeaderField label="Reporting period" value={working.reportingPeriod} />
-            <HeaderField label="Submission due" value={new Date(cycle.dueDate).toLocaleDateString("en-ZA")} />
-            <HeaderField label="Next submission" value={new Date(effectiveNextDate).toLocaleDateString("en-ZA")} />
-            <HeaderField label="Frequency" value={working.frequency} />
-            <div>
-              <div className="text-[11px] uppercase tracking-wide text-ink-soft/40">Submission status</div>
-              <div className="mt-0.5">
-                <StatusBadge status={cycleStatus === "Overdue" ? "red" : cycleStatus === "In Progress" ? "amber" : "green"} compact />
-                <span className="ml-1.5 text-sm font-semibold text-ink">{cycleStatus}</span>
-              </div>
-            </div>
-            {canOverrideDate && (
-              <label className="col-span-2 flex flex-col gap-1 lg:col-span-5">
-                <span className="text-[11px] uppercase tracking-wide text-ink-soft/40">
-                  Override next submission date (optional)
-                </span>
-                <input
-                  type="date"
-                  value={effectiveNextDate}
-                  onChange={(e) => setNextDateOverride(e.target.value)}
-                  className="w-full max-w-[220px] rounded-full border border-ink/10 bg-white px-3 py-1.5 text-xs text-ink"
-                />
-              </label>
-            )}
-          </div>
 
           {/* Progress + section strip (Section 3) */}
           <div>
@@ -423,14 +394,6 @@ export function HrSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
 // Sub-panels
 // ---------------------------------------------------------------------------
 
-function HeaderField({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <div className="text-[11px] uppercase tracking-wide text-ink-soft/40">{label}</div>
-      <div className="text-sm font-semibold text-ink">{value}</div>
-    </div>
-  );
-}
 
 /** Section 18: refuse the submission and say exactly what is missing. */
 function IssuePanel({

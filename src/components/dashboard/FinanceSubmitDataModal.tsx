@@ -4,7 +4,7 @@ import { StatusBadge } from "../kpi/StatusBadge";
 import { useDataStore, type DataStoreValue } from "../../data/DataStoreContext";
 import { useAuth } from "../../auth/AuthContext";
 import { useToast } from "../common/ToastContext";
-import { computeNextDueDate, getEffectiveStatus, getOpenFinanceCycle } from "../../data/cycleEngine";
+import { computeNextDueDate, getOpenFinanceCycle } from "../../data/cycleEngine";
 import { getStatusForValue } from "../../data/kpiEngine";
 import { createBlankFinanceReport } from "../../data/financeSeed";
 import { FINANCE_KPI_IDS, computeFinanceKpis, formatCurrency, kpisNeedingExplanation } from "../../data/financeEngine";
@@ -122,7 +122,6 @@ export function FinanceSubmitDataModal({ open, onClose }: { open: boolean; onClo
     useDataStore();
   const { user } = useAuth();
   const toast = useToast();
-  const canOverrideDate = user?.role === "admin" || user?.role === "executive";
 
   // The cycle this submission fulfils: the soonest-due open Finance cycle, using
   // the same cycle engine the dashboard reads.
@@ -208,7 +207,7 @@ export function FinanceSubmitDataModal({ open, onClose }: { open: boolean; onClo
   const progressPct = Math.round((completedCount / FINANCE_SECTION_KEYS.length) * 100);
 
   const nextDueDate = useMemo(() => (cycle ? computeNextDueDate(cycle) : ""), [cycle]);
-  const [nextDateOverride, setNextDateOverride] = useState<string | null>(null);
+  const [nextDateOverride] = useState<string | null>(null);
   const effectiveNextDate = nextDateOverride ?? nextDueDate;
 
   const notes = useMemo(() => (working ? financeDataNotes(working, financeConfig) : []), [working, financeConfig]);
@@ -304,8 +303,6 @@ export function FinanceSubmitDataModal({ open, onClose }: { open: boolean; onClo
       </Modal>
     );
   }
-
-  const cycleStatus = getEffectiveStatus(cycle);
   // Type guard rather than a boolean, so the footer navigation can index into
   // FINANCE_SECTION_KEYS without casting `step` back from Step.
   const isSectionStep = (candidate: Step): candidate is FinanceSectionKey =>
@@ -317,42 +314,13 @@ export function FinanceSubmitDataModal({ open, onClose }: { open: boolean; onClo
       onClose={handleClose}
       size="xl"
       title="Finance Data Submission"
-      subtitle="Recorded to this demo session only - no backend is connected yet."
+      subtitle={`Reporting period: ${working.reportingPeriod} - demo only`}
     >
       {done ? (
         <SuccessPanel done={done} onClose={handleClose} />
       ) : (
         <div className="flex flex-col gap-5">
           {/* Cycle header - what period, when due, when next (Sections 2, 4) */}
-          <div className="grid grid-cols-2 gap-3 rounded-2xl bg-ink/[0.04] p-4 lg:grid-cols-5">
-            <HeaderField label="Reporting period" value={working.reportingPeriod} />
-            <HeaderField label="Submission due" value={new Date(cycle.dueDate).toLocaleDateString("en-ZA")} />
-            <HeaderField label="Next submission" value={new Date(effectiveNextDate).toLocaleDateString("en-ZA")} />
-            <HeaderField label="Frequency" value={working.frequency} />
-            <div>
-              <div className="text-[11px] uppercase tracking-wide text-ink-soft/40">Submission status</div>
-              <div className="mt-0.5">
-                <StatusBadge
-                  status={cycleStatus === "Overdue" ? "red" : cycleStatus === "In Progress" ? "amber" : "green"}
-                  compact
-                />
-                <span className="ml-1.5 text-sm font-semibold text-ink">{cycleStatus}</span>
-              </div>
-            </div>
-            {canOverrideDate && (
-              <label className="col-span-2 flex flex-col gap-1 lg:col-span-5">
-                <span className="text-[11px] uppercase tracking-wide text-ink-soft/40">
-                  Override next submission date (optional)
-                </span>
-                <input
-                  type="date"
-                  value={effectiveNextDate}
-                  onChange={(e) => setNextDateOverride(e.target.value)}
-                  className="w-full max-w-[220px] rounded-full border border-ink/10 bg-white px-3 py-1.5 text-xs text-ink"
-                />
-              </label>
-            )}
-          </div>
 
           {/* Progress + section strip (Section 5) */}
           <div>
@@ -614,14 +582,6 @@ function sectionHasRows(report: FinanceReport, key: FinanceSectionKey): boolean 
 // Sub-panels
 // ---------------------------------------------------------------------------
 
-function HeaderField({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <div className="text-[11px] uppercase tracking-wide text-ink-soft/40">{label}</div>
-      <div className="text-sm font-semibold text-ink">{value}</div>
-    </div>
-  );
-}
 
 /** Section 25: refuse the submission and say exactly what is missing. */
 function IssuePanel({

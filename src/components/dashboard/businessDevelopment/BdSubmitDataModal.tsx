@@ -7,7 +7,7 @@ import { StatusBadge } from "../../kpi/StatusBadge";
 import { useDataStore } from "../../../data/DataStoreContext";
 import { useAuth } from "../../../auth/AuthContext";
 import { useToast } from "../../common/ToastContext";
-import { computeNextDueDate, getEffectiveStatus, getOpenBdCycle } from "../../../data/cycleEngine";
+import { computeNextDueDate, getOpenBdCycle } from "../../../data/cycleEngine";
 import { createBlankBdReport } from "../../../data/businessDevelopmentSeed";
 import {
   BD_SECTION_KPIS,
@@ -72,13 +72,11 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
   const toast = useToast();
 
   const cycle = useMemo(() => getOpenBdCycle(cycles), [cycles]);
-  const canOverrideDate =
-    user?.role === "admin" || user?.role === "executive" || user?.role === "business_development_marketing";
   const [report, setReport] = useState<BdReport | null>(null);
   const [step, setStep] = useState<Step>("leads");
   const [showReview, setShowReview] = useState(false);
   const [issues, setIssues] = useState<BdValidationIssue[]>([]);
-  const [nextDateOverride, setNextDateOverride] = useState<string | null>(null);
+  const [nextDateOverride] = useState<string | null>(null);
   const [done, setDone] = useState<{ nextDueDate?: string; nextPeriod?: string; warnings: number } | null>(null);
   const [leadEdit, setLeadEdit] = useState<LeadEditState | null>(null);
   const [confirmClose, setConfirmClose] = useState(false);
@@ -249,8 +247,6 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
       </Modal>
     );
   }
-
-  const cycleStatus = getEffectiveStatus(cycle);
   const isSectionStep = (candidate: Step): candidate is BdSectionKey =>
     (BD_SECTION_KEYS as readonly string[]).includes(candidate);
   const stepIndex = isSectionStep(step) ? BD_SECTION_KEYS.indexOf(step) : -1;
@@ -262,42 +258,13 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
       onClose={requestClose}
       size="xl"
       title="Business Development Data Submission"
-      subtitle="Recorded to this demo session only - no backend is connected yet."
+      subtitle={`Reporting period: ${working.reportingPeriod} - demo only`}
     >
       {done ? (
         <SuccessPanel done={done} period={working.reportingPeriod} onClose={handleClose} />
       ) : (
         <div className="flex flex-col gap-5">
           <HowItWorksPanel area="bd" />
-          <div className="grid grid-cols-2 gap-3 rounded-2xl bg-ink/[0.04] p-4 lg:grid-cols-5">
-            <HeaderField label="Reporting period" value={working.reportingPeriod} />
-            <HeaderField label="Submission due" value={new Date(cycle.dueDate).toLocaleDateString("en-ZA")} />
-            <HeaderField label="Next submission" value={new Date(effectiveNextDate).toLocaleDateString("en-ZA")} />
-            <HeaderField label="Frequency" value={bdConfig.reportingFrequency} />
-            <div>
-              <div className="text-[11px] uppercase tracking-wide text-ink-soft/40">Submission status</div>
-              <div className="mt-0.5">
-                <StatusBadge
-                  status={cycleStatus === "Overdue" ? "red" : cycleStatus === "In Progress" ? "amber" : "green"}
-                  compact
-                />
-                <span className="ml-1.5 text-sm font-semibold text-ink">{cycleStatus}</span>
-              </div>
-            </div>
-            {canOverrideDate && (
-              <label className="col-span-2 flex flex-col gap-1 lg:col-span-5">
-                <span className="text-[11px] uppercase tracking-wide text-ink-soft/40">
-                  Override next submission date (optional)
-                </span>
-                <input
-                  type="date"
-                  value={effectiveNextDate}
-                  onChange={(e) => setNextDateOverride(e.target.value)}
-                  className="w-full max-w-[220px] rounded-full border border-ink/10 bg-white px-3 py-1.5 text-xs text-ink"
-                />
-              </label>
-            )}
-          </div>
 
           <div>
             <div className="mb-2 flex items-center justify-between">
@@ -528,14 +495,6 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
   );
 }
 
-function HeaderField({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <div className="text-[11px] uppercase tracking-wide text-ink-soft/40">{label}</div>
-      <div className="mt-0.5 text-sm font-semibold text-ink">{value}</div>
-    </div>
-  );
-}
 
 function IssuePanel({
   issues,

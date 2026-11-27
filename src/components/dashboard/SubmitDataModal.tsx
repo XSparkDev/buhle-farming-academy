@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import type { Department } from "../../types";
 import { Modal } from "../common/Modal";
 import { SelectChevron } from "../common/SelectChevron";
@@ -6,7 +6,8 @@ import { StatusBadge } from "../kpi/StatusBadge";
 import { useDataStore } from "../../data/DataStoreContext";
 import { useAuth } from "../../auth/AuthContext";
 import { useToast } from "../common/ToastContext";
-import { computeNextDueDate, getEffectiveStatus } from "../../data/cycleEngine";
+import { getEffectiveStatus } from "../../data/cycleEngine";
+
 import { formatTarget, getStatusForValue } from "../../data/kpiEngine";
 import { departmentDisplayName } from "../../data/masterData";
 
@@ -30,7 +31,6 @@ export function SubmitDataModal({
   const { kpis, cycles, submitKpiValues, submitCycle } = useDataStore();
   const { user } = useAuth();
   const toast = useToast();
-  const canOverrideDate = user?.role === "admin" || user?.role === "executive";
 
   const deptKpis = kpis.filter((k) => k.department === department);
   const openCycles = cycles
@@ -53,12 +53,7 @@ export function SubmitDataModal({
     nextDate?: string;
   } | null>(null);
 
-  const calculatedNextDate = useMemo(
-    () => (selectedCycle ? computeNextDueDate(selectedCycle) : ""),
-    [selectedCycle]
-  );
-  const [nextDateOverride, setNextDateOverride] = useState<string | null>(null);
-  const effectiveNextDate = nextDateOverride ?? calculatedNextDate;
+  const [nextDateOverride] = useState<string | null>(null);
 
   // Section 52/53: the one EWS indicator relevant to this department/dataset,
   // evaluated live from what's currently typed - not a generic list of every
@@ -100,7 +95,6 @@ export function SubmitDataModal({
       pendingSubmission.current = null;
     }
     setSubmitted(false);
-    setNextDateOverride(null);
     onClose();
   }
 
@@ -109,7 +103,7 @@ export function SubmitDataModal({
       open={open}
       onClose={handleClose}
       title={`Submit ${departmentDisplayName(department)} Data`}
-      subtitle="Recorded to this demo session only - no backend is connected yet."
+      subtitle={`Reporting period: ${selectedCycle?.reportingPeriod ?? "not stated"} - demo only`}
     >
       {submitted ? (
         <div className="flex flex-col items-center gap-3 py-6 text-center">
@@ -130,38 +124,6 @@ export function SubmitDataModal({
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          {selectedCycle && (
-            <div className="grid grid-cols-2 gap-3 rounded-2xl bg-ink/[0.04] p-4">
-              <MiniField label="Reporting period" value={selectedCycle.reportingPeriod} />
-              <MiniField
-                label="Next submission"
-                value={
-                  <div className="flex items-center gap-1.5">
-                    <span>{new Date(effectiveNextDate).toLocaleDateString("en-ZA")}</span>
-                    {nextDateOverride && (
-                      <span className="rounded-full bg-butter/40 px-1.5 py-0.5 text-[9px] font-semibold text-ink">
-                        overridden
-                      </span>
-                    )}
-                  </div>
-                }
-              />
-              {canOverrideDate && (
-                <label className="col-span-2 flex flex-col gap-1">
-                  <span className="text-[11px] uppercase tracking-wide text-ink-soft/40">
-                    Override next submission date (optional)
-                  </span>
-                  <input
-                    type="date"
-                    value={nextDateOverride ?? calculatedNextDate}
-                    onChange={(e) => setNextDateOverride(e.target.value)}
-                    className="rounded-full border border-ink/10 bg-white px-3 py-1.5 text-xs text-ink"
-                  />
-                </label>
-              )}
-            </div>
-          )}
-
           {openCycles.length > 0 && (
             <label className="flex flex-col gap-1">
               <span className="text-xs font-medium text-ink-soft/60">This submission fulfils</span>
@@ -262,11 +224,3 @@ export function SubmitDataModal({
   );
 }
 
-function MiniField({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <div>
-      <div className="text-[11px] uppercase tracking-wide text-ink-soft/40">{label}</div>
-      <div className="text-sm font-semibold text-ink">{value}</div>
-    </div>
-  );
-}

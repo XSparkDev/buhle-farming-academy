@@ -1,4 +1,5 @@
 /** Small inline-SVG/div infographics. Every visual has a text alternative. */
+import { progressTone, type ProgressKind } from "./progressTone";
 
 export function FunnelChart({ steps }: { steps: { label: string; value: number }[] }) {
   const max = Math.max(1, ...steps.map((s) => s.value));
@@ -43,7 +44,7 @@ export function BarList({ items, title }: { items: { label: string; value: numbe
 
 export function DonutChart({ slices, title }: { slices: { label: string; value: number; colour?: string }[]; title: string }) {
   const total = slices.reduce((sum, s) => sum + s.value, 0);
-  const colours = ["#f4c744", "#2f2b22", "#8fa6a0", "#d98a6a", "#b9b1a2"];
+  const colours = ["#f4c744", "#2f2b22", "#8fa6a0", "#d98a6a", "#b9b1a2", "#6d8f5a", "#7c6aa6", "#c75d6c"];
   const offsets: number[] = [];
   let running = 0;
   slices.forEach((slice) => {
@@ -80,28 +81,35 @@ export function DonutChart({ slices, title }: { slices: { label: string; value: 
   );
 }
 
+const PROGRESS_COLOURS = { red: "bg-rose-500", orange: "bg-orange-500", green: "bg-emerald-600", neutral: "bg-ink/30" };
+
 /** Value against target, with a labelled percentage and colour rule. */
 export function ProgressBar({
   value,
   target,
   label,
+  kind,
 }: {
   value: number;
   target: number;
   label: string;
+  kind: ProgressKind;
 }) {
   const pct = target > 0 ? (value / target) * 100 : 0;
-  const tone = pct < 50 ? "bg-ink/30" : pct < 100 ? "bg-butter-dark" : "bg-emerald-600";
+  const tone = progressTone(kind, pct);
+  // Rounded away from the next colour, so the figure and the colour agree: a
+  // small overspend reads 101%, not 100%.
+  const shown = pct > 100 ? Math.ceil(pct) : Math.floor(pct);
   return (
-    <div role="img" aria-label={`${label}: ${value} of ${target}, ${Math.round(pct)} percent`} className="flex flex-col gap-1">
+    <div role="img" data-tone={tone} aria-label={`${label}: ${value} of ${target}, ${shown} percent`} className="flex flex-col gap-1">
       <div className="flex justify-between text-[11px] text-ink-soft/60">
         <span>{label}</span>
-        <span className="font-semibold text-ink">{Math.round(pct)}%</span>
+        <span className="font-semibold text-ink">{shown}%</span>
       </div>
       <div className="h-2 rounded-full bg-ink/5">
-        <div className={`h-2 rounded-full ${tone}`} style={{ width: `${Math.min(100, pct)}%` }} />
+        <div className={`h-2 rounded-full ${PROGRESS_COLOURS[tone]}`} style={{ width: `${Math.min(100, pct)}%` }} />
       </div>
-      <span className="text-[10px] text-ink-soft/40">{value} of {target}</span>
+      {kind !== "time" && <span className="text-[10px] text-ink-soft/40">{value} of {target}</span>}
     </div>
   );
 }

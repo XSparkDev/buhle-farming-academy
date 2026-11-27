@@ -60,9 +60,12 @@ export function RecordBlock<T extends { id: string }>({
   readOnly,
   actions,
   children,
+  card,
   createdAt,
   updatedAt,
 }: {
+  /** Shown under the header whether the record is open or closed. */
+  card?: ReactNode;
   row: T;
   index: number;
   /** Names the record's buttons. Taken from the first column when not given. */
@@ -151,6 +154,7 @@ export function RecordBlock<T extends { id: string }>({
           <PencilIcon />
         </button>
       </div>
+      {card}
       {expanded && !editing && (
         <div className="grid grid-cols-2 gap-x-6 gap-y-5 border-t border-ink/5 px-5 py-4 sm:grid-cols-3 lg:grid-cols-4">
           {summaryColumns.filter((column) => column.key !== "createdAt").map((column) => (

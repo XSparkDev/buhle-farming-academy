@@ -4,7 +4,6 @@ import {
   type EnquiryChannel,
   type EnquiryOutcome,
   type EnquiryStatus,
-  type LeadSource,
   type MarketingConfig,
   type MarketingReport,
   type MarketingSectionKey,
@@ -326,99 +325,6 @@ function validateCampaigns(report: MarketingReport, options: ValidateMarketingOp
 }
 
 // ---------------------------------------------------------------------------
-// Lead generation
-// ---------------------------------------------------------------------------
-
-function validateLeads(report: MarketingReport, options: ValidateMarketingOptions): MarketingValidationIssue[] {
-  const issues: MarketingValidationIssue[] = [];
-  const { leadSources } = options.config;
-
-  report.leads.records.forEach((r, i) => {
-    const n = i + 1;
-    if (isBlank(r.source)) issues.push(missing("leads", `Lead source ${n} - Source`));
-    else if (leadSources.length > 0 && !leadSources.includes(r.source as LeadSource)) {
-      issues.push(notApproved("leads", `Lead source ${n} - Source`, r.source));
-    }
-    if (isBlank(r.period)) issues.push(missing("leads", `Lead source ${n} - Period`));
-
-    if (r.leadsGenerated === null) issues.push(missing("leads", `Lead source ${n} - Leads generated`));
-    if (isNegative(r.leadsGenerated)) {
-      issues.push(inconsistent("leads", `Lead source ${n} - Leads generated`, "Leads generated cannot be negative"));
-    }
-    if (isNegative(r.leadsQualified)) {
-      issues.push(inconsistent("leads", `Lead source ${n} - Leads qualified`, "Leads qualified cannot be negative"));
-    }
-    if (isNegative(r.leadsConverted)) {
-      issues.push(inconsistent("leads", `Lead source ${n} - Leads converted`, "Leads converted cannot be negative"));
-    }
-    if (isNegative(r.spend)) issues.push(inconsistent("leads", `Lead source ${n} - Spend`, "Spend cannot be negative"));
-
-    // The funnel has to run downwards. Converting more than were generated, or
-    // qualifying more than were captured, is a data-entry error that would
-    // otherwise produce a conversion rate above 100%.
-    if (
-      r.leadsGenerated !== null &&
-      r.leadsConverted !== null &&
-      r.leadsConverted > r.leadsGenerated
-    ) {
-      issues.push(
-        inconsistent(
-          "leads",
-          `Lead source ${n} - Leads converted`,
-          `${r.leadsConverted} converted from ${r.leadsGenerated} generated, which would be a conversion rate above 100%`
-        )
-      );
-    }
-    if (
-      r.leadsGenerated !== null &&
-      r.leadsQualified !== null &&
-      r.leadsQualified > r.leadsGenerated
-    ) {
-      issues.push(
-        inconsistent(
-          "leads",
-          `Lead source ${n} - Leads qualified`,
-          `${r.leadsQualified} qualified from ${r.leadsGenerated} generated, which would be a qualification rate above 100%`
-        )
-      );
-    }
-    if (
-      r.leadsQualified !== null &&
-      r.leadsConverted !== null &&
-      r.leadsConverted > r.leadsQualified
-    ) {
-      issues.push(
-        inconsistent(
-          "leads",
-          `Lead source ${n} - Leads converted`,
-          `${r.leadsConverted} converted from only ${r.leadsQualified} qualified. Leads cannot convert without being qualified first.`
-        )
-      );
-    }
-  });
-
-  // One row per source per period: two rows for the same source and period would
-  // be added together and produce a source total that matches no report.
-  const seen = new Map<string, number>();
-  report.leads.records.forEach((r, i) => {
-    if (!r.source || !r.period) return;
-    const key = `${r.source}|${r.period}`.toLowerCase();
-    if (seen.has(key)) {
-      issues.push(
-        inconsistent(
-          "leads",
-          `Lead source ${i + 1} - Source`,
-          `${r.source} already has a row for ${r.period}. Add the new figures to the existing row rather than starting a second one.`
-        )
-      );
-    }
-    seen.set(key, i + 1);
-  });
-
-  return issues;
-}
-
-// ---------------------------------------------------------------------------
 // Partnerships
 // ---------------------------------------------------------------------------
 
@@ -648,22 +554,6 @@ function validateCrossSection(report: MarketingReport): MarketingValidationIssue
     );
   }
 
-  // Marketing's own conversion rate and the lead register's conversion rate must
-  // come from the same population. If the enquiry register reports conversions
-  // that exceed every lead the lead register knows about, one register has not
-  // been filled in.
-  const leadsGenerated = report.leads.records.reduce((s, r) => s + (r.leadsGenerated ?? 0), 0);
-  const enquiriesHeld = report.enquiries.records.filter((r) => r.outcome !== "Duplicate").length;
-  if (leadsGenerated > 0 && enquiriesHeld === 0) {
-    issues.push(
-      inconsistent(
-        "enquiries",
-        "Channel",
-        `${leadsGenerated} leads were recorded, but the enquiry register is empty. Leads and enquiries are counted separately and both registers are needed to report conversion.`
-      )
-    );
-  }
-
   // Campaign spend with no enquiry attributed to it is not an error, but it is
   // the thing a marketing review exists to find, so it is surfaced rather than
   // left to a total nobody interrogates.
@@ -697,7 +587,6 @@ const SECTION_VALIDATORS: Record<
 > = {
   enquiries: validateEnquiries,
   campaigns: validateCampaigns,
-  leads: validateLeads,
   partnerships: validatePartnerships,
   website: validateWebsite,
 };
@@ -708,8 +597,6 @@ function isNotApplicable(report: MarketingReport, key: MarketingSectionKey): boo
       return report.enquiries.notApplicable;
     case "campaigns":
       return report.campaigns.notApplicable;
-    case "leads":
-      return report.leads.notApplicable;
     case "partnerships":
       return report.partnerships.notApplicable;
     case "website":

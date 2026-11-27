@@ -19,7 +19,6 @@ import type {
   CampaignChannel,
   EnquiryChannel,
   EnquiryOutcome,
-  LeadSource,
   PartnershipType,
 } from "../types/marketing";
 import type { FarmingConfig } from "../types/farming";
@@ -897,17 +896,6 @@ export function Administration() {
               })
             }
             onRemove={(index) => removeMarketingValue("campaignChannels", marketingConfig.campaignChannels[index])}
-          />
-
-          <CategoryList
-            title="Approved lead sources"
-            description="The lead register's sources. One row per source per period, so the best and worst sources can be named from the data rather than asserted."
-            items={marketingConfig.leadSources.map((label) => ({ label }))}
-            onRename={(index, label) =>
-              updateMarketingConfig({
-                leadSources: marketingConfig.leadSources.map((c, i) => (i === index ? (label as LeadSource) : c)),
-              })
-            }
           />
 
           <CategoryList

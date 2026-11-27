@@ -8,13 +8,12 @@ import { AuthProvider } from "../../../auth/AuthContext";
 import { ToastProvider } from "../../common/ToastContext";
 import {
   blankCampaignRecord,
-  blankLeadSourceRecord,
   blankPartnershipRecord,
   blankWebsiteActivityRecord,
   createBlankMarketingReport,
   DEFAULT_MARKETING_CONFIG,
 } from "../../../data/marketingSeed";
-import { CampaignSection, LeadSection, PartnershipSection, WebsiteSection } from "./MarketingSections";
+import { CampaignSection, PartnershipSection, WebsiteSection } from "./MarketingSections";
 
 const config = DEFAULT_MARKETING_CONFIG;
 
@@ -77,41 +76,13 @@ describe("Marketing register readouts", () => {
       />
     );
 
-    const user = userEvent.setup();
-    await user.click(recordButton("Expand", 1));
+    // The bars show before any card is opened.
     expect(screen.getAllByRole("img", { name: /Reach vs target/ }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole("img", { name: /Spend vs budget/ }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole("img", { name: /Time elapsed/ }).length).toBeGreaterThan(0);
-    await user.click(recordButton("Expand", 2));
     expect(screen.getByText("Set a reach target to see a progress bar.")).toBeTruthy();
     expect(screen.getByRole("img", { name: /Campaigns by channel group/ })).toBeTruthy();
-    expect(screen.getByRole("img", { name: /Reach by channel group/ })).toBeTruthy();
-  });
-
-  it("filters compact lead records without changing the underlying register", async () => {
-    const user = userEvent.setup();
-    const report = blank();
-    report.leads.records = [
-      { ...blankLeadSourceRecord(), id: "l1", source: config.leadSources[0], period: "2026-09", leadsGenerated: 40 },
-      { ...blankLeadSourceRecord(), id: "l2", source: config.leadSources[1], period: "2026-09", leadsGenerated: 10 },
-    ];
-
-    renderSection(
-      <LeadSection
-        report={report}
-        data={report.leads}
-        onChange={() => {}}
-        kpis={[]}
-        config={config}
-        {...editProps}
-      />
-    );
-
-    expect(document.querySelectorAll("article")).toHaveLength(2);
-    await user.type(screen.getByRole("searchbox", { name: /Search source or period/ }), "Social media");
-    expect(document.querySelectorAll("article")).toHaveLength(1);
-    expect(screen.getByText("Social media")).toBeTruthy();
-    expect(report.leads.records).toHaveLength(2);
+    expect(screen.getByRole("img", { name: /Reach by channel/ })).toBeTruthy();
   });
 
   it("shows partnership status as a chip and prints the created timestamp", async () => {

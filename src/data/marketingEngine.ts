@@ -3,7 +3,6 @@ import {
   MARKETING_KPI_IDS,
   type CampaignRecord,
   type EnquiryRecord,
-  type LeadSourceRecord,
   type MarketingConfig,
   type MarketingReport,
 } from "../types/marketing";
@@ -11,7 +10,7 @@ import type { Kpi } from "../types";
 
 /**
  * ============================================================================
- * Marketing engine - derives every Marketing KPI from the five registers.
+ * Marketing engine - derives every Marketing KPI from the four registers.
  * ============================================================================
  *
  * The governing rule, the same one HR, Finance, Operations and Commercial
@@ -290,90 +289,6 @@ export function summariseCampaigns(report: MarketingReport): CampaignSummary | n
 }
 
 // ---------------------------------------------------------------------------
-// Lead generation
-// ---------------------------------------------------------------------------
-
-export interface LeadSummary {
-  /** Raw leads captured across all sources. */
-  generated: number | null;
-  qualified: number | null;
-  converted: number | null;
-  /** Converted as a share of generated, or null with no denominator. */
-  conversionRatePct: number | null;
-  /** Qualified as a share of generated. The drop between these two is where
-   *  lead quality fails, and it is invisible in the conversion rate alone. */
-  qualificationRatePct: number | null;
-  /** Rows whose converted count exceeds their generated count. */
-  inconsistent: LeadSourceRecord[];
-  bySource: {
-    source: string;
-    generated: number | null;
-    qualified: number | null;
-    converted: number | null;
-    ratePct: number | null;
-    spend: number | null;
-    costPerLead: number | null;
-  }[];
-  /** Sources producing leads, ranked by conversion rate. Only sources with both
-   *  a numerator and a denominator appear. */
-  bestSource: string | null;
-  worstSource: string | null;
-  totalSpend: number | null;
-}
-
-export function summariseLeads(report: MarketingReport): LeadSummary | null {
-  const records = report.leads.records;
-  if (records.length === 0) return null;
-
-  const sum = (key: "leadsGenerated" | "leadsQualified" | "leadsConverted") => {
-    const rows = records.filter((r) => r[key] !== null);
-    // Any row left blank makes the total partial rather than wrong.
-    return rows.length > 0 ? rows.reduce((s, r) => s + (r[key] ?? 0), 0) : null;
-  };
-
-  const generated = sum("leadsGenerated");
-  const qualified = sum("leadsQualified");
-  const converted = sum("leadsConverted");
-  const rate = (num: number | null, den: number | null) =>
-    num !== null && den !== null && den > 0 ? (num / den) * 100 : null;
-
-  const inconsistent = records.filter(
-    (r) =>
-      r.leadsConverted !== null && r.leadsGenerated !== null && r.leadsConverted > r.leadsGenerated
-  );
-
-  const bySource = records
-    .filter((r) => r.source)
-    .map((r) => ({
-      source: r.source,
-      generated: r.leadsGenerated,
-      qualified: r.leadsQualified,
-      converted: r.leadsConverted,
-      ratePct: rate(r.leadsConverted, r.leadsGenerated),
-      spend: r.spend,
-      costPerLead:
-        r.spend !== null && r.leadsGenerated !== null && r.leadsGenerated > 0 ? r.spend / r.leadsGenerated : null,
-    }))
-    .sort((a, b) => (b.generated ?? 0) - (a.generated ?? 0));
-
-  const ranked = bySource.filter((s) => s.ratePct !== null).sort((a, b) => b.ratePct! - a.ratePct!);
-  const spendRows = records.filter((r) => r.spend !== null);
-
-  return {
-    generated,
-    qualified,
-    converted,
-    conversionRatePct: rate(converted, generated),
-    qualificationRatePct: rate(qualified, generated),
-    inconsistent,
-    bySource,
-    bestSource: ranked[0]?.source ?? null,
-    worstSource: ranked.length > 1 ? ranked[ranked.length - 1].source : null,
-    totalSpend: spendRows.length > 0 ? spendRows.reduce((s, r) => s + (r.spend ?? 0), 0) : null,
-  };
-}
-
-// ---------------------------------------------------------------------------
 // Partnerships
 // ---------------------------------------------------------------------------
 
@@ -512,7 +427,6 @@ export interface SkippedMarketingKpi {
 export interface MarketingComputation {
   enquiries: EnquirySummary | null;
   campaigns: CampaignSummary | null;
-  leads: LeadSummary | null;
   partnerships: PartnershipSummary | null;
   website: WebsiteSummary | null;
   /** KPI id and value, for every figure that could be derived. */
@@ -522,11 +436,9 @@ export interface MarketingComputation {
 }
 
 /**
- * The two pre-existing KPIs are derived from the ENQUIRY register, not from the
- * lead register: `kpi-enquiries` counts enquiries and `kpi-conversion` is an
- * enquiry-to-enrolment rate, so the enquiry register is its only honest
- * denominator. The lead register has its own, separate conversion rate, because
- * a lead and an enquiry are not the same population.
+ * `kpi-enquiries` counts enquiries and `kpi-conversion` is an
+ * enquiry-to-enrolment rate, so the enquiry register is their only honest
+ * denominator.
  */
 export function computeMarketingKpis(
   report: MarketingReport,
@@ -535,7 +447,6 @@ export function computeMarketingKpis(
 ): MarketingComputation {
   const enquiries = summariseEnquiries(report);
   const campaigns = summariseCampaigns(report);
-  const leads = summariseLeads(report);
   const partnerships = summarisePartnerships(report);
   const website = summariseWebsite(report);
 
@@ -543,8 +454,6 @@ export function computeMarketingKpis(
     [MARKETING_KPI_IDS.enquiries]: enquiries?.totalExcludingDuplicates ?? null,
     [MARKETING_KPI_IDS.conversion]: enquiries?.reportableConversionRatePct ?? null,
     [MARKETING_KPI_IDS.campaignsDelivered]: campaigns?.completed ?? null,
-    [MARKETING_KPI_IDS.leadsGenerated]: leads?.generated ?? null,
-    [MARKETING_KPI_IDS.leadConversionRate]: leads?.conversionRatePct ?? null,
     [MARKETING_KPI_IDS.activePartnerships]: partnerships?.active ?? null,
     [MARKETING_KPI_IDS.websiteSessions]: website?.sessions ?? null,
     [MARKETING_KPI_IDS.websiteEnquiryRate]: website?.enquiryRatePct ?? null,
@@ -562,12 +471,6 @@ export function computeMarketingKpis(
             : `No outcomes were recorded for any of the ${enquiries.totalExcludingDuplicates} enquiries, so there is no conversion rate. Reporting 0% would say every enquiry failed, which is not what is known.`;
       case MARKETING_KPI_IDS.campaignsDelivered:
         return "No campaigns were recorded as Completed, so no delivered-campaign count can be derived.";
-      case MARKETING_KPI_IDS.leadsGenerated:
-        return "No lead sources were recorded, so no lead count can be derived.";
-      case MARKETING_KPI_IDS.leadConversionRate:
-        return leads?.generated
-          ? "Leads were recorded but none were recorded as converted, so there is no conversion rate."
-          : "No leads were recorded, so there is no conversion rate to calculate.";
       case MARKETING_KPI_IDS.activePartnerships:
         return "No partnerships were recorded with a status of Active.";
       case MARKETING_KPI_IDS.websiteSessions:
@@ -597,7 +500,7 @@ export function computeMarketingKpis(
     entries.push({ kpiId, value });
   }
 
-  return { enquiries, campaigns, leads, partnerships, website, entries, skipped };
+  return { enquiries, campaigns, partnerships, website, entries, skipped };
 }
 
 /** Which section a KPI comes from, so the review page and the progress strip
@@ -609,9 +512,6 @@ export function sectionForMarketingKpi(kpiId: string) {
       return "enquiries" as const;
     case MARKETING_KPI_IDS.campaignsDelivered:
       return "campaigns" as const;
-    case MARKETING_KPI_IDS.leadsGenerated:
-    case MARKETING_KPI_IDS.leadConversionRate:
-      return "leads" as const;
     case MARKETING_KPI_IDS.activePartnerships:
       return "partnerships" as const;
     case MARKETING_KPI_IDS.websiteSessions:
@@ -664,11 +564,18 @@ export function marketingKpisNeedingExplanation(
   });
 }
 /** Pure, display-only insights for the Enquiries / Leads register. */
+const FUNNEL_STATUSES = ["New", "Contacted", "Follow-up", "Closed"];
+
+/** Each step counts every enquiry that has got at least that far, so the steps
+ *  only narrow. An enrolled enquiry has been through all of them. Duplicates
+ *  are not people and are left out. */
 export function enquiryFunnel(records: EnquiryRecord[]): { label: string; value: number }[] {
-  return ["New", "Contacted", "Follow-up", "Closed", "Enrolled"].map((label) => ({
+  const real = records.filter((r) => r.outcome !== "Duplicate");
+  const steps = FUNNEL_STATUSES.map((label, at) => ({
     label,
-    value: records.filter((r) => label === "Enrolled" ? r.outcome === "Enrolled" : r.status === label).length,
+    value: real.filter((r) => r.outcome === "Enrolled" || FUNNEL_STATUSES.indexOf(r.status) >= at).length,
   }));
+  return [...steps, { label: "Enrolled", value: real.filter((r) => r.outcome === "Enrolled").length }];
 }
 
 export function countBy(records: EnquiryRecord[], key: "channel" | "province" | "programmeInterest") {
@@ -683,14 +590,19 @@ export function countBy(records: EnquiryRecord[], key: "channel" | "province" | 
     .sort((a, b) => b.value - a.value);
 }
 
+/** Days from an enquiry arriving (its first New entry, else the date it was
+ *  received) to the first time it was marked Contacted. Null when none was. */
 export function averageDaysToFirstContact(records: EnquiryRecord[]): number | null {
-  const days = records
-    .filter((r) => r.statusChanges?.some((c) => c.from === "" && c.to === "New") && r.dateReceived)
-    .map((r) => {
-      const first = r.statusChanges!.find((c) => c.from === "" && c.to === "New")!;
-      return Math.max(0, (new Date(first.at).getTime() - new Date(r.dateReceived).getTime()) / 86_400_000);
-    });
-  return days.length ? Math.round(days.reduce((s, d) => s + d, 0) / days.length) : null;
+  const days = records.flatMap((record) => {
+    const changes = record.statusChanges ?? [];
+    const contacted = changes.find((c) => c.to === "Contacted");
+    const start = changes.find((c) => c.to === "New")?.at ?? record.dateReceived;
+    if (!contacted || !start) return [];
+    const elapsed = (new Date(contacted.at).getTime() - new Date(start).getTime()) / DAY_MS;
+    return Number.isFinite(elapsed) && elapsed >= 0 ? [elapsed] : [];
+  });
+  if (days.length === 0) return null;
+  return Math.round((days.reduce((sum, d) => sum + d, 0) / days.length) * 10) / 10;
 }
 
 // ---------------------------------------------------------------------------

@@ -6,12 +6,10 @@ import {
   type EnquiryChannel,
   type EnquiryOutcome,
   type EnquiryStatus,
-  type LeadSource,
   type MarketingCampaignData,
   type MarketingCommentary,
   type MarketingConfig,
   type MarketingEnquiryData,
-  type MarketingLeadData,
   type MarketingPartnershipData,
   type MarketingReport,
   type MarketingWebsiteData,
@@ -83,18 +81,6 @@ export const DEFAULT_CAMPAIGN_STATUSES = [
   "Cancelled",
 ] as const satisfies readonly CampaignStatus[];
 
-export const DEFAULT_LEAD_SOURCES = [
-  "Website",
-  "Social media",
-  "Referral",
-  "Event",
-  "Radio",
-  "Print",
-  "Partner",
-  "Walk-in",
-  "Other",
-] as const satisfies readonly LeadSource[];
-
 export const DEFAULT_PARTNERSHIP_TYPES = [
   "Referral",
   "Co-delivery",
@@ -148,7 +134,6 @@ export const DEFAULT_MARKETING_CONFIG: MarketingConfig = {
   enquiryStatuses: [...DEFAULT_ENQUIRY_STATUSES],
   campaignChannels: [...DEFAULT_CAMPAIGN_CHANNELS],
   campaignStatuses: [...DEFAULT_CAMPAIGN_STATUSES],
-  leadSources: [...DEFAULT_LEAD_SOURCES],
   partnershipTypes: [...DEFAULT_PARTNERSHIP_TYPES],
   partnershipStatuses: [...DEFAULT_PARTNERSHIP_STATUSES],
   partnershipContributions: [...DEFAULT_PARTNERSHIP_CONTRIBUTIONS],
@@ -204,20 +189,6 @@ export function blankCampaignRecord() {
   };
 }
 
-export function blankLeadSourceRecord() {
-  return {
-    id: "",
-    createdAt: new Date().toISOString(),
-    source: "" as LeadSource | "",
-    period: "",
-    leadsGenerated: null,
-    leadsQualified: null,
-    leadsConverted: null,
-    spend: null,
-    notes: "",
-  };
-}
-
 export function blankPartnershipRecord() {
   return {
     id: "",
@@ -257,7 +228,6 @@ export function blankCommentary(): MarketingCommentary {
     keyAchievement: "",
     enquiriesCommentary: "",
     campaignsCommentary: "",
-    leadsCommentary: "",
     partnershipsCommentary: "",
     websiteCommentary: "",
     kpiExplanations: {},
@@ -289,7 +259,6 @@ export function createBlankMarketingReport(params: {
     dueDate: params.dueDate,
     enquiries: { records: [], ...blankCommentarySlice("enquiriesCommentary") } as MarketingEnquiryData,
     campaigns: { records: [], ...blankCommentarySlice("campaignsCommentary") } as MarketingCampaignData,
-    leads: { records: [], ...blankCommentarySlice("leadsCommentary") } as MarketingLeadData,
     partnerships: { records: [], ...blankCommentarySlice("partnershipsCommentary") } as MarketingPartnershipData,
     website: { records: [], ...blankCommentarySlice("websiteCommentary") } as MarketingWebsiteData,
     commentary: blankCommentary(),
@@ -351,46 +320,6 @@ export const MARKETING_SUBMISSION_KPIS: Kpi[] = [
     insight:
       "Campaigns completed in the period, derived from the campaign register. No approved target has been confirmed yet.",
     sourceSystem: "Marketing submission - campaign register",
-    thresholdApproval: "proposed",
-  },
-  {
-    id: MARKETING_KPI_IDS.leadsGenerated,
-    name: "Leads Generated",
-    department: MARKETING_DEPARTMENT,
-    unit: "count",
-    currentValue: 0,
-    previousValue: 0,
-    target: 0,
-    greenThreshold: null,
-    amberThreshold: null,
-    lowerIsBetter: false,
-    history: [],
-    measurementFrequency: "monthly",
-    owner: "Marketing Manager",
-    dataAvailable: false,
-    insight:
-      "Raw leads captured per source, derived from the lead generation register. No approved target has been confirmed yet.",
-    sourceSystem: "Marketing submission - lead generation register",
-    thresholdApproval: "proposed",
-  },
-  {
-    id: MARKETING_KPI_IDS.leadConversionRate,
-    name: "Lead Conversion Rate",
-    department: MARKETING_DEPARTMENT,
-    unit: "percent",
-    currentValue: 0,
-    previousValue: 0,
-    target: 0,
-    greenThreshold: null,
-    amberThreshold: null,
-    lowerIsBetter: false,
-    history: [],
-    measurementFrequency: "monthly",
-    owner: "Marketing Manager",
-    dataAvailable: false,
-    insight:
-      "Converted leads as a share of leads generated, derived from the lead generation register. No approved target has been confirmed yet.",
-    sourceSystem: "Marketing submission - lead generation register",
     thresholdApproval: "proposed",
   },
   {

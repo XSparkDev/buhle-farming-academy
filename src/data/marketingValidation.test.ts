@@ -92,22 +92,6 @@ function validReport(): MarketingReport {
       commentary: "",
       notApplicable: false,
     },
-    leads: {
-      records: [
-        {
-          id: "l1",
-          source: "Website",
-          period: "September 2026",
-          leadsGenerated: 100,
-          leadsQualified: 60,
-          leadsConverted: 30,
-          spend: 5000,
-          notes: "",
-        },
-      ],
-      commentary: "",
-      notApplicable: false,
-    },
     partnerships: {
       records: [
         {
@@ -232,33 +216,6 @@ describe("campaigns", () => {
   });
 });
 
-describe("lead generation", () => {
-  it("refuses more conversions than leads generated", () => {
-    const r = validReport();
-    r.leads.records[0].leadsConverted = 150;
-    expect(validate(r).issues.some((i) => /above 100%/i.test(i.message))).toBe(true);
-  });
-
-  it("refuses conversions that exceed qualified leads", () => {
-    const r = validReport();
-    r.leads.records[0].leadsQualified = 20;
-    r.leads.records[0].leadsConverted = 30;
-    expect(validate(r).issues.some((i) => /qualified first/i.test(i.message))).toBe(true);
-  });
-
-  it("refuses two rows for the same source and period, which would be added together", () => {
-    const r = validReport();
-    r.leads.records.push({ ...r.leads.records[0], id: "l2" });
-    expect(validate(r).issues.some((i) => /already has a row/i.test(i.message))).toBe(true);
-  });
-
-  it("requires the generated count, because it is the denominator", () => {
-    const r = validReport();
-    r.leads.records[0].leadsGenerated = null;
-    expect(validate(r).issues.some((i) => /Leads generated/i.test(i.field))).toBe(true);
-  });
-});
-
 describe("partnerships", () => {
   it("refuses a partnership marked Active past its own end date", () => {
     const r = validReport();
@@ -320,12 +277,6 @@ describe("cross-section", () => {
     expect(validate(r).issues.some((i) => /missing/i.test(i.message))).toBe(true);
   });
 
-  it("refuses leads with an entirely empty enquiry register", () => {
-    const r = validReport();
-    r.enquiries.records = [];
-    expect(validate(r).issues.some((i) => /enquiry register is empty/i.test(i.message))).toBe(true);
-  });
-
   it("names a campaign with spend and no enquiry attributed to it", () => {
     const r = validReport();
     r.campaigns.records[0].name = "Untouched Campaign";
@@ -341,14 +292,5 @@ describe("Not Applicable", () => {
     const result = validate(r);
     expect(result.bySection.partnerships.state).toBe("not_applicable");
     expect(result.valid).toBe(true);
-  });
-
-  it("does not let a marked section hide a cross-section conflict about it", () => {
-    const r = validReport();
-    r.enquiries.notApplicable = true;
-    r.enquiries.records = [];
-    r.leads.records = [{ ...r.leads.records[0] }];
-    // Leads exist but nothing was recorded against them: still a real gap.
-    expect(validate(r).valid).toBe(false);
   });
 });

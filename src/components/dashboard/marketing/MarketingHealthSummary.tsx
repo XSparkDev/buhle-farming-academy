@@ -23,13 +23,13 @@ import {
  *    basis is the figure most easily argued with in a board meeting. So the
  *    basis is a column here rather than a tooltip.
  *
- * 2. SECTION COVERAGE, AND WHETHER THE RATE IS ACTUALLY EVIDENCED. All eight
+ * 2. SECTION COVERAGE, AND WHETHER THE RATE IS ACTUALLY EVIDENCED. All six
  *    Marketing KPIs are derived, so "the conversion rate is 0%" and "no outcomes
  *    were recorded" are entirely different states that a plain number cannot
- *    distinguish. The coverage block says how many of the five registers hold
+ *    distinguish. The coverage block says how many of the four registers hold
  *    rows, and a gap is shown as a gap rather than as a good result.
  *
- * There are deliberately NO target or variance columns. Six of the eight
+ * There are deliberately NO target or variance columns. Four of the six
  * Marketing KPIs ship with unset thresholds because no limit has been approved
  * for them yet, and inventing targets to fill the same table shape as Finance
  * would manufacture verdicts out of nothing. The two pre-existing KPIs
@@ -45,8 +45,6 @@ const HEADLINE_ROWS: HeadlineRow[] = [
   { kpiId: "kpi-enquiries", label: "Student enquiries", basis: "Enquiry register" },
   { kpiId: "kpi-conversion", label: "Enquiry to enrolment conversion", basis: "Enquiry register outcomes" },
   { kpiId: "kpi-campaigns-delivered", label: "Campaigns delivered", basis: "Campaign register" },
-  { kpiId: "kpi-leads-generated", label: "Leads generated", basis: "Lead register" },
-  { kpiId: "kpi-lead-conversion-rate", label: "Lead conversion rate", basis: "Lead register funnel" },
   { kpiId: "kpi-active-partnerships", label: "Active partnerships", basis: "Partnership register" },
   { kpiId: "kpi-website-sessions", label: "Website sessions", basis: "Website analytics register" },
   { kpiId: "kpi-website-enquiry-rate", label: "Website enquiry rate", basis: "Website analytics register" },
@@ -175,7 +173,7 @@ export function MarketingHealthSummary() {
 
       <p className="mt-3 text-[11px] leading-relaxed text-ink-soft/50">
         Every figure above is calculated from a Marketing register by the Marketing engine. Rows marked No data are
-        waiting on a submission, not reporting a result of zero. Six of the eight carry no approved threshold yet and
+        waiting on a submission, not reporting a result of zero. Four of the six carry no approved threshold yet and
         are monitored without a Green/Amber/Red verdict; only Student (Training) Enquiries and Enquiry to Enrolment Conversion
         have approved limits.
       </p>
@@ -191,7 +189,7 @@ const QUALITY_STYLES: Record<QualityState, string> = {
 };
 
 /**
- * Which of the five registers actually hold rows for this submission.
+ * Which of the four registers actually hold rows for this submission.
  *
  * A section explicitly marked not applicable counts as deliberately excluded
  * rather than missing, but it is still reported separately so nobody mistakes an
@@ -229,8 +227,6 @@ function sectionData(report: MarketingReport | undefined, key: MarketingSectionK
       return report.enquiries;
     case "campaigns":
       return report.campaigns;
-    case "leads":
-      return report.leads;
     case "partnerships":
       return report.partnerships;
     case "website":

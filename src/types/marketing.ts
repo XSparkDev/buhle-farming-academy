@@ -32,7 +32,6 @@ export const MARKETING_DEPARTMENT = "Marketing" as const;
 export const MARKETING_SECTION_KEYS = [
   "enquiries",
   "campaigns",
-  "leads",
   "partnerships",
   "website",
 ] as const;
@@ -42,7 +41,6 @@ export type MarketingSectionKey = (typeof MARKETING_SECTION_KEYS)[number];
 export const MARKETING_SECTION_LABELS: Record<MarketingSectionKey, string> = {
   enquiries: "Enquiries / Leads",
   campaigns: "Campaigns",
-  leads: "Lead Generation",
   partnerships: "Partnerships",
   website: "Website Activity",
 };
@@ -113,17 +111,6 @@ export type CampaignChannel =
   | "Outdoor";
 
 export type CampaignStatus = "Planned" | "Active" | "Completed" | "Cancelled";
-
-export type LeadSource =
-  | "Website"
-  | "Social media"
-  | "Referral"
-  | "Event"
-  | "Radio"
-  | "Print"
-  | "Partner"
-  | "Walk-in"
-  | "Other";
 
 export type PartnershipType =
   | "Referral"
@@ -235,47 +222,6 @@ export interface MarketingCampaignData extends MarketingSectionEnvelope {
 }
 
 // ---------------------------------------------------------------------------
-// Section 3 - Lead generation and conversion
-// ---------------------------------------------------------------------------
-
-/**
- * Lead generation by source.
- *
- * Leads GENERATED, QUALIFIED and CONVERTED are three different numbers and are
- * kept as three separate columns rather than one funnel percentage. A lead that
- * nobody followed up is generated but neither qualified nor converted, and
- * collapsing the three into a single conversion figure hides exactly the
- * failures worth seeing.
- *
- * Spend per source is recorded here rather than derived from the campaign
- * register, because a campaign often serves several sources and the split is a
- * judgement the marketing team makes, not an arithmetic fact.
- */
-export interface LeadSourceRecord {
-  id: string;
-  /** ISO timestamp set when the row is first created. */
-  createdAt?: string;
-  updatedAt?: string;
-  /** Configured lead source. */
-  source: LeadSource | "";
-  /** ISO period the figures cover. */
-  period: string;
-  /** Raw leads captured. The denominator of the conversion rate. */
-  leadsGenerated: number | null;
-  /** Leads that passed the qualification check. */
-  leadsQualified: number | null;
-  /** Leads that became enrolments or applications. The numerator. */
-  leadsConverted: number | null;
-  /** Spend attributed to this source in rand. Null when not apportioned. */
-  spend: number | null;
-  notes: string;
-}
-
-export interface MarketingLeadData extends MarketingSectionEnvelope {
-  records: LeadSourceRecord[];
-}
-
-// ---------------------------------------------------------------------------
 // Section 4 - Partnerships
 // ---------------------------------------------------------------------------
 
@@ -384,7 +330,6 @@ export interface MarketingReport {
   dueDate: string;
   enquiries: MarketingEnquiryData;
   campaigns: MarketingCampaignData;
-  leads: MarketingLeadData;
   partnerships: MarketingPartnershipData;
   website: MarketingWebsiteData;
   commentary: MarketingCommentary;
@@ -404,7 +349,6 @@ export interface MarketingCommentary {
   keyAchievement: string;
   enquiriesCommentary: string;
   campaignsCommentary: string;
-  leadsCommentary: string;
   partnershipsCommentary: string;
   websiteCommentary: string;
   /** Per-KPI explanation, keyed by KPI id, for Amber/Red figures. */
@@ -434,8 +378,6 @@ export interface MarketingConfig {
   campaignChannels: CampaignChannel[];
   /** Approved campaign states. */
   campaignStatuses: CampaignStatus[];
-  /** Approved lead sources. */
-  leadSources: LeadSource[];
   /** Approved partnership types. */
   partnershipTypes: PartnershipType[];
   /** Approved partnership states. */
@@ -462,8 +404,6 @@ export const MARKETING_KPI_IDS = {
   /** Pre-existing. Carried through with its approved thresholds intact. */
   conversion: "kpi-conversion",
   campaignsDelivered: "kpi-campaigns-delivered",
-  leadsGenerated: "kpi-leads-generated",
-  leadConversionRate: "kpi-lead-conversion-rate",
   activePartnerships: "kpi-active-partnerships",
   websiteSessions: "kpi-website-sessions",
   websiteEnquiryRate: "kpi-website-enquiry-rate",

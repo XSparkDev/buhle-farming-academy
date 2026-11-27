@@ -25,7 +25,6 @@ import {
   MARKETING_SECTION_LABELS,
   type CampaignRecord,
   type EnquiryRecord,
-  type LeadSourceRecord,
   type MarketingReport,
   type MarketingSectionKey,
   type PartnershipRecord,
@@ -35,7 +34,6 @@ import type { Kpi } from "../../types";
 import {
   CampaignSection,
   EnquirySection,
-  LeadSection,
   PartnershipSection,
   WebsiteSection,
 } from "./marketing/MarketingSections";
@@ -48,7 +46,6 @@ type Step = MarketingSectionKey | "review";
 const SECTION_KPIS: Record<MarketingSectionKey, string[]> = {
   enquiries: ["kpi-enquiries", "kpi-conversion"],
   campaigns: ["kpi-campaigns-delivered"],
-  leads: ["kpi-leads-generated", "kpi-lead-conversion-rate"],
   partnerships: ["kpi-active-partnerships"],
   website: ["kpi-website-sessions", "kpi-website-enquiry-rate"],
 };
@@ -81,7 +78,7 @@ const stateLabel: Record<string, string> = {
  *  1. THE CONVERSION RATE IS NOT TYPEABLE. It is the single most-wanted number
  *     in a marketing department and the easiest one to reach for when the
  *     enquiry register has not been filled in. There is no percentage input in
- *     any of these five sections. The rate is computed from the enquiry rows,
+ *     any of these four sections. The rate is computed from the enquiry rows,
  *     and where those rows cannot produce one the KPI is left uncalculated with
  *     the reason attached.
  *
@@ -134,11 +131,9 @@ export function MarketingSubmitDataModal({ open, onClose }: { open: boolean; onC
   // move to another step.
   const [enquiryEdit, setEnquiryEdit] = useState<RecordEditState<EnquiryRecord> | null>(null);
   const [campaignEdit, setCampaignEdit] = useState<RecordEditState<CampaignRecord> | null>(null);
-  const [leadEdit, setLeadEdit] = useState<RecordEditState<LeadSourceRecord> | null>(null);
   const [partnershipEdit, setPartnershipEdit] = useState<RecordEditState<PartnershipRecord> | null>(null);
   const enquiryEditRef = useRef<RegisterEditHandle | null>(null);
   const campaignEditRef = useRef<RegisterEditHandle | null>(null);
-  const leadEditRef = useRef<RegisterEditHandle | null>(null);
   const partnershipEditRef = useRef<RegisterEditHandle | null>(null);
 
   const working = useMemo(() => {
@@ -258,7 +253,6 @@ export function MarketingSubmitDataModal({ open, onClose }: { open: boolean; onC
     setReport(null);
     setEnquiryEdit(null);
     setCampaignEdit(null);
-    setLeadEdit(null);
     setPartnershipEdit(null);
     setShowReview(false);
     setIssues([]);
@@ -285,7 +279,6 @@ export function MarketingSubmitDataModal({ open, onClose }: { open: boolean; onC
       alsoOpen={[
         ...(enquiryEdit ? [{ label: "Enquiries / Leads", handle: () => enquiryEditRef.current }] : []),
         ...(campaignEdit ? [{ label: "Campaigns", handle: () => campaignEditRef.current }] : []),
-        ...(leadEdit ? [{ label: "Lead Generation", handle: () => leadEditRef.current }] : []),
         ...(partnershipEdit ? [{ label: "Partnerships", handle: () => partnershipEditRef.current }] : []),
       ]}
       open={open}
@@ -390,18 +383,6 @@ export function MarketingSubmitDataModal({ open, onClose }: { open: boolean; onC
                   edit={campaignEdit}
                   setEdit={setCampaignEdit}
                   editRef={campaignEditRef}
-                />
-              )}
-              {step === "leads" && (
-                <LeadSection
-                  report={working}
-                  data={working.leads}
-                  onChange={(leads) => update({ leads })}
-                  kpis={kpis}
-                  config={marketingConfig}
-                  edit={leadEdit}
-                  setEdit={setLeadEdit}
-                  editRef={leadEditRef}
                 />
               )}
               {step === "partnerships" && (

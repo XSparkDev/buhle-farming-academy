@@ -241,7 +241,6 @@ describe("removing records", () => {
   });
 
   it.each([
-    ["Lead Generation", /Add lead source/],
     ["Partnerships", /Add partnership/],
   ])("offers Remove on %s records", async (tab, add) => {
     renderModal(MarketingSubmitDataModal);

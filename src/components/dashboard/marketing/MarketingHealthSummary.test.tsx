@@ -16,10 +16,10 @@ import type { EnquiryRecord, MarketingReport } from "../../../types/marketing";
  *
  * 1. NOT SUBMITTED IS NOT A RESULT. With nothing submitted, the block says so
  *    rather than showing a row of zeroes that read like a performance report.
- * 2. NO TARGET OR VARIANCE COLUMNS. Six of the eight Marketing KPIs have no
+ * 2. NO TARGET OR VARIANCE COLUMNS. Four of the six Marketing KPIs have no
  *    approved threshold, so there would be nothing to compare most figures
  *    against, and the block must not invent one to fill the shape Finance uses.
- * 3. SECTION COVERAGE IS VISIBLE. Five registers, any of which can be empty. An
+ * 3. SECTION COVERAGE IS VISIBLE. Four registers, any of which can be empty. An
  *    empty register is a gap in the evidence, and it is reported as a gap.
  * 4. "NO OUTCOMES RECORDED" IS NOT "A 0% RATE". This is the state Marketing has
  *    and the other register departments do not, and the block has to say it,
@@ -108,7 +108,7 @@ describe("Marketing health summary", () => {
 
     expect(within(quality()).getByText("Not submitted")).toBeTruthy();
     expect(quality().textContent).toMatch(/no KPI below reports a performance result/i);
-    // The six new figures have nothing behind them yet.
+    // The new figures have nothing behind them yet.
     expect(screen.getAllByText("No data").length).toBeGreaterThan(0);
   });
 
@@ -121,8 +121,6 @@ describe("Marketing health summary", () => {
       "Enquiry register",
       "Enquiry register outcomes",
       "Campaign register",
-      "Lead register",
-      "Lead register funnel",
       "Partnership register",
       "Website analytics register",
     ]) {
@@ -130,7 +128,7 @@ describe("Marketing health summary", () => {
     }
   });
 
-  it("has no target or variance columns, because six of the eight have no approved threshold", () => {
+  it("has no target or variance columns, because four of the six have no approved threshold", () => {
     renderSummary();
 
     expect(screen.queryByText(/^Target$/)).toBeNull();
@@ -138,8 +136,6 @@ describe("Marketing health summary", () => {
     // No figure without an approved limit may be dressed in a verdict.
     for (const id of [
       "kpi-campaigns-delivered",
-      "kpi-leads-generated",
-      "kpi-lead-conversion-rate",
       "kpi-active-partnerships",
       "kpi-website-sessions",
       "kpi-website-enquiry-rate",
@@ -160,7 +156,7 @@ describe("Marketing health summary", () => {
   it("reports section coverage rather than implying every register was filled", () => {
     renderSummary();
 
-    expect(within(coverage()).getByText(/Section coverage: 0 of 5 sections reported/)).toBeTruthy();
+    expect(within(coverage()).getByText(/Section coverage: 0 of 4 sections reported/)).toBeTruthy();
     expect(coverage().textContent).toMatch(/not derivable from this submission and are not counted as zero/i);
   });
 
@@ -171,9 +167,9 @@ describe("Marketing health summary", () => {
       // Everything else left empty on purpose.
     });
 
-    expect(within(coverage()).getByText(/Section coverage: 1 of 5 sections reported/)).toBeTruthy();
+    expect(within(coverage()).getByText(/Section coverage: 1 of 4 sections reported/)).toBeTruthy();
     const text = coverage().textContent ?? "";
-    for (const missing of ["Campaigns", "Lead Generation", "Partnerships", "Website Activity"]) {
+    for (const missing of ["Campaigns", "Partnerships", "Website Activity"]) {
       expect(text).toContain(missing);
     }
   });
@@ -214,12 +210,11 @@ describe("Marketing health summary", () => {
     await submit((report) => {
       report.enquiries.records = [enquiry()];
       report.campaigns.notApplicable = true;
-      report.leads.notApplicable = true;
       report.partnerships.notApplicable = true;
       report.website.notApplicable = true;
     });
 
-    expect(within(coverage()).getByText(/Section coverage: 1 of 5 sections reported/)).toBeTruthy();
+    expect(within(coverage()).getByText(/Section coverage: 1 of 4 sections reported/)).toBeTruthy();
     expect(coverage().textContent).toMatch(/marked not applicable, so it is deliberately excluded/i);
   });
 

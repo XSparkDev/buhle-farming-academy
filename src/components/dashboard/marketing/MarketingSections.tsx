@@ -18,12 +18,10 @@ import type { Kpi } from "../../../types";
 import type {
   CampaignRecord,
   EnquiryRecord,
-  LeadSourceRecord,
   MarketingCampaignData,
   MarketingConfig,
   MarketingDataSource,
   MarketingEnquiryData,
-  MarketingLeadData,
   MarketingPartnershipData,
   MarketingReport,
   MarketingSectionKey,
@@ -33,20 +31,19 @@ import type {
 import {
   blankCampaignRecord,
   blankEnquiryRecord,
-  blankLeadSourceRecord,
   blankPartnershipRecord,
 } from "../../../data/marketingSeed";
 import {
   previewMarketingStatus,
-  responseTimeDays,
   summariseCampaigns,
   generateMarketingSectionCommentary,
   summariseEnquiries,
-  summariseLeads,
   summarisePartnerships,
   summariseWebsite,
 } from "../../../data/marketingEngine";
-import { BarList, DonutChart, ProgressBar } from "../../kpi/Infographics";
+import { EnquiryInsights } from "./EnquiryInsights";
+import { CampaignOverview } from "./CampaignOverview";
+import { CampaignBars } from "./CampaignBars";
 import { ReadoutStrip } from "../ReadoutStrip";
 import { RecordBlock, ReadOnlyField, type SummaryColumn } from "../RecordBlock";
 import { RegisterFilterBar } from "../RegisterFilterBar";
@@ -174,18 +171,6 @@ function MarketingWarningPreview({
   return <WarningPreview items={items} previewStatus={previewMarketingStatus} currencySymbol={config.currencySymbol} />;
 }
 
-function NotApplicable({
-  checked,
-  onChange,
-  what,
-}: {
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-  what: string;
-}) {
-  return <NotApplicableToggle checked={checked} onChange={onChange} what={what} />;
-}
-
 export interface MarketingRegisterEditProps<T> {
   edit: RecordEditState<T> | null;
   setEdit: Dispatch<SetStateAction<RecordEditState<T> | null>>;
@@ -234,7 +219,7 @@ function draftIssues<T>(
 ): string[] {
   const candidate = { ...report, [section]: { ...data, records: [...rows, draft] } } as MarketingReport;
   return validateMarketingReport(candidate, { config }).bySection[section].issues.map((issue) =>
-    issue.message.replace(/^(Enquiry|Campaign|Lead|Partnership|Website)[^:]*\d+\s*-\s*/i, "")
+    issue.message.replace(/^(Enquiry|Campaign|Partnership|Website)[^:]*\d+\s*-\s*/i, "")
   );
 }
 
@@ -274,12 +259,6 @@ export function EnquirySection({
         return { ...r, ...patch };
       }),
     });
-
-  const responseTimes = data.records.map((r) => responseTimeDays(r)).filter((v): v is number => v !== null);
-  const averageResponse =
-    responseTimes.length > 0
-      ? Math.round((responseTimes.reduce((sum, v) => sum + v, 0) / responseTimes.length) * 10) / 10
-      : null;
 
   const enqKpi = kpis.find((k) => k.id === "kpi-enquiries");
   const convKpi = kpis.find((k) => k.id === "kpi-conversion");
@@ -349,7 +328,7 @@ export function EnquirySection({
 <>
 <MarketingSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
 <DataSourceHint />
-<NotApplicable
+<NotApplicableToggle
         checked={data.notApplicable}
         onChange={(notApplicable) => change({ notApplicable })}
         what="Enquiry reporting"
@@ -370,6 +349,7 @@ export function EnquirySection({
 </>) : (
         <>
           <SectionPanel
+  insights={<EnquiryInsights records={data.records} />}
   summary={<Commentary storageKey="Enquiry summary"
             generated={generateMarketingSectionCommentary(report, "enquiries")}
             value={data.commentary}
@@ -408,17 +388,6 @@ export function EnquirySection({
             <Readout label="Duplicates excluded" value={count(summary?.duplicates)} />
             <Readout label="Unverifiable contacts" value={count(summary?.unverifiable)} />
             <Readout label="Reportable rate" value={pct(summary?.reportableConversionRatePct)} />
-          </div>
-<div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2">
-            <Readout
-              label="Average days to first contact"
-              value={
-                averageResponse === null
-                  ? "Not derivable yet"
-                  : `${averageResponse.toLocaleString("en-ZA", { maximumFractionDigits: 1 })} days`
-              }
-              hint="From New to first Contacted, from the status history on each enquiry"
-            />
           </div>
 </>}
 />
@@ -614,25 +583,7 @@ export function CampaignSection({
 
   const summaryColumns: SummaryColumn<CampaignRecord>[] = [
     { key: "name", label: "Campaign", render: (row) => row.name || "-" },
-    { key: "channel", label: "Channel", render: (row) => row.channel || "-" },
-    { key: "status", label: "Status", render: (row) => row.status || "-" },
-    { key: "startDate", label: "Start", render: (row) => row.startDate || "-" },
-    { key: "reach", label: "Reach", render: (row) => panelValue(count(row.reach)).text },
-    { key: "spend", label: "Spend", render: (row) => panelValue(money(row.spend, config.currencySymbol)).text },
   ];
-
-  // One view of the same records by channel: the donut counts campaigns, the
-  // bar list totals reach. Both are computed here and never typed.
-  const byChannel = new Map<string, { campaigns: number; reach: number }>();
-  for (const row of data.records) {
-    const channel = row.channel || "Unspecified";
-    const entry = byChannel.get(channel) ?? { campaigns: 0, reach: 0 };
-    entry.campaigns += 1;
-    entry.reach += row.reach ?? 0;
-    byChannel.set(channel, entry);
-  }
-  const channelSlices = [...byChannel.entries()].map(([channel, v]) => ({ label: channel, value: v.campaigns }));
-  const reachItems = [...byChannel.entries()].map(([channel, v]) => ({ label: channel, value: v.reach }));
 
   /** The "Set a reach target" prompt focuses the target input in the register
    *  rather than inventing a number on the operator's behalf. */
@@ -645,13 +596,11 @@ export function CampaignSection({
     if (typeof input.scrollIntoView === "function") input.scrollIntoView({ block: "center" });
   }
 
-  const today = new Date().getTime();
-
   const sectionControls = (
 <>
 <MarketingSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
 <DataSourceHint />
-<NotApplicable
+<NotApplicableToggle
         checked={data.notApplicable}
         onChange={(notApplicable) => change({ notApplicable })}
         what="Campaign reporting"
@@ -672,6 +621,7 @@ export function CampaignSection({
 </>) : (
         <>
           <SectionPanel
+  insights={<CampaignOverview records={data.records} />}
   summary={<Commentary storageKey="Campaign summary"
             generated={generateMarketingSectionCommentary(report, "campaigns")}
             value={data.commentary}
@@ -698,15 +648,6 @@ export function CampaignSection({
           { label: "Total reach", value: data.records.reduce((s, r) => s + (r.reach ?? 0), 0) },
           { label: "Reach target", value: data.records.reduce((s, r) => s + (r.reachTarget ?? 0), 0) },
         ]}
-        details={
-          <div className="flex flex-col gap-3">
-            <ProgressBar
-              label="Reach against target"
-              value={data.records.reduce((s, r) => s + (r.reach ?? 0), 0)}
-              target={data.records.reduce((s, r) => s + (r.reachTarget ?? 0), 0)}
-            />
-          </div>
-        }
       />
 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <Readout label="Completed" value={count(summary?.completed)} />
@@ -767,19 +708,6 @@ export function CampaignSection({
 
 {sectionControls}
 
-<Fieldset title="Campaign mix" description="Counted from the campaign register. No figure here is typed.">
-            <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2">
-              <div>
-                <p className="mb-2 text-xs font-semibold text-ink">Campaigns by channel group</p>
-                <DonutChart slices={channelSlices} title="Campaigns by channel group" />
-              </div>
-              <div>
-                <p className="mb-2 text-xs font-semibold text-ink">Reach by channel group</p>
-                <BarList items={reachItems} title="Reach by channel group" />
-              </div>
-            </div>
-          </Fieldset>
-
 <Fieldset
             title="Campaign register (typed)"
             description="One row per campaign. Spend is recorded here and the enquiries it produced are recorded on the enquiry register with the campaign named, which is what makes cost per enquiry derivable instead of typed."
@@ -806,30 +734,28 @@ export function CampaignSection({
                 editor.startEdit(row, true);
               }}
             />
-            <div className="flex flex-col gap-2">
+            <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
               {filter.filtered.length === 0 ? (
-                <p className="rounded-xl bg-ink/[0.03] px-3 py-3 text-xs text-ink-soft/50">
+                <p className="rounded-xl bg-ink/[0.03] px-3 py-3 text-xs text-ink-soft/50 lg:col-span-2">
                   No campaigns recorded yet. Adjust the filters or add a campaign.
                 </p>
               ) : (
                 filter.filtered.map((row, index) => {
                   const isEditing = editor.isEditing(row.id);
                   const source = isEditing && edit ? edit.draft : row;
-                  const campaignStart = row.startDate ? new Date(row.startDate).getTime() : NaN;
-                  const campaignEnd = row.endDate ? new Date(row.endDate).getTime() : NaN;
-                  const elapsed =
-                    Number.isFinite(campaignStart) && Number.isFinite(campaignEnd) && campaignEnd > campaignStart
-                      ? Math.min(1, Math.max(0, (today - campaignStart) / (campaignEnd - campaignStart)))
-                      : NaN;
+                  const expanded = editor.expanded.includes(row.id) || isEditing;
                   return (
+                    // An open card takes the full width so its fields have room.
+                    <div key={row.id} data-testid="campaign-card" className={expanded ? "lg:col-span-2" : ""}>
                     <RecordBlock<CampaignRecord>
-                      key={row.id}
+                      card={<CampaignBars campaign={source} />}
+                      badge={row.channel ? <StatusChip status={row.channel} tone="blue" compact /> : null}
                       row={source}
                       index={index}
                       summaryColumns={summaryColumns}
                       status={row.status}
                       highlight={editor.highlightId === row.id}
-                      expanded={editor.expanded.includes(row.id) || isEditing}
+                      expanded={expanded}
                       editing={isEditing}
                       errors={isEditing ? editor.errors : []}
                       onToggle={() => editor.toggle(row.id)}
@@ -903,273 +829,13 @@ export function CampaignSection({
                           onConfirm={() => change({ records: data.records.filter((r) => r.id !== row.id) })}
                         />
                       }
-                    >
-                      <div className="sm:col-span-3 grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-3">
-                        {row.reachTarget !== null && row.reachTarget !== undefined ? (
-                          <ProgressBar label="Reach vs target" value={row.reach ?? 0} target={row.reachTarget} />
-                        ) : (
-                          <p className="self-center text-[11px] text-ink-soft/50">Set a reach target to see a progress bar.</p>
-                        )}
-                        {row.budget !== null && row.spend !== null ? (
-                          <ProgressBar label="Spend vs budget" value={row.spend} target={row.budget} />
-                        ) : (
-                          <p className="self-center text-[11px] text-ink-soft/50">Spend and budget are needed for a spend bar.</p>
-                        )}
-                        {Number.isFinite(elapsed) ? (
-                          <ProgressBar label="Time elapsed" value={Math.round(elapsed * 100)} target={100} />
-                        ) : (
-                          <p className="self-center text-[11px] text-ink-soft/50">Start and end dates are needed for a time bar.</p>
-                        )}
-                      </div>
-                    </RecordBlock>
-                  );
-                })
-              )}
-            </div>
-
-          </Fieldset>
-        </>
-      )}
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Section 3 - Lead generation and conversion
-// ---------------------------------------------------------------------------
-
-export function LeadSection({
-  report,
-  data,
-  onChange,
-  kpis,
-  config,
-  edit,
-  setEdit,
-  editRef,
-}: {
-  report: MarketingReport;
-  data: MarketingLeadData;
-  onChange: (data: MarketingLeadData) => void;
-  kpis: Kpi[];
-  config: MarketingConfig;
-} & MarketingRegisterEditProps<LeadSourceRecord>) {
-  const change = useSectionChange(data, onChange);
-  const summary = summariseLeads(report);
-  const update = (id: string, patch: Partial<LeadSourceRecord>) =>
-    change({ records: data.records.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
-
-  const filter = useRegisterFilter(data.records, {
-    searchKeys: ["source", "period", "notes"],
-    dateKey: "period",
-  });
-
-  const editor = useRegisterEditor<LeadSourceRecord>({
-    edit,
-    setEdit,
-    editRef,
-    validate: (draft) => draftIssues(report, data, data.records, draft, "leads", config),
-    commit: (id, draft) => update(id, draft),
-    dropRow: (id) => change({ records: data.records.filter((r) => r.id !== id) }),
-  });
-  const { patchDraft } = editor;
-
-  const summaryColumns: SummaryColumn<LeadSourceRecord>[] = [
-    { key: "source", label: "Source", render: (row) => row.source || "-" },
-    { key: "period", label: "Period", render: (row) => row.period || "-" },
-    { key: "generated", label: "Generated", render: (row) => panelValue(count(row.leadsGenerated)).text },
-    { key: "qualified", label: "Qualified", render: (row) => panelValue(count(row.leadsQualified)).text },
-    { key: "converted", label: "Converted", render: (row) => panelValue(count(row.leadsConverted)).text },
-    { key: "spend", label: "Spend", render: (row) => panelValue(money(row.spend, config.currencySymbol)).text },
-  ];
-
-  const sectionControls = (
-<>
-<MarketingSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
-<DataSourceHint />
-<NotApplicable
-        checked={data.notApplicable}
-        onChange={(notApplicable) => change({ notApplicable })}
-        what="Lead generation reporting"
-      />
-</>
-);
-
-  return (
-    <div className="flex flex-col gap-4">
-      
-
-      {data.notApplicable ? (<>
-{sectionControls}
-<NoDataNote
-          what="Lead generation"
-          reason="Marked Not Applicable. No lead KPI will be derived and submission is not blocked."
-        />
-</>) : (
-        <>
-          <SectionPanel
-  summary={<Commentary storageKey="Lead summary"
-            value={data.commentary}
-            onChange={(v) => change({ commentary: v })}
-            hint="Which sources worked and which wasted money"
-          />}
-  previewStatus={previewMarketingStatus}
-  items={[
-              {
-                kpi: kpis.find((k) => k.id === "kpi-leads-generated"),
-                value: summary?.generated ?? null,
-                emptyNote: "No leads recorded.",
-                label: "Leads Generated",
-              },
-              {
-                kpi: kpis.find((k) => k.id === "kpi-lead-conversion-rate"),
-                value: summary?.conversionRatePct ?? null,
-                emptyNote: "No leads generated, so there is no rate.",
-                label: "Lead Conversion Rate",
-              },
-            ]}
-  preview={(items) => <MarketingWarningPreview
-            config={config}
-            items={items}
-          />}
-  figures={<>
-<div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Readout label="Leads generated" value={count(summary?.generated)} />
-            <Readout label="Qualified" value={count(summary?.qualified)} />
-            <Readout label="Converted" value={count(summary?.converted)} />
-            <Readout label="Spend" value={money(summary?.totalSpend, config.currencySymbol)} />
-          </div>
-<div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <Readout label="Conversion rate" value={pct(summary?.conversionRatePct)} hint="Converted of generated" />
-            <Readout
-              label="Qualification rate"
-              value={pct(summary?.qualificationRatePct)}
-              hint="Qualified of generated"
-            />
-            <Readout
-              label="Cost per lead"
-              value={
-                summary?.generated && summary.totalSpend !== null
-                  ? money(summary.totalSpend / summary.generated, config.currencySymbol)
-                  : "Not derivable yet"
-              }
-              hint="Spend of generated leads"
-            />
-          </div>
-{summary?.bestSource && summary?.worstSource && (
-            <div className="grid grid-cols-2 gap-3">
-              <Readout
-                label="Best source"
-                value={summary.bestSource ?? "Not derivable yet"}
-                hint={pct(summary.bySource.find((b) => b.source === summary.bestSource)?.ratePct)}
-              />
-              <Readout
-                label="Weakest source"
-                value={summary.worstSource ?? "Not derivable yet"}
-                hint={pct(summary.bySource.find((b) => b.source === summary.worstSource)?.ratePct)}
-              />
-            </div>
-          )}
-</>}
-/>
-
-{sectionControls}
-
-{summary && summary.inconsistent.length > 0 && (
-            <div className="rounded-xl bg-rose-50 px-3 py-2">
-              <p className="text-xs font-semibold text-rose-800">The funnel does not add up</p>
-              <ul className="mt-1 list-inside list-disc text-[11px] text-rose-700">
-                {summary.inconsistent.map((i) => (
-                  <li key={i.id}>
-                    {i.source || "Unnamed source"}: {count(i.leadsConverted)} converted of{" "}
-                    {count(i.leadsGenerated)} generated
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-<Fieldset
-            title="Lead register"
-            description="One compact row per source per period, with the three counts that make a funnel: generated, qualified, converted. The rates are calculated from these, and the ordering is checked, because a funnel where more leads convert than were generated is a typing mistake rather than a result."
-          >
-            <RegisterFilterBar
-              filter={filter.filter}
-              setFilter={filter.setFilter}
-              onClear={filter.clear}
-              showing={filter.filtered.length}
-              total={data.records.length}
-              searchLabel="Search source or period"
-            />
-            <RegisterControls
-              blocked={Boolean(edit)}
-              message={editor.blockedMessage}
-              addLabel="Add lead source"
-              onAdd={() => {
-                const row = { ...blankLeadSourceRecord(), id: uid() };
-                // Newest first, beside the button. Clearing filters keeps the blank record visible.
-                filter.clear();
-                change({ records: [row, ...data.records] });
-                editor.startEdit(row, true);
-              }}
-            />
-            <div className="flex flex-col gap-2">
-              {filter.filtered.length === 0 ? (
-                <p className="rounded-xl bg-ink/[0.03] px-3 py-3 text-xs text-ink-soft/50">
-                  No lead sources recorded yet. Adjust the filters or add a lead source.
-                </p>
-              ) : (
-                filter.filtered.map((row, index) => {
-                  const isEditing = edit?.id === row.id;
-                  const source = isEditing ? edit.draft : row;
-                  return (
-                    <RecordBlock<LeadSourceRecord>
-                      key={row.id}
-                      row={source}
-                      index={index}
-                      highlight={editor.highlightId === row.id}
-                      summaryColumns={summaryColumns}
-                      expanded={editor.expanded.includes(row.id) || isEditing}
-                      editing={isEditing}
-                      errors={isEditing ? editor.errors : []}
-                      onToggle={() => editor.toggle(row.id)}
-                      onEdit={() => (isEditing ? editor.discardEdit() : editor.startEdit(row))}
-                      onSave={editor.saveEdit}
-                      onCancel={editor.discardEdit}
-                      createdAt={row.createdAt}
-                      editFields={
-                        <>
-                          <SelectField label="Source" value={source.source} options={config.leadSources} required onChange={(v) => patchDraft({ source: v } as never)} />
-                          <TextField label="Period" value={source.period} required onChange={(v) => patchDraft({ period: v })} placeholder="2026-09" />
-                          <NumberField label="Leads generated" value={source.leadsGenerated} required onChange={(v) => patchDraft({ leadsGenerated: v })} />
-                          <NumberField label="Leads qualified" value={source.leadsQualified} onChange={(v) => patchDraft({ leadsQualified: v })} />
-                          <NumberField label="Leads converted" value={source.leadsConverted} onChange={(v) => patchDraft({ leadsConverted: v })} />
-                          <NumberField label="Spend" value={source.spend} suffix={config.currencySymbol} onChange={(v) => patchDraft({ spend: v })} />
-                          <TextArea label="Notes" value={source.notes} rows={1} onChange={(v) => patchDraft({ notes: v })} />
-                        </>
-                      }
-                      readOnly={
-                        <>
-                          <ReadOnlyField label="Period" value={row.period || "-"} />
-                          <ReadOnlyField label="Leads generated" value={panelValue(count(row.leadsGenerated)).text} />
-                          <ReadOnlyField label="Leads qualified" value={panelValue(count(row.leadsQualified)).text} />
-                          <ReadOnlyField label="Leads converted" value={panelValue(count(row.leadsConverted)).text} />
-                          <ReadOnlyField label="Spend" value={panelValue(money(row.spend, config.currencySymbol)).text} />
-                          <ReadOnlyField label="Notes" value={row.notes || "-"} />
-                        </>
-                      }
-                      actions={
-                        <ConfirmRemoveButton
-                          label="Remove"
-                          name={`lead source "${row.source || "untitled"}"`}
-                          onConfirm={() => change({ records: data.records.filter((r) => r.id !== row.id) })}
-                        />
-                      }
                     />
+                    </div>
                   );
                 })
               )}
             </div>
+
           </Fieldset>
         </>
       )}
@@ -1241,7 +907,7 @@ export function PartnershipSection({
 <>
 <MarketingSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
 <DataSourceHint />
-<NotApplicable
+<NotApplicableToggle
         checked={data.notApplicable}
         onChange={(notApplicable) => change({ notApplicable })}
         what="Partnership reporting"
@@ -1441,7 +1107,7 @@ export function WebsiteSection({
 <>
 <MarketingSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
 <DataSourceHint />
-<NotApplicable
+<NotApplicableToggle
         checked={data.notApplicable}
         onChange={(notApplicable) => change({ notApplicable })}
         what="Website activity reporting"

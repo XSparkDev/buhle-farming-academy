@@ -115,7 +115,6 @@ async function addOneConvertedEnquiry() {
 async function excludeEverythingElse() {
   const sections: [RegExp, RegExp][] = [
     [/^Campaigns/, /^Campaign reporting/],
-    [/^Lead Generation/, /^Lead generation reporting/],
     [/^Partnerships/, /^Partnership reporting/],
     [/^Website Activity/, /^Website activity reporting/],
   ];
@@ -135,10 +134,10 @@ describe("Marketing submission modal", () => {
     expect(screen.getByText(/This is a demo. Data and history reset/)).toBeTruthy();
   });
 
-  it("offers all five reporting areas", async () => {
+  it("offers all four reporting areas", async () => {
     renderModal();
 
-    for (const label of ["Enquiries", "Campaigns", "Lead Generation", "Partnerships", "Website Activity"]) {
+    for (const label of ["Enquiries", "Campaigns", "Partnerships", "Website Activity"]) {
       expect(await screen.findByRole("button", { name: new RegExp(`^${label}`) })).toBeTruthy();
     }
   });
@@ -229,7 +228,7 @@ describe("Marketing submission modal", () => {
     await excludeEverythingElse();
     await reviewSubmission();
 
-    // Six of the eight Marketing KPIs have nothing behind them in this
+    // Four of the six Marketing KPIs have nothing behind them in this
     // submission, and the review says so with a reason for each.
     expect((await screen.findAllByText(/Not reported from this submission/i)).length).toBeGreaterThan(0);
 

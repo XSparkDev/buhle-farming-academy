@@ -156,7 +156,7 @@ export interface DataStoreValue {
    *  category that this season's configuration does not carry. */
   farmingConfig: FarmingConfig;
   /** Marketing: approved enquiry channels and OUTCOMES, campaign channels and
-   *  states, lead sources, partnership types and states, programmes and
+   *  states, partnership types and states, programmes and
    *  provinces. The outcome list is configuration because the conversion rate is
    *  derived from it: adding an outcome there immediately changes what counts as
    *  a conversion, and that is a policy decision rather than a coding one. */

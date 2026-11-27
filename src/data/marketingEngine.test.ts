@@ -5,7 +5,6 @@ import {
   responseTimeDays,
   summariseCampaigns,
   summariseEnquiries,
-  summariseLeads,
   summarisePartnerships,
   summariseWebsite,
 } from "./marketingEngine";
@@ -276,69 +275,6 @@ describe("campaign summary", () => {
   });
 });
 
-describe("lead summary", () => {
-  const lead = (over: Partial<MarketingReport["leads"]["records"][number]> = {}) => ({
-    id: "l1",
-    source: "Website" as const,
-    period: "September 2026",
-    leadsGenerated: 100,
-    leadsQualified: 60,
-    leadsConverted: 30,
-    spend: 5000,
-    notes: "",
-    ...over,
-  });
-
-  it("derives conversion and qualification rates from the three counts", () => {
-    const report = {
-      ...baseReport(),
-      leads: { records: [lead()], commentary: "", notApplicable: false },
-    };
-    const s = summariseLeads(report)!;
-    expect(s.generated).toBe(100);
-    expect(s.conversionRatePct).toBe(30);
-    expect(s.qualificationRatePct).toBe(60);
-  });
-
-  it("derives no conversion rate when no leads were generated", () => {
-    const report = {
-      ...baseReport(),
-      leads: { records: [lead({ id: "1", leadsGenerated: 0 })], commentary: "", notApplicable: false },
-    };
-    // 0 leads is not a 0% conversion rate; it is no denominator.
-    expect(summariseLeads(report)!.conversionRatePct).toBeNull();
-  });
-
-  it("reports an impossible funnel rather than a rate above 100%", () => {
-    const report = {
-      ...baseReport(),
-      leads: {
-        records: [lead({ id: "1", leadsGenerated: 10, leadsConverted: 30 })],
-        commentary: "",
-        notApplicable: false,
-      },
-    };
-    expect(summariseLeads(report)!.inconsistent).toHaveLength(1);
-  });
-
-  it("ranks sources so the best and worst can be named", () => {
-    const report = {
-      ...baseReport(),
-      leads: {
-        records: [
-          lead({ id: "1", source: "Radio", leadsGenerated: 100, leadsConverted: 5 }),
-          lead({ id: "2", source: "Referral", leadsGenerated: 50, leadsConverted: 40 }),
-        ],
-        commentary: "",
-        notApplicable: false,
-      },
-    };
-    const s = summariseLeads(report)!;
-    expect(s.bestSource).toBe("Referral");
-    expect(s.worstSource).toBe("Radio");
-  });
-});
-
 describe("partnership summary", () => {
   const partner = (over: Partial<MarketingReport["partnerships"]["records"][number]> = {}) => ({
     id: "p1",
@@ -483,7 +419,7 @@ describe("KPI computation", () => {
   it("skips every KPI on an empty submission and explains each one", () => {
     const result = computeMarketingKpis(baseReport(), kpiList, CONFIG);
     expect(result.entries).toHaveLength(0);
-    expect(result.skipped).toHaveLength(8);
+    expect(result.skipped).toHaveLength(6);
     for (const s of result.skipped) {
       expect(s.detail.length).toBeGreaterThan(20);
     }
@@ -492,7 +428,7 @@ describe("KPI computation", () => {
 
 describe("status preview", () => {
   it("will not show a green light for a figure with no approved threshold", () => {
-    const kpi = MARKETING_SUBMISSION_KPIS.find((k) => k.id === MARKETING_KPI_IDS.leadsGenerated)!;
+    const kpi = MARKETING_SUBMISSION_KPIS.find((k) => k.id === MARKETING_KPI_IDS.campaignsDelivered)!;
     expect(kpi.greenThreshold).toBeNull();
     const preview = previewMarketingStatus(kpi, 500);
     expect(preview.status).toBe("threshold_unset");
@@ -500,7 +436,7 @@ describe("status preview", () => {
   });
 
   it("judges a live preview by its value, not by the stored availability flag", () => {
-    const kpi = MARKETING_SUBMISSION_KPIS.find((k) => k.id === MARKETING_KPI_IDS.leadsGenerated)!;
+    const kpi = MARKETING_SUBMISSION_KPIS.find((k) => k.id === MARKETING_KPI_IDS.campaignsDelivered)!;
     // dataAvailable is false until a submission lands; the preview must still
     // show the value the manager just typed.
     expect(kpi.dataAvailable).toBe(false);
@@ -508,7 +444,7 @@ describe("status preview", () => {
   });
 
   it("reports an empty figure as no data rather than not-available", () => {
-    const kpi = MARKETING_SUBMISSION_KPIS.find((k) => k.id === MARKETING_KPI_IDS.leadsGenerated)!;
+    const kpi = MARKETING_SUBMISSION_KPIS.find((k) => k.id === MARKETING_KPI_IDS.campaignsDelivered)!;
     expect(previewMarketingStatus(kpi, null).status).toBe("no_data");
   });
 

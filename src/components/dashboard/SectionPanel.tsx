@@ -20,11 +20,14 @@ export interface PanelItem {
  */
 export function SectionPanel({
   figures,
+  insights,
   summary,
   items = [],
   preview,
 }: {
-  /** The section's written summary, directly under its figures. */
+  /** Graphics that belong straight under the figures. */
+  insights?: ReactNode;
+  /** The section's written summary, below the figures and any insights. */
   summary?: ReactNode;
   /** The section's derived readouts. */
   figures?: ReactNode;
@@ -55,6 +58,7 @@ export function SectionPanel({
           />
         </div>
       ) : null}
+      {insights}
       {summary}
       {preview && items.some((item) => item.kpi) ? <FloatablePreview>{preview(items)}</FloatablePreview> : null}
       {controls}

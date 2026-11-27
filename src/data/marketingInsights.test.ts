@@ -27,7 +27,13 @@ describe("Enquiries / Leads insights", () => {
   });
 
   it("computes average days to first contact and normalises SA cell numbers", () => {
-    expect(averageDaysToFirstContact(records)).toBe(2);
+    // Reaching New is not a contact; the clock stops at Contacted.
+    expect(averageDaysToFirstContact(records)).toBeNull();
+    const contacted = {
+      ...records[0],
+      statusChanges: [...records[0].statusChanges, { from: "New", to: "Contacted", at: "2026-11-05T08:00:00.000Z", by: "Zamo" }],
+    };
+    expect(averageDaysToFirstContact([contacted])).toBe(2);
     expect(plausibleCell("082 123 4567")).toBe(true);
     expect(normaliseCell("082 123 4567")).toBe("+27821234567");
     expect(plausibleCell("123")).toBe(false);

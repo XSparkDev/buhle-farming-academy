@@ -91,7 +91,9 @@ export function EditableRegister<T extends { id: string; createdAt?: string; upd
           disabled={Boolean(edit)}
           onClick={() => {
             const row = blank();
-            onChange([...rows, row]);
+            // Newest first, beside the button. Clearing filters keeps the blank record visible.
+            filter.clear();
+            onChange([row, ...rows]);
             editor.startEdit(row, true);
           }}
           className="shrink-0 rounded-full border border-ink/15 px-3 py-1 text-xs font-semibold text-ink hover:bg-ink/5 disabled:cursor-not-allowed disabled:opacity-40"

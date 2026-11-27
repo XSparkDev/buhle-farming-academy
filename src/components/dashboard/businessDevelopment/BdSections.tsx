@@ -381,7 +381,9 @@ export function LeadSection({
           addLabel="Add lead"
           onAdd={() => {
             const row = { ...blankLead(), id: uid(), owner: actor };
-            onChange({ ...data, leads: [...data.leads, row] });
+            // Newest first, beside the button. Clearing filters keeps the blank record visible.
+            filter.clear();
+            onChange({ ...data, leads: [row, ...data.leads] });
             editor.startEdit(row, true);
           }}
         />
@@ -699,7 +701,9 @@ export function OpportunitySection({
           addLabel="Add project"
           onAdd={() => {
             const row = { ...blankOpportunity(), id: uid(), owner: actor };
-            onChange({ ...data, opportunities: [...data.opportunities, row] });
+            // Newest first, beside the button. Clearing filters keeps the blank record visible.
+            filter.clear();
+            onChange({ ...data, opportunities: [row, ...data.opportunities] });
             editor.startEdit(row, true);
           }}
         />
@@ -1132,7 +1136,9 @@ export function ProposalSection({
           addLabel="Add proposal"
           onAdd={() => {
             const row = { ...blankProposal(), id: uid(), owner: actor };
-            onChange({ ...data, proposals: [...data.proposals, row] });
+            // Newest first, beside the button. Clearing filters keeps the blank record visible.
+            filter.clear();
+            onChange({ ...data, proposals: [row, ...data.proposals] });
             editor.startEdit(row, true);
           }}
         />
@@ -1414,7 +1420,9 @@ export function NewBusinessSection({
           addLabel="Add win"
           onAdd={() => {
             const row = { ...blankNewBusiness(), id: uid(), owner: actor };
-            onChange({ ...data, newBusiness: [...data.newBusiness, row] });
+            // Newest first, beside the button. Clearing filters keeps the blank record visible.
+            filter.clear();
+            onChange({ ...data, newBusiness: [row, ...data.newBusiness] });
             editor.startEdit(row, true);
           }}
         />

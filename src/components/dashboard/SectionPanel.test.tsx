@@ -107,3 +107,20 @@ describe("open record safety in a submission", () => {
     expect(screen.getByRole("button", { name: /Add registration/ })).toBeTruthy();
   });
 });
+
+describe("adding a record", () => {
+  it.each([
+    ["BD", BdSubmitDataModal, /Add lead/, /Search organisation or contact/],
+    ["Operations", OperationsSubmitDataModal, /Add registration/, /Search records/],
+  ] as const)("puts the new %s record first, even while a search is active", async (_name, Modal, add, search) => {
+    const user = userEvent.setup();
+    renderModal(Modal);
+
+    await user.type(await screen.findByRole("searchbox", { name: search }), "no-such-record");
+    await user.click(screen.getByRole("button", { name: add }));
+
+    const first = document.querySelector("[data-record-id]") as HTMLElement;
+    expect(first.textContent).toMatch(/Save/);
+    expect((screen.getByRole("searchbox", { name: search }) as HTMLInputElement).value).toBe("");
+  });
+});

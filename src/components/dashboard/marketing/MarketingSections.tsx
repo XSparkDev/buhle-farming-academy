@@ -423,7 +423,9 @@ export function EnquirySection({
                   id: uid(),
                   createdAt: new Date().toISOString(),
                 };
-                onChange({ ...data, records: [...data.records, row] });
+                // Newest first, beside the button. Clearing filters keeps the blank record visible.
+                filter.clear();
+                onChange({ ...data, records: [row, ...data.records] });
                 editor.startEdit(row, true);
               }}
             />
@@ -749,7 +751,9 @@ export function CampaignSection({
               addLabel="Add campaign"
               onAdd={() => {
                 const row = { ...blankCampaignRecord(), id: uid(), createdAt: new Date().toISOString() };
-                onChange({ ...data, records: [...data.records, row] });
+                // Newest first, beside the button. Clearing filters keeps the blank record visible.
+                filter.clear();
+                onChange({ ...data, records: [row, ...data.records] });
                 editor.startEdit(row, true);
               }}
             />
@@ -1044,7 +1048,9 @@ export function LeadSection({
               addLabel="Add lead source"
               onAdd={() => {
                 const row = { ...blankLeadSourceRecord(), id: uid() };
-                onChange({ ...data, records: [...data.records, row] });
+                // Newest first, beside the button. Clearing filters keeps the blank record visible.
+                filter.clear();
+                onChange({ ...data, records: [row, ...data.records] });
                 editor.startEdit(row, true);
               }}
             />
@@ -1257,7 +1263,9 @@ export function PartnershipSection({
               addLabel="Add partnership"
               onAdd={() => {
                 const row = { ...blankPartnershipRecord(), id: uid() };
-                onChange({ ...data, records: [...data.records, row] });
+                // Newest first, beside the button. Clearing filters keeps the blank record visible.
+                filter.clear();
+                onChange({ ...data, records: [row, ...data.records] });
                 editor.startEdit(row, true);
               }}
             />

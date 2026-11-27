@@ -40,7 +40,7 @@ export const MARKETING_SECTION_KEYS = [
 export type MarketingSectionKey = (typeof MARKETING_SECTION_KEYS)[number];
 
 export const MARKETING_SECTION_LABELS: Record<MarketingSectionKey, string> = {
-  enquiries: "Enquiries",
+  enquiries: "Enquiries / Leads",
   campaigns: "Campaigns",
   leads: "Lead Generation",
   partnerships: "Partnerships",
@@ -150,6 +150,10 @@ export type PartnershipContribution = "Cash" | "In kind" | "Both" | "None";
  */
 export interface EnquiryRecord {
   id: string;
+  firstName?: string;
+  surname?: string;
+  cell?: string;
+  email?: string;
   /** Configured source of the enquiry. */
   channel: EnquiryChannel | "";
   /** ISO date the enquiry was received. */

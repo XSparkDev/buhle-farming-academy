@@ -108,6 +108,18 @@ function notApproved(section: MarketingSectionKey, field: string, value: string)
 // Enquiries
 // ---------------------------------------------------------------------------
 
+/** Normalise a South African cell number to +27... where possible. */
+export function normaliseCell(raw: string): string {
+  const digits = raw.replace(/[\s()-]/g, "");
+  if (/^0\d{9}$/.test(digits)) return `+27${digits.slice(1)}`;
+  if (/^\+27\d{9}$/.test(digits)) return digits;
+  return raw.trim();
+}
+
+export function plausibleCell(raw: string): boolean {
+  return /^(\+27\d{9}|0\d{9})$/.test(raw.replace(/[\s()-]/g, ""));
+}
+
 function validateEnquiries(report: MarketingReport, options: ValidateMarketingOptions): MarketingValidationIssue[] {
   const issues: MarketingValidationIssue[] = [];
   const { enquiryChannels, enquiryOutcomes, enquiryStatuses, programmes, courses, provinces } = options.config;
@@ -115,6 +127,12 @@ function validateEnquiries(report: MarketingReport, options: ValidateMarketingOp
 
   report.enquiries.records.forEach((r, i) => {
     const n = i + 1;
+    if (!isBlank(r.cell ?? "") && !plausibleCell(r.cell ?? "")) {
+      issues.push(inconsistent("enquiries", `Enquiry ${n} - Cell number`, "Use 0XXXXXXXXX or +27XXXXXXXXX"));
+    }
+    if (!isBlank(r.email ?? "") && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.email ?? "")) {
+      issues.push(inconsistent("enquiries", `Enquiry ${n} - Email`, "Email address is not valid"));
+    }
     if (isBlank(r.channel)) issues.push(missing("enquiries", `Enquiry ${n} - Channel`));
     else if (enquiryChannels.length > 0 && !enquiryChannels.includes(r.channel as EnquiryChannel)) {
       issues.push(notApproved("enquiries", `Enquiry ${n} - Channel`, r.channel));

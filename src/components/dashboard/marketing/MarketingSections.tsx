@@ -232,6 +232,34 @@ export function EnquirySection({
               emptyText="No enquiries recorded yet."
               columns={[
                 {
+                  key: "firstName",
+                  label: "First name",
+                  render: (row, patch) => (
+                    <TextField label="First name" value={row.firstName ?? ""} onChange={(v) => patch({ firstName: v } as never)} />
+                  ),
+                },
+                {
+                  key: "surname",
+                  label: "Surname",
+                  render: (row, patch) => (
+                    <TextField label="Surname" value={row.surname ?? ""} onChange={(v) => patch({ surname: v } as never)} />
+                  ),
+                },
+                {
+                  key: "cell",
+                  label: "Cell number",
+                  render: (row, patch) => (
+                    <TextField label="Cell number" value={row.cell ?? ""} onChange={(v) => patch({ cell: v } as never)} />
+                  ),
+                },
+                {
+                  key: "email",
+                  label: "Email",
+                  render: (row, patch) => (
+                    <TextField label="Email" value={row.email ?? ""} onChange={(v) => patch({ email: v } as never)} />
+                  ),
+                },
+                {
                   key: "channel",
                   label: "Channel",
                   required: true,

@@ -663,3 +663,32 @@ export function marketingKpisNeedingExplanation(
     return [{ kpiId, name: kpi?.name ?? kpiId, value, status }];
   });
 }
+/** Pure, display-only insights for the Enquiries / Leads register. */
+export function enquiryFunnel(records: EnquiryRecord[]): { label: string; value: number }[] {
+  return ["New", "Contacted", "Follow-up", "Closed", "Enrolled"].map((label) => ({
+    label,
+    value: records.filter((r) => label === "Enrolled" ? r.outcome === "Enrolled" : r.status === label).length,
+  }));
+}
+
+export function countBy(records: EnquiryRecord[], key: "channel" | "province" | "programmeInterest") {
+  const field = key === "programmeInterest" ? "programmeInterest" : key;
+  const counts = new Map<string, number>();
+  records.forEach((r) => {
+    const value = String(r[field] ?? "").trim();
+    if (value) counts.set(value, (counts.get(value) ?? 0) + 1);
+  });
+  return [...counts.entries()]
+    .map(([label, value]) => ({ label, value }))
+    .sort((a, b) => b.value - a.value);
+}
+
+export function averageDaysToFirstContact(records: EnquiryRecord[]): number | null {
+  const days = records
+    .filter((r) => r.statusChanges?.some((c) => c.from === "" && c.to === "New") && r.dateReceived)
+    .map((r) => {
+      const first = r.statusChanges!.find((c) => c.from === "" && c.to === "New")!;
+      return Math.max(0, (new Date(first.at).getTime() - new Date(r.dateReceived).getTime()) / 86_400_000);
+    });
+  return days.length ? Math.round(days.reduce((s, d) => s + d, 0) / days.length) : null;
+}

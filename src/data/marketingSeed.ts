@@ -160,6 +160,10 @@ export const DEFAULT_MARKETING_CONFIG: MarketingConfig = {
 export function blankEnquiryRecord() {
   return {
     id: "",
+    firstName: "",
+    surname: "",
+    cell: "",
+    email: "",
     channel: "" as EnquiryChannel | "",
     dateReceived: "",
     programmeInterest: "",

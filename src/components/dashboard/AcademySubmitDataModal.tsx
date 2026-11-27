@@ -55,7 +55,7 @@ const stateLabel: Record<string, string> = {
  * Warning and opens the next cycle. Nothing derived is typeable.
  */
 export function AcademySubmitDataModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { cycles, kpis, academyConfig, academyReports, saveAcademyDraft, submitAcademyReport } = useDataStore();
+  const { cycles, kpis, academyConfig, academyReports, submitAcademyReport } = useDataStore();
   const { user } = useAuth();
   const toast = useToast();
 
@@ -129,12 +129,6 @@ export function AcademySubmitDataModal({ open, onClose }: { open: boolean; onClo
       const baseReport = prev && working && prev.cycleId === working.cycleId ? prev : working;
       return baseReport ? { ...baseReport, ...patch } : prev;
     });
-  }
-
-  function handleSaveDraft() {
-    if (!working) return;
-    saveAcademyDraft(working, user?.name ?? "Unknown");
-    toast.success(`Draft saved for ${working.reportingPeriod}`);
   }
 
   function handleReview() {
@@ -311,14 +305,7 @@ export function AcademySubmitDataModal({ open, onClose }: { open: boolean; onClo
             </div>
           )}
 
-          <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-2 border-t border-ink/10 bg-white px-4 py-4 backdrop-blur">
-            <button
-              type="button"
-              onClick={handleSaveDraft}
-              className="rounded-full border border-ink/15 px-4 py-2 text-sm font-medium text-ink-soft/70 hover:bg-ink/5"
-            >
-              Save Draft
-            </button>
+          <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-2 border-t border-ink/10 bg-white px-4 py-4 backdrop-blur">
             <div className="flex items-center gap-2">
               {showReview ? (
                 <>

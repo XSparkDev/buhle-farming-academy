@@ -47,8 +47,8 @@ function revealBlock(id: string, block: ScrollLogicalPosition = "center") {
  *  - Edits are made against a DRAFT COPY. Cancel restores the last saved values
  *    by throwing the draft away; a record added and then cancelled is removed
  *    again. Nothing is written until Save passes validation.
- *  - Save commits to the modal's working draft only. The modal's Save Draft
- *    and Submit remain the real save and the real submission.
+ *  - Save commits to the modal's working draft only. Submit is what
+ *    makes it a real submission.
  */
 export function useRegisterEditor<T extends { id: string }>({
   edit,

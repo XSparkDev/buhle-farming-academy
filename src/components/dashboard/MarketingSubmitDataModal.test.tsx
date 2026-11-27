@@ -293,12 +293,9 @@ describe("Marketing submission modal", () => {
     expect(screen.queryByRole("button", { name: /Download template/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Export CSV/ })).toBeNull();
 
-    await user.click(screen.getByRole("button", { name: /Save Draft/ }));
-    await waitFor(() => expect(currentStore.marketingReports.length).toBe(1));
-    const draft = currentStore.marketingReports[0];
-    expect(draft.website.records).toHaveLength(1);
-    expect(draft.website.records[0].sessions).toBe(3000);
-    expect(draft.website.records[0].period).toBe("2026-09");
+    // The imported row shows its figures in the read-only table.
+    expect(screen.getByRole("cell", { name: /3.?000/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Save Draft/ })).toBeNull();
   });
 
   it("rejects a CSV row that breaks the website rules and explains why", async () => {
@@ -320,20 +317,5 @@ describe("Marketing submission modal", () => {
     await user.click(screen.getByRole("button", { name: /Validate rows/ }));
     expect(await screen.findByText(/at least one session/)).toBeTruthy();
     expect((screen.getByRole("button", { name: /Import 0 row/ }) as HTMLButtonElement).disabled).toBe(true);
-  });
-
-  it("saves a draft without deriving anything", async () => {
-    renderModal();
-    await addOneConvertedEnquiry();
-    await user.click(screen.getByRole("button", { name: /Save Draft/ }));
-
-    await waitFor(() => expect(currentStore.marketingReports.length).toBe(1));
-    const draft = currentStore.marketingReports[0];
-    expect(draft.status).toBe("Draft");
-
-    // A draft must not touch the KPIs. The seeded enquiry figure is still the
-    // one from the demo data, not the 1 typed into the draft above.
-    const enquiriesKpi = currentStore.kpis.find((k) => k.id === "kpi-enquiries");
-    expect(enquiriesKpi?.currentValue).toBe(148);
   });
 });

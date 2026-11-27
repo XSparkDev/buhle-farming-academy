@@ -168,22 +168,6 @@ describe("Operations submission modal", () => {
     });
   });
 
-  it("saves a draft without submitting or touching the KPIs", async () => {
-    renderModal();
-
-    await addOneValidEnrolment();
-    await user.click(screen.getByRole("button", { name: /Save Draft/ }));
-
-    await waitFor(() => {
-      expect(currentStore.operationsReports.some((r) => r.status === "Draft")).toBe(true);
-    });
-    // A draft is not a submission: the KPI must still read as unavailable, with
-    // no derived value and no timestamp.
-    const active = currentStore.kpis.find((k) => k.id === "kpi-enrolment")!;
-    expect(active.dataAvailable).toBe(false);
-    expect(active.lastUpdated ?? null).toBeNull();
-  });
-
   it("derives KPIs from a complete submission and clears what it cannot derive", async () => {
     renderModal();
 

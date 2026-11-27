@@ -3,7 +3,6 @@ import { SubmissionModal } from "./SubmissionModal";
 import { StatusBadge } from "../kpi/StatusBadge";
 import { useDataStore } from "../../data/DataStoreContext";
 import { useAuth } from "../../auth/AuthContext";
-import { useToast } from "../common/ToastContext";
 import { computeNextDueDate, getEffectiveStatus } from "../../data/cycleEngine";
 import { getStatusForValue } from "../../data/kpiEngine";
 import { createBlankHrReport } from "../../data/hrSeed";
@@ -56,9 +55,8 @@ const stateLabel: Record<HrSectionState, string> = {
  * dashboards until Submit, which runs the full Section 19 chain in one step.
  */
 export function HrSubmitDataModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { kpis, cycles, hrReports, hrConfig, saveHrDraft, submitHrReport } = useDataStore();
+  const { kpis, cycles, hrReports, hrConfig, submitHrReport } = useDataStore();
   const { user } = useAuth();
-  const toast = useToast();
 
   // The cycle this submission fulfils: the soonest-due HR cycle that has not
   // been closed out, using the same cycle engine the dashboard reads.
@@ -163,12 +161,6 @@ export function HrSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
       const base = prev && working && prev.cycleId === working.cycleId ? prev : working;
       return base ? { ...base, ...patch } : prev;
     });
-  }
-
-  function handleSaveDraft() {
-    if (!working) return;
-    saveHrDraft(working, user?.name ?? "Unknown");
-    toast.success(`Draft saved for ${working.reportingPeriod}`);
   }
 
   function handleReview() {
@@ -328,14 +320,7 @@ export function HrSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
           )}
 
           {/* Footer - navigation, draft, submit */}
-          <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-2 border-t border-ink/10 bg-white px-4 py-4 backdrop-blur">
-            <button
-              type="button"
-              onClick={handleSaveDraft}
-              className="rounded-full border border-ink/15 px-4 py-2 text-sm font-medium text-ink-soft/70 hover:bg-ink/5"
-            >
-              Save Draft
-            </button>
+          <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-2 border-t border-ink/10 bg-white px-4 py-4 backdrop-blur">
             <div className="flex items-center gap-2">
               {showReview ? (
                 <>

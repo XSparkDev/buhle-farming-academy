@@ -457,28 +457,6 @@ describe("Finance Data Submission", () => {
     expect(submitted[0].cycleId).toBe("cyc-finance-2026-09");
   });
 
-  // Supporting behaviour: a draft survives being saved, and is picked back up.
-  it("saves a draft without submitting it or moving any KPI", async () => {
-    renderModal();
-
-    await goToSection(/^Revenue/);
-    await user.click(await screen.findByRole("button", { name: /Add revenue line/ }));
-    await setNumber(/^Actual/, 450000);
-    await saveOpenRecord();
-    await user.click(await screen.findByRole("button", { name: /Save Draft/ }));
-
-    await waitFor(() => expect(currentStore.financeReports).toHaveLength(1));
-    const draft = currentStore.financeReports[0];
-    expect(draft.status).toBe("Draft");
-    expect(draft.revenue.lines[0].actual).toBe(450000);
-    // Saving a draft must not move a KPI or advance a cycle.
-    expect(currentStore.cycles.find((c) => c.cycleId === "cyc-finance-2026-09")!.status).toBe("In Progress");
-    expect(kpi("kpi-revenue").dataAvailable).toBeFalsy();
-
-    const entry = currentStore.auditLog.find((a) => a.action === "finance_draft_saved");
-    expect(entry).toBeDefined();
-  });
-
   // Supporting behaviour: a failed import is a visible state, not an empty
   // section, and it blocks submission until it is resolved (Section 33).
   it("records a failed workbook import and refuses to submit until it is resolved", async () => {

@@ -313,21 +313,4 @@ describe("HR Data Submission", () => {
     expect(submitted[0].cycleId).toBe("cyc-hr-data-2026-09");
     expect(submitted[0].reportingPeriod).toBe("September 2026");
   });
-
-  // Supporting behaviour: a draft survives being saved.
-  it("saves a draft without submitting it", async () => {
-    renderModal();
-
-    await goToSection(/^Attendance/);
-    await setNumber(/^Active employees/, 30);
-    await user.click(await screen.findByRole("button", { name: /Save Draft/ }));
-
-    await waitFor(() => expect(currentStore.hrReports).toHaveLength(1));
-    const draft = currentStore.hrReports[0];
-    expect(draft.status).toBe("Draft");
-    expect(draft.attendance.activeEmployees).toBe(30);
-    // Saving a draft must not move any KPI or advance any cycle.
-    expect(currentStore.cycles.find((c) => c.cycleId === "cyc-hr-data-2026-09")!.status).toBe("In Progress");
-    expect(kpi("kpi-absenteeism").dataAvailable).toBe(false);
-  });
 });

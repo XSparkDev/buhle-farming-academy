@@ -124,6 +124,9 @@ function validateOpportunities(report: BdReport, options: ValidateBdOptions): Bd
     else if (!config.opportunityStages.includes(r.stage)) {
       issues.push(notApproved("opportunities", `${n} - Stage`, r.stage, "stage"));
     }
+    if (!isBlank(r.projectStatus) && !config.projectStatuses.includes(r.projectStatus as string)) {
+      issues.push(notApproved("opportunities", `${n} - Project status`, r.projectStatus as string, "project status"));
+    }
 
     const open = r.stage !== "Project close-out";
     if (r.estimatedValue === null && open) {

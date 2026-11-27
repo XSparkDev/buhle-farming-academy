@@ -47,6 +47,9 @@ const pct = (num: number, den: number) => (den > 0 ? (num / den) * 100 : null);
 const round1 = (v: number) => Math.round(v * 10) / 10;
 const dayMs = 86_400_000;
 
+/** Rands, spaced thousands, no cents. Used in the client history lines. */
+const currency = (value: number) => `R${Math.round(value).toLocaleString("en-ZA").replace(/,/g, " ")}`;
+
 /** Statuses in which a third meeting really does mean the lead is stuck.
  *  Named so the warning and any future rule use exactly the same set. */
 export const LEAD_ATTENTION_STATUSES: readonly string[] = ["New", "Contacted"];
@@ -242,6 +245,55 @@ export function projectBelowContact(project: Opportunity, config: BdConfig, toda
   return recent < config.minContactsPerQuarter;
 }
 
+/** Contacts logged against a project in the last 90 days. The same window the
+ *  below-contact test uses, so the figure on the record and the KPI agree. */
+export function contactsThisQuarter(project: Opportunity, today: Date = new Date()): number {
+  const windowStart = today.getTime() - 90 * dayMs;
+  return (project.contacts ?? []).filter((c) => {
+    const at = new Date(c.date).getTime();
+    return Number.isFinite(at) && at >= windowStart && at <= today.getTime();
+  }).length;
+}
+
+export interface ProjectReportProgress {
+  total: number;
+  onTime: number;
+  late: number;
+  overdue: number;
+  upcoming: number;
+  submitted: number;
+}
+
+/** One project's reporting schedule split into the four states a progress bar
+ *  needs. Derived from the due dates and the submissions recorded against
+ *  them - on time is submitted on or before the due date, overdue is a past
+ *  due date with no submission at all. */
+export function projectReportProgress(project: Opportunity, today: Date = new Date()): ProjectReportProgress {
+  const dueDates = project.reporting?.dueDates.filter(Boolean) ?? [];
+  const submissions = project.reporting?.submissions ?? [];
+  let onTime = 0;
+  let late = 0;
+  let overdue = 0;
+  let upcoming = 0;
+  for (const dueDate of dueDates) {
+    const submission = submissions.find((s) => s.dueDate === dueDate && Boolean(s.submittedDate));
+    if (submission?.submittedDate) {
+      if (submission.onTime ?? submission.submittedDate <= dueDate) onTime += 1;
+      else late += 1;
+    } else if (new Date(dueDate).getTime() < today.getTime()) overdue += 1;
+    else upcoming += 1;
+  }
+  return { total: dueDates.length, onTime, late, overdue, upcoming, submitted: onTime + late };
+}
+
+/** The sentence that must accompany the bar, so the progress is never colour
+ *  alone: "3 of 4 reports submitted, 1 overdue". */
+export function projectReportProgressText(progress: ProjectReportProgress): string {
+  if (progress.total === 0) return "No reporting schedule set";
+  const base = `${progress.submitted} of ${progress.total} reports submitted`;
+  return progress.overdue > 0 ? `${base}, ${progress.overdue} overdue` : base;
+}
+
 /** A project waiting for funding beyond the configured limit. */
 export function projectAwaitingFundingOverdue(
   project: Opportunity,
@@ -411,6 +463,155 @@ export function deriveClientList(report: BdReport): BDClientRow[] {
     rows.set(client, row);
   }
   return [...rows.values()].sort((a, b) => b.totalValue - a.totalValue);
+}
+
+export type ClientHistoryKind = "lead" | "proposal" | "project" | "contact" | "alert";
+
+export interface ClientHistoryEvent {
+  /** ISO timestamp. Date-only sources are normalised to midnight UTC so the
+   *  whole history sorts on one scale. */
+  at: string;
+  kind: ClientHistoryKind;
+  /** What happened, in the client's own terms. */
+  label: string;
+  /** The record the event came from, so a long history stays readable. */
+  record?: string;
+  /** Who made the change, where the register recorded it. */
+  by?: string;
+}
+
+const sameClient = (a: string | undefined, b: string) =>
+  (a ?? "").trim().toLowerCase() === b.trim().toLowerCase();
+
+/** A date-only string becomes midnight; a full ISO timestamp is kept as is. */
+function atFrom(value: string | undefined | null): string | null {
+  if (!value) return null;
+  const text = String(value);
+  const iso = text.length <= 10 ? `${text}T00:00:00.000Z` : text;
+  return Number.isNaN(new Date(iso).getTime()) ? null : iso;
+}
+
+/**
+ * Everything the registers know about one client, newest first.
+ *
+ * This is the CRM view a BD manager asks for when a client phones: when they
+ * first appeared, every status the lead moved through, every proposal and
+ * what happened to it, when the project started, how its value changed, who
+ * has spoken to them, and which reports are outstanding. It reads the three
+ * registers and derives nothing new - a pure function over one report, so the
+ * same history can be shown inside a lead, a proposal, a project, or the
+ * derived client list without four different answers.
+ *
+ * Matching is case-insensitive and trimmed, because "Thornhill Agri Services"
+ * and "thornhill agri services " are one client to everyone except a string
+ * comparison.
+ */
+export function buildClientHistory(
+  report: BdReport,
+  clientName: string,
+  today: Date = new Date()
+): ClientHistoryEvent[] {
+  const name = clientName.trim();
+  if (!name) return [];
+  const events: ClientHistoryEvent[] = [];
+  const push = (at: string | null, kind: ClientHistoryKind, label: string, record?: string, by?: string) => {
+    if (at) events.push({ at, kind, label, record, by });
+  };
+
+  for (const lead of report.leads.leads) {
+    if (!sameClient(lead.organisation, name)) continue;
+    const record = lead.organisation;
+    push(atFrom(lead.createdAt ?? lead.dateReceived), "lead", `Lead created from ${lead.source || "an enquiry"}`, record, lead.owner);
+    for (const change of lead.statusChanges ?? []) {
+      push(atFrom(change.at), "lead", `Lead status ${change.from || "not set"} -> ${change.to}`, record, change.by);
+    }
+  }
+
+  for (const proposal of report.proposals.proposals) {
+    if (!sameClient(proposal.client, name)) continue;
+    const record = proposal.client;
+    push(
+      atFrom(proposal.createdAt ?? proposal.dateSubmitted),
+      "proposal",
+      proposal.proposalValue === null
+        ? "Proposal created"
+        : `Proposal created at ${currency(proposal.proposalValue)}`,
+      record,
+      proposal.owner
+    );
+    for (const change of proposal.statusChanges ?? []) {
+      push(atFrom(change.at), "proposal", `Proposal status ${change.from || "not set"} -> ${change.to}`, record, change.by);
+    }
+  }
+
+  for (const project of report.opportunities.opportunities) {
+    if (!sameClient(project.client, name)) continue;
+    const record = project.opportunityName || project.client;
+    push(
+      atFrom(project.createdAt ?? project.dateCreated),
+      "project",
+      project.estimatedValue === null
+        ? "Project created"
+        : `Project created at ${currency(project.estimatedValue)}`,
+      record,
+      project.owner
+    );
+    for (const change of project.statusChanges ?? []) {
+      push(atFrom(change.at), "project", `Stage ${change.from || "not set"} -> ${change.to}`, record, change.by);
+    }
+    for (const change of project.projectStatusChanges ?? []) {
+      push(atFrom(change.at), "project", `Project status ${change.from || "not set"} -> ${change.to}`, record, change.by);
+    }
+    const history = project.valueHistory ?? [];
+    history.forEach((change, index) => {
+      const previous = index === 0 ? null : history[index - 1].value;
+      push(
+        atFrom(change.date),
+        "project",
+        previous === null
+          ? `Project value set to ${currency(change.value)}`
+          : `Project value ${currency(previous)} -> ${currency(change.value)}`,
+        record,
+        change.changedBy
+      );
+    });
+    for (const contact of project.contacts ?? []) {
+      push(atFrom(contact.date), "contact", `${contact.channel || "Contact"} logged`, record, project.owner);
+    }
+    const reporting = project.reporting;
+    for (const dueDate of reporting?.dueDates ?? []) {
+      const submission = (reporting?.submissions ?? []).find((s) => s.dueDate === dueDate && Boolean(s.submittedDate));
+      if (submission?.submittedDate) {
+        const late = submission.submittedDate > dueDate;
+        push(
+          atFrom(submission.submittedDate),
+          late ? "alert" : "project",
+          late ? `Report submitted late (due ${dueDate})` : "Report submitted on time",
+          record,
+          project.owner
+        );
+        continue;
+      }
+      const overdue = atFrom(dueDate);
+      const isPast = overdue !== null && new Date(overdue).getTime() < today.getTime();
+      push(overdue, isPast ? "alert" : "project", isPast ? "Report overdue" : "Report due", record, project.owner);
+    }
+  }
+
+  for (const win of report.newBusiness.newBusiness) {
+    if (!sameClient(win.client, name)) continue;
+    push(
+      atFrom(win.createdAt ?? win.awardDate),
+      "proposal",
+      win.wonValue === null
+        ? `Business won: ${win.businessService || "contract"}`
+        : `Business won: ${win.businessService || "contract"} at ${currency(win.wonValue)}`,
+      win.client,
+      win.owner
+    );
+  }
+
+  return events.sort((a, b) => b.at.localeCompare(a.at));
 }
 
 /** A short plain-language summary of one register, generated from its rows.

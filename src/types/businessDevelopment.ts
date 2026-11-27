@@ -90,8 +90,15 @@ export interface Opportunity {
   /** @deprecated Kept so older demo drafts still load. No longer edited or derived. */
   weightedValue?: number | null;
   stage: OpportunityStage;
+  /** Where the project itself stands, separate from the funding Stage: a
+   *  funded project can still be Parked, and a Cancelled one keeps the stage
+   *  it reached. Optional so drafts saved before this field still load; new
+   *  rows default to "Parked". No KPI reads it. */
+  projectStatus?: string;
   /** Stage changes made in this demo session, newest last. */
   statusChanges?: { from: string; to: string; at: string; by: string }[];
+  /** Project status changes made in this demo session, newest last. */
+  projectStatusChanges?: { from: string; to: string; at: string; by: string }[];
   expectedCloseDate?: string;
   owner: string;
   status?: string;
@@ -209,6 +216,9 @@ export interface BdConfig {
    *  policy question that belongs in Administration. */
   leadStatuses: string[];
   opportunityStages: readonly OpportunityStage[] | string[];
+  /** Where a project stands in its own right, shown as a badge on the record
+   *  and kept apart from the funding stage. Editable in Administration. */
+  projectStatuses: string[];
   proposalStatuses: readonly ProposalStatus[] | string[];
   partnershipStatuses: readonly PartnershipStatus[] | string[];
   opportunityTypes: string[];

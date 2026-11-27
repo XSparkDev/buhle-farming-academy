@@ -1412,6 +1412,18 @@ export function Administration() {
             onRemove={(index) => updateBdConfig({ nextActions: bdConfig.nextActions.filter((_, i) => i !== index) })}
           />
           <CategoryList
+            title="Project statuses"
+            description="The badge on an Active Project record. Separate from the funding stage: a funded project can still be Parked."
+            items={bdConfig.projectStatuses.map((label) => ({ label }))}
+            onRename={(index, label) =>
+              updateBdConfig({ projectStatuses: bdConfig.projectStatuses.map((c, i) => (i === index ? label : c)) })
+            }
+            onAdd={() => updateBdConfig({ projectStatuses: [...bdConfig.projectStatuses, "New project status"] })}
+            onRemove={(index) =>
+              updateBdConfig({ projectStatuses: bdConfig.projectStatuses.filter((_, i) => i !== index) })
+            }
+          />
+          <CategoryList
             title="Contact channels"
             description="Channels a project contact can be recorded against."
             items={bdConfig.contactChannels.map((label) => ({ label }))}

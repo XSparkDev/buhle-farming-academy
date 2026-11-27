@@ -1,7 +1,10 @@
-import { useEffect, useState, type Dispatch, type ReactNode, type MutableRefObject, type SetStateAction } from "react";
+import { useState, type Dispatch, type ReactNode, type MutableRefObject, type SetStateAction } from "react";
 import { RecordBlock, ReadOnlyField, type SummaryColumn } from "../RecordBlock";
+import { ConfirmDialog } from "../ConfirmDialog";
 import { RegisterFilterBar } from "../RegisterFilterBar";
 import { useRegisterFilter } from "../useRegisterFilter";
+import { useRegisterEditor, type RecordEditState, type RegisterEditHandle } from "../useRegisterEditor";
+import { ProgressBarSegmented } from "../ProgressBarSegmented";
 import { StatusChip } from "../StatusChip";
 import {
   Checkbox,
@@ -9,7 +12,6 @@ import {
   NumberField,
   OwnerField,
   Readout,
-  RecordTable,
   SelectField,
   TextArea,
   TextField,
@@ -17,9 +19,8 @@ import {
 import { NoDataNote, NotApplicableToggle, SourceTag, WarningPreview } from "../RegisterChrome";
 import { ProjectContactsEditor } from "./ProjectContactsEditor";
 import { ProjectReportingEditor } from "./ProjectReportingEditor";
-import { ProjectTracker } from "../ProjectTracker";
+import { ClientHistoryList, ClientHistoryPanel } from "./ClientHistory";
 import { DEMO_USERS } from "../../../data/demoData";
-import { useDataStore } from "../../../data/DataStoreContext";
 
 const OWNER_SUGGESTIONS = DEMO_USERS.filter(
   (u) => u.role === "business_development" || u.role === "business_development_marketing"
@@ -47,8 +48,8 @@ import {
   blankProposal,
 } from "../../../data/businessDevelopmentSeed";
 import { validateBdReport } from "../../../data/businessDevelopmentValidation";
-import { formatTimestamp } from "../../../data/format";
 import {
+  contactsThisQuarter,
   convertedByNextAction,
   deriveClientList,
   generateBdSectionCommentary,
@@ -56,6 +57,8 @@ import {
   overdueReports,
   previewBdStatus,
   projectAwaitingFundingOverdue,
+  projectReportProgress,
+  projectReportProgressText,
   summariseLeads,
   summariseNewBusiness,
   summariseOpportunities,
@@ -193,16 +196,64 @@ function Preview({ items }: { items: { kpi: Kpi | undefined; value: number | nul
 // Section 1 - Leads
 // ---------------------------------------------------------------------------
 
-export interface LeadEditState {
-  id: string;
-  draft: Lead;
-  isNew: boolean;
+export type LeadEditState = RecordEditState<Lead>;
+export type OpportunityEditState = RecordEditState<Opportunity>;
+export type ProposalEditState = RecordEditState<Proposal>;
+export type NewBusinessEditState = RecordEditState<NewBusiness>;
+
+/** Every register takes its open-record state from the modal, so an unsaved
+ *  edit survives a move to another section and the modal can offer to save or
+ *  discard it on close. */
+export interface RegisterEditProps<T> {
+  edit: RecordEditState<T> | null;
+  setEdit: Dispatch<SetStateAction<RecordEditState<T> | null>>;
+  editRef?: MutableRefObject<RegisterEditHandle | null>;
 }
 
-export interface LeadSectionExtra {
-  edit: LeadEditState | null;
-  setEdit: Dispatch<SetStateAction<LeadEditState | null>>;
-  editRef?: MutableRefObject<{ save: () => boolean; discard: () => void } | null>;
+export type LeadSectionExtra = RegisterEditProps<Lead>;
+
+/** Expand all / Collapse all / + Add, with the one-open-record rule stated in
+ *  words next to the disabled button rather than only implied by it. */
+function RegisterControls({
+  onExpandAll,
+  onCollapseAll,
+  onAdd,
+  addLabel,
+  blocked,
+}: {
+  onExpandAll: () => void;
+  onCollapseAll: () => void;
+  onAdd: () => void;
+  addLabel: string;
+  blocked: boolean;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <button
+        type="button"
+        onClick={onExpandAll}
+        className="rounded-full border border-ink/10 px-3 py-1 text-[11px] font-semibold text-ink-soft/60 hover:bg-ink/5"
+      >
+        Expand all
+      </button>
+      <button
+        type="button"
+        onClick={onCollapseAll}
+        className="rounded-full border border-ink/10 px-3 py-1 text-[11px] font-semibold text-ink-soft/60 hover:bg-ink/5"
+      >
+        Collapse all
+      </button>
+      <button
+        type="button"
+        disabled={blocked}
+        onClick={onAdd}
+        className="rounded-full border border-ink/15 px-3 py-1 text-[11px] font-semibold text-ink hover:bg-ink/5 disabled:opacity-40"
+      >
+        + {addLabel}
+      </button>
+      {blocked && <span className="text-[11px] text-ink-soft/50">Save or cancel the open record first</span>}
+    </div>
+  );
 }
 
 export function LeadSection({
@@ -217,8 +268,6 @@ export function LeadSection({
   setEdit,
   editRef,
 }: SectionProps<BdLeadsData> & LeadSectionExtra) {
-  const [expanded, setExpanded] = useState<string[]>([]);
-  const [errors, setErrors] = useState<string[]>([]);
   const summary = summariseLeads(report);
   const update = (id: string, patch: Partial<Lead>) =>
     onChange({
@@ -244,47 +293,35 @@ export function LeadSection({
     dateKey: "dateReceived",
   });
 
-  function startEdit(row: Lead, isNew = false) {
-    setEdit({ id: row.id, draft: { ...row }, isNew });
-    setExpanded((prev) => (prev.includes(row.id) ? prev : [...prev, row.id]));
-    setErrors([]);
-  }
-
-  function patchDraft(patch: Partial<Lead>) {
-    setEdit((prev) => (prev ? { ...prev, draft: { ...prev.draft, ...patch } } : prev));
-  }
-
-  function saveEdit(): boolean {
-    if (!edit) return false;
-    const issues = validateBdReport({ ...report, leads: { ...data, leads: [edit.draft] } }, { config }).issues.filter(
-      (issue) => issue.section === "leads"
-    );
-    if (issues.length > 0) {
-      setErrors(issues.map((issue) => issue.message.replace(/^Lead 1 - /, "")));
-      return false;
-    }
-    update(edit.id, { ...edit.draft, updatedAt: new Date().toISOString() });
-    setEdit(null);
-    setErrors([]);
-    return true;
-  }
-
-  function discardEdit() {
-    if (edit?.isNew) onChange({ ...data, leads: data.leads.filter((r) => r.id !== edit.id) });
-    setEdit(null);
-    setErrors([]);
-  }
-
-  useEffect(() => {
-    if (editRef) editRef.current = { save: saveEdit, discard: discardEdit };
+  const editor = useRegisterEditor<Lead>({
+    edit,
+    setEdit,
+    editRef,
+    validate: (draft) =>
+      validateBdReport({ ...report, leads: { ...data, leads: [draft] } }, { config })
+        .issues.filter((issue) => issue.section === "leads")
+        .map((issue) => issue.message.replace(/^Lead 1 - /, "")),
+    commit: (id, draft) => update(id, draft),
+    dropRow: (id) => onChange({ ...data, leads: data.leads.filter((r) => r.id !== id) }),
   });
+  const { patchDraft } = editor;
 
+  // Created and Updated are printed by RecordBlock itself, so they are not
+  // repeated here. Status is the chip in the header, not a column.
   const summaryColumns: SummaryColumn<Lead>[] = [
-    { key: "organisation", label: "Organisation", render: (row) => row.organisation || "-" },
+    {
+      key: "organisation",
+      label: "Organisation",
+      render: (row) => (
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate">{row.organisation || "-"}</span>
+          {row.contact && <span className="truncate text-[10px] font-normal text-ink-soft/50">{row.contact}</span>}
+        </span>
+      ),
+    },
     { key: "source", label: "Source", render: (row) => row.source || "-" },
     { key: "nextAction", label: "Next action", render: (row) => row.nextAction || "-" },
     { key: "estimatedValue", label: "Estimated value", render: (row) => money(row.estimatedValue) },
-    { key: "createdAt", label: "Created", render: (row) => formatTimestamp(row.createdAt) },
     { key: "owner", label: "Owner", render: (row) => row.owner || "-" },
   ];
 
@@ -310,35 +347,17 @@ export function LeadSection({
           owners={owners}
           searchLabel="Search organisation or contact"
         />
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setExpanded(filter.filtered.map((r) => r.id))}
-            className="rounded-full border border-ink/10 px-3 py-1 text-[11px] font-semibold text-ink-soft/60 hover:bg-ink/5"
-          >
-            Expand all
-          </button>
-          <button
-            type="button"
-            onClick={() => setExpanded([])}
-            className="rounded-full border border-ink/10 px-3 py-1 text-[11px] font-semibold text-ink-soft/60 hover:bg-ink/5"
-          >
-            Collapse all
-          </button>
-          <button
-            type="button"
-            disabled={Boolean(edit)}
-            onClick={() => {
-              const row = { ...blankLead(), id: uid(), owner: actor };
-              onChange({ ...data, leads: [...data.leads, row] });
-              startEdit(row, true);
-            }}
-            className="rounded-full border border-ink/15 px-3 py-1 text-[11px] font-semibold text-ink hover:bg-ink/5 disabled:opacity-40"
-          >
-            + Add lead
-          </button>
-          {edit && <span className="text-[11px] text-ink-soft/50">Save or cancel the open record first</span>}
-        </div>
+        <RegisterControls
+          onExpandAll={() => editor.expandAll(filter.filtered.map((r) => r.id))}
+          onCollapseAll={editor.collapseAll}
+          blocked={Boolean(edit)}
+          addLabel="Add lead"
+          onAdd={() => {
+            const row = { ...blankLead(), id: uid(), owner: actor };
+            onChange({ ...data, leads: [...data.leads, row] });
+            editor.startEdit(row, true);
+          }}
+        />
         <div className="flex flex-col gap-2">
           {filter.filtered.length === 0 ? (
             <p className="rounded-xl bg-ink/[0.03] px-3 py-3 text-xs text-ink-soft/50">
@@ -357,15 +376,13 @@ export function LeadSection({
                   index={index}
                   summaryColumns={summaryColumns}
                   status={row.status}
-                  expanded={expanded.includes(row.id) || isEditing}
+                  expanded={editor.expanded.includes(row.id) || isEditing}
                   editing={isEditing}
-                  errors={isEditing ? errors : []}
-                  onToggle={() =>
-                    setExpanded((prev) => (prev.includes(row.id) ? prev.filter((id) => id !== row.id) : [...prev, row.id]))
-                  }
-                  onEdit={() => (isEditing ? discardEdit() : startEdit(row))}
-                  onSave={saveEdit}
-                  onCancel={discardEdit}
+                  errors={isEditing ? editor.errors : []}
+                  onToggle={() => editor.toggle(row.id)}
+                  onEdit={() => (isEditing ? editor.discardEdit() : editor.startEdit(row))}
+                  onSave={editor.saveEdit}
+                  onCancel={editor.discardEdit}
                   createdAt={row.createdAt}
                   updatedAt={row.updatedAt}
                   editFields={
@@ -406,7 +423,9 @@ export function LeadSection({
                       <span className="text-[11px] text-ink-soft/40">Only for Converted leads</span>
                     )
                   }
-                />
+                >
+                  {!isEditing && <ClientHistoryPanel report={report} client={row.organisation} />}
+                </RecordBlock>
               );
             })
           )}
@@ -470,9 +489,12 @@ export function OpportunitySection({
   config,
   actor = "Unknown",
   onReturnToLeads,
-}: SectionProps<BdOpportunitiesData>) {
-  const { trackedProjects } = useDataStore();
+  edit,
+  setEdit,
+  editRef,
+}: SectionProps<BdOpportunitiesData> & RegisterEditProps<Opportunity>) {
   const summary = summariseOpportunities(report, config);
+  const [removing, setRemoving] = useState<Opportunity | null>(null);
   const update = (id: string, patch: Partial<Opportunity>) =>
     onChange({
       ...data,
@@ -483,6 +505,12 @@ export function OpportunitySection({
           next.statusChanges = [
             ...(r.statusChanges ?? []),
             { from: r.stage, to: patch.stage, at: new Date().toISOString(), by: actor },
+          ];
+        }
+        if (patch.projectStatus !== undefined && patch.projectStatus !== r.projectStatus) {
+          next.projectStatusChanges = [
+            ...(r.projectStatusChanges ?? []),
+            { from: r.projectStatus ?? "", to: patch.projectStatus, at: new Date().toISOString(), by: actor },
           ];
         }
         if (patch.estimatedValue !== undefined && patch.estimatedValue !== r.estimatedValue) {
@@ -501,6 +529,70 @@ export function OpportunitySection({
       }),
     });
 
+  const editor = useRegisterEditor<Opportunity>({
+    edit,
+    setEdit,
+    editRef,
+    validate: (draft) =>
+      validateBdReport({ ...report, opportunities: { ...data, opportunities: [draft] } }, { config })
+        .issues.filter((issue) => issue.section === "opportunities")
+        .map((issue) => issue.message.replace(/^Project 1 - /, "")),
+    commit: (id, draft) => update(id, draft),
+    dropRow: (id) => onChange({ ...data, opportunities: data.opportunities.filter((r) => r.id !== id) }),
+  });
+  const { patchDraft } = editor;
+
+  const owners = Array.from(new Set(data.opportunities.map((r) => r.owner).filter(Boolean)));
+  const filter = useRegisterFilter(data.opportunities, {
+    searchKeys: ["opportunityName", "client"],
+    statusKey: "stage",
+    ownerKey: "owner",
+    dateKey: "dateCreated",
+  });
+
+  // Stage is the chip in the record header and the project status is the badge
+  // beside it, so neither is repeated as a column; Created and Updated are
+  // printed by RecordBlock itself.
+  const summaryColumns: SummaryColumn<Opportunity>[] = [
+    {
+      key: "opportunityName",
+      label: "Project",
+      render: (row) => (
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate">{row.opportunityName || "-"}</span>
+          {row.client && <span className="truncate text-[10px] font-normal text-ink-soft/50">{row.client}</span>}
+        </span>
+      ),
+    },
+    { key: "estimatedValue", label: "Project value", render: (row) => money(row.estimatedValue) },
+    {
+      key: "reporting",
+      label: "Reports",
+      render: (row) => {
+        const progress = projectReportProgress(row);
+        if (progress.total === 0) return <span className="text-ink-soft/40">No schedule</span>;
+        return (
+          <ProgressBarSegmented
+            compact
+            text={projectReportProgressText(progress)}
+            segments={[
+              { label: "Submitted on time", value: progress.onTime, tone: "green" },
+              { label: "Submitted late", value: progress.late, tone: "amber" },
+              { label: "Overdue", value: progress.overdue, tone: "red" },
+              { label: "Upcoming", value: progress.upcoming, tone: "grey" },
+            ]}
+          />
+        );
+      },
+    },
+    {
+      key: "contacts",
+      label: "Contacts this quarter",
+      render: (row) => `${contactsThisQuarter(row)} in 90 days`,
+    },
+    { key: "owner", label: "Owner", render: (row) => row.owner || "-" },
+  ];
+
   return (
     <SectionShell
       report={report}
@@ -510,195 +602,205 @@ export function OpportunitySection({
       purpose={BD_SECTION_PURPOSE.opportunities}
     >
       <Fieldset
-        title="Active Projects register (typed)"
-        description="One row per project; a client can have several projects. The active project value and the stall count are calculated from these rows - no rate is typed here."
+        title="Active Projects register"
+        description="One compact row per project; a client can have several projects. Click a row to read it, use the pencil to edit one record at a time. The active project value and the stall count are calculated from these rows - no rate is typed here."
       >
-        <RecordTable<Opportunity>
-          rows={data.opportunities}
-          onUpdate={update}
-          onRemove={(id) => onChange({ ...data, opportunities: data.opportunities.filter((r) => r.id !== id) })}
-          onAdd={() => onChange({ ...data, opportunities: [...data.opportunities, { ...blankOpportunity(), id: uid(), owner: actor }] })}
-          addLabel="Add project"
-          emptyText="No projects recorded yet."
-          columns={[
-            {
-              key: "opportunityName",
-              label: "Project name",
-              required: true,
-              render: (row, patch) => (
-                <TextField
-                  label="Project name"
-                  value={row.opportunityName}
-                  required
-                  onChange={(v) => patch({ opportunityName: v } as never)}
-                />
-              ),
-            },
-            {
-              key: "client",
-              label: "Client",
-              required: true,
-              render: (row, patch) => (
-                <TextField label="Client" value={row.client} required onChange={(v) => patch({ client: v } as never)} />
-              ),
-            },
-            {
-              key: "dateCreated",
-              label: "Start date",
-              required: true,
-              render: (row, patch) => (
-                <TextField
-                  label="Start date"
-                  type="date"
-                  value={row.dateCreated}
-                  required
-                  onChange={(v) => patch({ dateCreated: v } as never)}
-                />
-              ),
-            },
-            {
-              key: "stage",
-              label: "Stage",
-              required: true,
-              render: (row, patch) => (
-                <div className="flex flex-col gap-2">
-                  <SelectField
-                    label="Stage"
-                    value={row.stage}
-                    options={config.opportunityStages as string[]}
-                    required
-                    onChange={(v) => patch({ stage: v } as never)}
-                  />
-                  <details className="rounded-xl border border-ink/10 bg-white/50 px-2 py-1">
-                    <summary className="cursor-pointer text-[11px] text-ink-soft/50">Parked fields</summary>
-                    <div className="mt-2">
-                      <NumberField
-                        label="Probability % (parked - under review)"
-                        value={row.probability ?? null}
-                        onChange={(v) => patch({ probability: v } as never)}
-                      />
-                      <p className="mt-1 text-[10px] text-ink-soft/40">
-                        Optional and ignored. No KPI or validation reads this field.
-                      </p>
-                    </div>
-                  </details>
-                </div>
-              ),
-            },
-            {
-              key: "estimatedValue",
-              label: "Project value",
-              render: (row, patch) => (
-                <div className="flex flex-col gap-2">
-                  <NumberField
-                    label="Project value"
-                    prefix="R"
-                    value={row.estimatedValue}
-                    required={row.stage !== "Project close-out"}
-                    onChange={(v) => patch({ estimatedValue: v } as never)}
-                  />
-                  <div className="flex flex-col gap-1 rounded-xl bg-ink/[0.03] px-2 py-1.5">
-                    <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">
-                      Value history
-                    </span>
-                    {(row.valueHistory ?? []).length === 0 ? (
-                      <span className="text-[11px] text-ink-soft/50">No changes recorded.</span>
-                    ) : (
-                      (row.valueHistory ?? []).map((change, i) => (
-                        <span key={i} className="text-[11px] text-ink-soft/70">
-                          R{change.value.toLocaleString("en-ZA")} · {change.changedBy} · {change.date}
-                        </span>
-                      ))
-                    )}
-                    <span className="text-[10px] text-ink-soft/40">Kept for this demo session only.</span>
-                  </div>
-                </div>
-              ),
-            },
-            {
-              key: "reporting",
-              label: "Reporting schedule",
-              wide: true,
-              render: (row, patch) => {
-                const overdue = overdueReports(row);
-                return (
-                  <div className="flex flex-col gap-2">
-                    <ProjectReportingEditor
-                      reporting={
-                        row.reporting ?? { frequency: config.reportFrequencies[0] ?? "Monthly", dueDates: [], submissions: [] }
-                      }
-                      frequencies={config.reportFrequencies}
-                      onChange={(reporting) => patch({ reporting } as never)}
-                    />
-                    {overdue > 0 && (
-                      <p className="rounded-xl border border-butter-dark/50 bg-butter/20 px-2 py-1 text-[11px] font-medium text-ink">
-                        {overdue} report{overdue === 1 ? "" : "s"} overdue: past due date with no submission date.
-                      </p>
-                    )}
-                  </div>
-                );
-              },
-            },
-            {
-              key: "contacts",
-              label: "Funder contact log",
-              wide: true,
-              render: (row, patch) => (
-                <ProjectContactsEditor
-                  contacts={row.contacts ?? []}
-                  channels={config.contactChannels}
-                  onChange={(contacts) => patch({ contacts } as never)}
-                />
-              ),
-            },
-            {
-              key: "owner",
-              label: "Owner",
-              required: true,
-              render: (row, patch) => (
-                <OwnerField value={row.owner} required suggestions={OWNER_SUGGESTIONS} onChange={(v) => patch({ owner: v } as never)} />
-              ),
-            },
-            {
-              key: "closeOutDate",
-              label: "Close-out date",
-              render: (row, patch) => (
-                <div className="flex flex-col gap-2">
-                  <TextField
-                    label="Close-out date"
-                    type="date"
-                    value={row.closeOutDate ?? ""}
-                    onChange={(v) => patch({ closeOutDate: v } as never)}
-                    hint="Optional. Once the project has reached its end."
-                  />
-                  {row.stage === "Awaiting funding" && projectAwaitingFundingOverdue(row, config) && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (
-                          window.confirm("This removes the project from Active Projects and creates a lead.")
-                        ) {
-                          onReturnToLeads?.(row);
-                        }
-                      }}
-                      className="rounded-full border border-butter-dark bg-butter/30 px-3 py-1 text-[11px] font-semibold text-ink hover:bg-butter/50"
-                    >
-                      Return to Leads
-                    </button>
-                  )}
-                </div>
-              ),
-            },
-            {
-              key: "notes",
-              label: "Notes",
-              render: (row, patch) => (
-                <TextArea label="Notes" value={row.notes ?? ""} rows={1} onChange={(v) => patch({ notes: v } as never)} />
-              ),
-            },
-          ]}
+        <RegisterFilterBar
+          filter={filter.filter}
+          setFilter={filter.setFilter}
+          onClear={filter.clear}
+          showing={filter.filtered.length}
+          total={data.opportunities.length}
+          statuses={config.opportunityStages as string[]}
+          owners={owners}
+          searchLabel="Search project or client"
         />
+        <RegisterControls
+          onExpandAll={() => editor.expandAll(filter.filtered.map((r) => r.id))}
+          onCollapseAll={editor.collapseAll}
+          blocked={Boolean(edit)}
+          addLabel="Add project"
+          onAdd={() => {
+            const row = { ...blankOpportunity(), id: uid(), owner: actor };
+            onChange({ ...data, opportunities: [...data.opportunities, row] });
+            editor.startEdit(row, true);
+          }}
+        />
+        <div className="flex flex-col gap-2">
+          {filter.filtered.length === 0 ? (
+            <p className="rounded-xl bg-ink/[0.03] px-3 py-3 text-xs text-ink-soft/50">
+              No projects recorded yet. Adjust the filters or add a project.
+            </p>
+          ) : (
+            filter.filtered.map((row, index) => {
+              const isEditing = editor.isEditing(row.id);
+              const source = isEditing && edit ? edit.draft : row;
+              const overdue = overdueReports(row);
+              const progress = projectReportProgress(row);
+              const fromLead = report.leads.leads.find((l) => l.id === row.sourceLeadId);
+              return (
+                <RecordBlock<Opportunity>
+                  key={row.id}
+                  row={source}
+                  index={index}
+                  summaryColumns={summaryColumns}
+                  status={row.stage}
+                  badge={row.projectStatus ? <StatusChip status={row.projectStatus} compact /> : undefined}
+                  expanded={editor.expanded.includes(row.id) || isEditing}
+                  editing={isEditing}
+                  errors={isEditing ? editor.errors : []}
+                  onToggle={() => editor.toggle(row.id)}
+                  onEdit={() => (isEditing ? editor.discardEdit() : editor.startEdit(row))}
+                  onSave={editor.saveEdit}
+                  onCancel={editor.discardEdit}
+                  createdAt={row.createdAt}
+                  updatedAt={row.updatedAt}
+                  editFields={
+                    <>
+                      <TextField label="Project name" value={source.opportunityName} required onChange={(v) => patchDraft({ opportunityName: v })} />
+                      <TextField label="Client" value={source.client} required onChange={(v) => patchDraft({ client: v })} />
+                      <TextField label="Start date" type="date" value={source.dateCreated} required onChange={(v) => patchDraft({ dateCreated: v })} />
+                      <SelectField label="Stage" value={source.stage} options={config.opportunityStages as string[]} required onChange={(v) => patchDraft({ stage: v as Opportunity["stage"] })} />
+                      <SelectField
+                        label="Project status"
+                        value={source.projectStatus ?? ""}
+                        options={config.projectStatuses}
+                        onChange={(v) => patchDraft({ projectStatus: v })}
+                        hint="Where the project itself stands. Separate from the funding stage."
+                      />
+                      <NumberField
+                        label="Project value"
+                        prefix="R"
+                        value={source.estimatedValue}
+                        required={source.stage !== "Project close-out"}
+                        onChange={(v) => patchDraft({ estimatedValue: v })}
+                      />
+                      <OwnerField value={source.owner} required suggestions={OWNER_SUGGESTIONS} onChange={(v) => patchDraft({ owner: v })} />
+                      <TextField
+                        label="Close-out date"
+                        type="date"
+                        value={source.closeOutDate ?? ""}
+                        onChange={(v) => patchDraft({ closeOutDate: v })}
+                        hint="Optional. Once the project has reached its end."
+                      />
+                      <TextArea label="Notes" value={source.notes ?? ""} rows={1} onChange={(v) => patchDraft({ notes: v })} />
+                      <div className="sm:col-span-2 lg:col-span-3">
+                        <ProjectReportingEditor
+                          reporting={
+                            source.reporting ?? { frequency: config.reportFrequencies[0] ?? "Monthly", dueDates: [], submissions: [] }
+                          }
+                          frequencies={config.reportFrequencies}
+                          onChange={(reporting) => patchDraft({ reporting })}
+                        />
+                      </div>
+                      <div className="sm:col-span-2 lg:col-span-3">
+                        <ProjectContactsEditor
+                          contacts={source.contacts ?? []}
+                          channels={config.contactChannels}
+                          onChange={(contacts) => patchDraft({ contacts })}
+                        />
+                      </div>
+                    </>
+                  }
+                  readOnly={
+                    <>
+                      <ReadOnlyField label="Client" value={row.client || "-"} />
+                      <ReadOnlyField label="Start date" value={row.dateCreated || "-"} />
+                      <ReadOnlyField label="Stage" value={<StatusChip status={row.stage} compact />} />
+                      <ReadOnlyField
+                        label="Project status"
+                        value={row.projectStatus ? <StatusChip status={row.projectStatus} compact /> : "-"}
+                      />
+                      <ReadOnlyField label="Project value" value={money(row.estimatedValue)} />
+                      <ReadOnlyField label="Close-out date" value={row.closeOutDate || "-"} />
+                      <ReadOnlyField label="Reporting frequency" value={row.reporting?.frequency || "-"} />
+                      <ReadOnlyField label="Contacts logged" value={`${(row.contacts ?? []).length} in total`} />
+                      <ReadOnlyField label="Notes" value={row.notes || "-"} />
+                      <div className="sm:col-span-2 lg:col-span-3">
+                        <ProgressBarSegmented
+                          text={projectReportProgressText(progress)}
+                          segments={[
+                            { label: "Submitted on time", value: progress.onTime, tone: "green" },
+                            { label: "Submitted late", value: progress.late, tone: "amber" },
+                            { label: "Overdue", value: progress.overdue, tone: "red" },
+                            { label: "Upcoming", value: progress.upcoming, tone: "grey" },
+                          ]}
+                        />
+                      </div>
+                      <div className="flex flex-col gap-1 rounded-xl bg-ink/[0.03] px-2 py-1.5 sm:col-span-2 lg:col-span-3">
+                        <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">
+                          Value history
+                        </span>
+                        {(row.valueHistory ?? []).length === 0 ? (
+                          <span className="text-[11px] text-ink-soft/50">No changes recorded.</span>
+                        ) : (
+                          (row.valueHistory ?? []).map((change, i) => (
+                            <span key={i} className="text-[11px] text-ink-soft/70">
+                              R{change.value.toLocaleString("en-ZA")} · {change.changedBy} · {change.date}
+                            </span>
+                          ))
+                        )}
+                        <span className="text-[10px] text-ink-soft/40">Kept for this demo session only.</span>
+                      </div>
+                      {overdue > 0 && (
+                        <p className="rounded-xl border border-butter-dark/50 bg-butter/20 px-2 py-1 text-[11px] font-medium text-ink sm:col-span-2 lg:col-span-3">
+                          {overdue} report{overdue === 1 ? "" : "s"} overdue: past due date with no submission date.
+                        </p>
+                      )}
+                    </>
+                  }
+                  actions={
+                    <>
+                      {fromLead && (
+                        <span className="text-[11px] text-ink-soft/60">From lead: {fromLead.organisation}</span>
+                      )}
+                      {row.stage === "Awaiting funding" && projectAwaitingFundingOverdue(row, config) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (window.confirm("This removes the project from Active Projects and creates a lead.")) {
+                              onReturnToLeads?.(row);
+                            }
+                          }}
+                          className="rounded-full border border-butter-dark bg-butter/30 px-3 py-1 text-[11px] font-semibold text-ink hover:bg-butter/50"
+                        >
+                          Return to Leads
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setRemoving(row)}
+                        className="rounded-full px-3 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-50"
+                      >
+                        Remove
+                      </button>
+                    </>
+                  }
+                >
+                  {!isEditing && <ClientHistoryPanel report={report} client={row.client} />}
+                </RecordBlock>
+              );
+            })
+          )}
+        </div>
       </Fieldset>
+
+      <ConfirmDialog
+        open={Boolean(removing)}
+        title="Remove this record?"
+        message={`"${removing?.opportunityName || "This project"}" will be taken out of the Active Projects register for this submission.`}
+        onClose={() => setRemoving(null)}
+        actions={[
+          {
+            label: "Remove",
+            tone: "danger",
+            onClick: () => {
+              if (removing) onChange({ ...data, opportunities: data.opportunities.filter((r) => r.id !== removing.id) });
+            },
+          },
+          { label: "Cancel", tone: "quiet", onClick: () => setRemoving(null) },
+        ]}
+      />
 
       <SectionCommentary
         section="opportunities"
@@ -765,13 +867,26 @@ export function OpportunitySection({
         ]}
       />
 
-      <Fieldset
-        title="Client list (derived from active projects)"
-        description="One row per client, even where the client has several projects. Closed-out projects are excluded."
-      >
-        {deriveClientList(report).length === 0 ? (
-          <p className="text-xs text-ink-soft/50">No active projects to list.</p>
-        ) : (
+      <ClientListPanel report={report} />
+    </SectionShell>
+  );
+}
+
+/** The derived client list, with the merged client history opened from a row.
+ *  Same history component the records use, so one client reads the same way
+ *  wherever it is opened from. */
+function ClientListPanel({ report }: { report: BdReport }) {
+  const [openClient, setOpenClient] = useState<string | null>(null);
+  const clients = deriveClientList(report);
+  return (
+    <Fieldset
+      title="Client list (derived from active projects)"
+      description="One row per client, even where the client has several projects. Closed-out projects are excluded."
+    >
+      {clients.length === 0 ? (
+        <p className="text-xs text-ink-soft/50">No active projects to list.</p>
+      ) : (
+        <div className="flex flex-col gap-2">
           <div className="overflow-x-auto">
             <table className="w-full min-w-[20rem] text-left text-xs">
               <thead className="border-b border-ink/10 text-ink-soft/50">
@@ -779,24 +894,41 @@ export function OpportunitySection({
                   <th className="py-1.5 font-medium">Client</th>
                   <th className="py-1.5 font-medium">Projects</th>
                   <th className="py-1.5 font-medium">Project value</th>
+                  <th className="py-1.5 font-medium">History</th>
                 </tr>
               </thead>
               <tbody>
-                {deriveClientList(report).map((client) => (
+                {clients.map((client) => (
                   <tr key={client.client} className="border-b border-ink/5 last:border-0">
                     <td className="py-1.5 text-ink-soft/80">{client.client}</td>
                     <td className="py-1.5 text-ink-soft/70">{client.projects}</td>
                     <td className="py-1.5 text-ink-soft/70">{money(client.totalValue)}</td>
+                    <td className="py-1.5">
+                      <button
+                        type="button"
+                        aria-expanded={openClient === client.client}
+                        onClick={() => setOpenClient((prev) => (prev === client.client ? null : client.client))}
+                        className="rounded-full border border-ink/15 px-2 py-0.5 text-[11px] font-semibold text-ink hover:bg-ink/5"
+                      >
+                        {openClient === client.client ? "Hide history" : "Client history"}
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        )}
-      </Fieldset>
-
-      <ProjectTracker projects={trackedProjects} />
-    </SectionShell>
+          {openClient && (
+            <div className="rounded-xl border border-ink/10 bg-white px-3 py-2">
+              <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">
+                Client history - {openClient}
+              </p>
+              <ClientHistoryList report={report} client={openClient} />
+            </div>
+          )}
+        </div>
+      )}
+    </Fieldset>
   );
 }
 
@@ -813,8 +945,12 @@ export function ProposalSection({
   actor = "Unknown",
   onCarryForward,
   onAutoCarry,
-}: SectionProps<BdProposalsData>) {
+  edit,
+  setEdit,
+  editRef,
+}: SectionProps<BdProposalsData> & RegisterEditProps<Proposal>) {
   const summary = summariseProposals(report);
+  const [removing, setRemoving] = useState<Proposal | null>(null);
   const update = (id: string, patch: Partial<Proposal>) =>
     onChange({
       ...data,
@@ -835,6 +971,39 @@ export function ProposalSection({
       }),
     });
 
+  const editor = useRegisterEditor<Proposal>({
+    edit,
+    setEdit,
+    editRef,
+    validate: (draft) =>
+      validateBdReport({ ...report, proposals: { ...data, proposals: [draft] } }, { config })
+        .issues.filter((issue) => issue.section === "proposals")
+        .map((issue) => issue.message.replace(/^Proposal 1 - /, "")),
+    commit: (id, draft) => update(id, draft),
+    dropRow: (id) => onChange({ ...data, proposals: data.proposals.filter((r) => r.id !== id) }),
+  });
+  const { patchDraft } = editor;
+
+  const owners = Array.from(new Set(data.proposals.map((r) => r.owner).filter(Boolean)));
+  const filter = useRegisterFilter(data.proposals, {
+    searchKeys: ["client", "whatWasWon"],
+    statusKey: "status",
+    ownerKey: "owner",
+    dateKey: "dateSubmitted",
+  });
+
+  const carriedForward = (row: Proposal) =>
+    report.newBusiness.newBusiness.some((n) => n.proposalId === row.id) ||
+    report.opportunities.opportunities.some((o) => o.proposalId === row.id);
+
+  // Status is the chip in the header; Created and Updated come from RecordBlock.
+  const summaryColumns: SummaryColumn<Proposal>[] = [
+    { key: "client", label: "Client", render: (row) => row.client || "-" },
+    { key: "proposalValue", label: "Value", render: (row) => money(row.proposalValue) },
+    { key: "dateSubmitted", label: "Submitted date", render: (row) => row.dateSubmitted || "-" },
+    { key: "owner", label: "Owner", render: (row) => row.owner || "-" },
+  ];
+
   return (
     <SectionShell
       report={report}
@@ -844,177 +1013,175 @@ export function ProposalSection({
       purpose={BD_SECTION_PURPOSE.proposals}
     >
       <Fieldset
-        title="Proposal register (typed)"
-        description="One row per proposal sent. The win rate divides by DECIDED proposals only - one still under review is not a loss - and the conversion rate divides by all of them. Neither is typed."
+        title="Proposal register"
+        description="One compact row per proposal sent. The win rate divides by DECIDED proposals only - one still under review is not a loss - and the conversion rate divides by all of them. Neither is typed."
       >
-        <RecordTable<Proposal>
-          rows={data.proposals}
-          onUpdate={update}
-          onRemove={(id) => onChange({ ...data, proposals: data.proposals.filter((r) => r.id !== id) })}
-          onAdd={() => onChange({ ...data, proposals: [...data.proposals, { ...blankProposal(), id: uid(), owner: actor }] })}
-          addLabel="Add proposal"
-          emptyText="No proposals recorded yet."
-          columns={[
-            {
-              key: "client",
-              label: "Client",
-              required: true,
-              render: (row, patch) => (
-                <TextField label="Client" value={row.client} required onChange={(v) => patch({ client: v } as never)} />
-              ),
-            },
-            {
-              key: "dateSubmitted",
-              label: "Date submitted",
-              required: true,
-              render: (row, patch) => (
-                <TextField
-                  label="Date submitted"
-                  type="date"
-                  value={row.dateSubmitted}
-                  required
-                  onChange={(v) => patch({ dateSubmitted: v } as never)}
-                />
-              ),
-            },
-            {
-              key: "proposalValue",
-              label: "Proposal value",
-              render: (row, patch) => (
-                <NumberField
-                  label="Proposal value"
-                  prefix="R"
-                  value={row.proposalValue}
-                  onChange={(v) => patch({ proposalValue: v } as never)}
-                />
-              ),
-            },
-            {
-              key: "status",
-              label: "Status",
-              required: true,
-              render: (row, patch) => (
-                <SelectField
-                  label="Status"
-                  value={row.status}
-                  options={config.proposalStatuses as string[]}
-                  required
-                  onChange={(v) => patch({ status: v } as never)}
-                />
-              ),
-            },
-            {
-              key: "whatWasWon",
-              label: "What was won",
-              render: (row, patch) => {
-                const carried =
-                  report.newBusiness.newBusiness.some((n) => n.proposalId === row.id) ||
-                  report.opportunities.opportunities.some((o) => o.proposalId === row.id);
-                return (
-                  <div className="flex flex-col gap-1.5">
-                    <TextField
-                      label="What was won"
-                      value={row.whatWasWon ?? ""}
-                      onChange={(v) => patch({ whatWasWon: v } as never)}
-                    />
-                    {row.status === "Won" && !row.whatWasWon?.trim() && (
-                      <p className="text-[11px] text-butter-dark">
-                        Enter what was won and it will be added to New Business and Active Projects automatically.
-                      </p>
-                    )}
-                    {carried && row.status === "Won" && (
-                      <p className="text-[11px] font-semibold text-emerald-600">
-                        Added to New Business and Active Projects.
-                      </p>
-                    )}
-                    {carried && row.status !== "Won" && (
-                      <p className="text-[11px] text-ink-soft/60">
-                        Already added to New Business and Active Projects; those rows were kept.
-                      </p>
-                    )}
-                  </div>
-                );
-              },
-            },
-            {
-              key: "won",
-              label: "Marked won",
-              render: (row, patch) => (
-                <Checkbox
-                  label="Marked won"
-                  checked={row.won === true}
-                  disabled={row.status !== "Won" && row.status !== "Lost"}
-                  onChange={(v) => patch({ won: v } as never)}
-                  hint="Derived from Won or Lost status; other statuses clear the flag."
-                />
-              ),
-            },
-            {
-              key: "carryForward",
-              label: "Carry forward",
-              render: (row) => {
-                const carried =
-                  report.newBusiness.newBusiness.some((n) => n.proposalId === row.id) ||
-                  report.opportunities.opportunities.some((o) => o.proposalId === row.id);
-                return row.status === "Won" ? (
-                  carried ? (
-                    <span className="text-[11px] font-semibold text-emerald-600">Carried forward</span>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => onCarryForward?.(row)}
-                      className="rounded-full border border-ink/15 px-3 py-1 text-[11px] font-semibold text-ink hover:bg-ink/5"
-                    >
-                      Carry forward
-                    </button>
-                  )
-                ) : (
-                  <span className="text-[11px] text-ink-soft/40">Only for Won proposals</span>
-                );
-              },
-            },
-            {
-              key: "lostReason",
-              label: "Lost reason",
-              render: (row, patch) => (
-                <TextField
-                  label="Lost reason"
-                  value={row.lostReason ?? ""}
-                  onChange={(v) => patch({ lostReason: v } as never)}
-                  hint="Optional for every status."
-                />
-              ),
-            },
-            {
-              key: "expectedDecisionDate",
-              label: "Expected decision",
-              render: (row, patch) => (
-                <TextField
-                  label="Expected decision"
-                  type="date"
-                  value={row.expectedDecisionDate ?? ""}
-                  onChange={(v) => patch({ expectedDecisionDate: v } as never)}
-                />
-              ),
-            },
-            {
-              key: "owner",
-              label: "Owner",
-              required: true,
-              render: (row, patch) => (
-                <OwnerField value={row.owner} required suggestions={OWNER_SUGGESTIONS} onChange={(v) => patch({ owner: v } as never)} />
-              ),
-            },
-            {
-              key: "notes",
-              label: "Notes",
-              render: (row, patch) => (
-                <TextArea label="Notes" value={row.notes ?? ""} rows={1} onChange={(v) => patch({ notes: v } as never)} />
-              ),
-            },
-          ]}
+        <RegisterFilterBar
+          filter={filter.filter}
+          setFilter={filter.setFilter}
+          onClear={filter.clear}
+          showing={filter.filtered.length}
+          total={data.proposals.length}
+          statuses={config.proposalStatuses as string[]}
+          owners={owners}
+          searchLabel="Search client or what was won"
         />
+        <RegisterControls
+          onExpandAll={() => editor.expandAll(filter.filtered.map((r) => r.id))}
+          onCollapseAll={editor.collapseAll}
+          blocked={Boolean(edit)}
+          addLabel="Add proposal"
+          onAdd={() => {
+            const row = { ...blankProposal(), id: uid(), owner: actor };
+            onChange({ ...data, proposals: [...data.proposals, row] });
+            editor.startEdit(row, true);
+          }}
+        />
+        <div className="flex flex-col gap-2">
+          {filter.filtered.length === 0 ? (
+            <p className="rounded-xl bg-ink/[0.03] px-3 py-3 text-xs text-ink-soft/50">
+              No proposals recorded yet. Adjust the filters or add a proposal.
+            </p>
+          ) : (
+            filter.filtered.map((row, index) => {
+              const isEditing = editor.isEditing(row.id);
+              const source = isEditing && edit ? edit.draft : row;
+              const carried = carriedForward(row);
+              return (
+                <RecordBlock<Proposal>
+                  key={row.id}
+                  row={source}
+                  index={index}
+                  summaryColumns={summaryColumns}
+                  status={row.status}
+                  expanded={editor.expanded.includes(row.id) || isEditing}
+                  editing={isEditing}
+                  errors={isEditing ? editor.errors : []}
+                  onToggle={() => editor.toggle(row.id)}
+                  onEdit={() => (isEditing ? editor.discardEdit() : editor.startEdit(row))}
+                  onSave={editor.saveEdit}
+                  onCancel={editor.discardEdit}
+                  createdAt={row.createdAt}
+                  updatedAt={row.updatedAt}
+                  editFields={
+                    <>
+                      <TextField label="Client" value={source.client} required onChange={(v) => patchDraft({ client: v })} />
+                      <TextField label="Date submitted" type="date" value={source.dateSubmitted} required onChange={(v) => patchDraft({ dateSubmitted: v })} />
+                      <NumberField label="Proposal value" prefix="R" value={source.proposalValue} onChange={(v) => patchDraft({ proposalValue: v })} />
+                      <SelectField
+                        label="Status"
+                        value={source.status}
+                        options={config.proposalStatuses as string[]}
+                        required
+                        onChange={(v) =>
+                          patchDraft({
+                            status: v as Proposal["status"],
+                            won: v === "Won" ? true : v === "Lost" ? false : null,
+                          })
+                        }
+                      />
+                      <TextField
+                        label="What was won"
+                        value={source.whatWasWon ?? ""}
+                        onChange={(v) => patchDraft({ whatWasWon: v })}
+                        hint="Filled in on a Won proposal, it is added to New Business and Active Projects on save."
+                      />
+                      <TextField label="Expected decision" type="date" value={source.expectedDecisionDate ?? ""} onChange={(v) => patchDraft({ expectedDecisionDate: v })} />
+                      <OwnerField value={source.owner} required suggestions={OWNER_SUGGESTIONS} onChange={(v) => patchDraft({ owner: v })} />
+                      <TextField
+                        label="Lost reason"
+                        value={source.lostReason ?? ""}
+                        onChange={(v) => patchDraft({ lostReason: v })}
+                        hint="Optional for every status."
+                      />
+                      <TextArea label="Notes" value={source.notes ?? ""} rows={1} onChange={(v) => patchDraft({ notes: v })} />
+                      <Checkbox
+                        label="Marked won"
+                        checked={source.won === true}
+                        disabled={source.status !== "Won" && source.status !== "Lost"}
+                        onChange={(v) => patchDraft({ won: v })}
+                        hint="Derived from Won or Lost status; other statuses clear the flag."
+                      />
+                    </>
+                  }
+                  readOnly={
+                    <>
+                      <ReadOnlyField label="Date submitted" value={row.dateSubmitted || "-"} />
+                      <ReadOnlyField label="Proposal value" value={money(row.proposalValue)} />
+                      <ReadOnlyField label="Status" value={<StatusChip status={row.status} compact />} />
+                      <ReadOnlyField label="What was won" value={row.whatWasWon || "-"} />
+                      <ReadOnlyField label="Expected decision" value={row.expectedDecisionDate || "-"} />
+                      <ReadOnlyField label="Marked won" value={row.won === null ? "-" : row.won ? "Yes" : "No"} />
+                      <ReadOnlyField label="Lost reason" value={row.lostReason || "-"} />
+                      <ReadOnlyField label="Notes" value={row.notes || "-"} />
+                      {row.status === "Won" && !row.whatWasWon?.trim() && (
+                        <p className="text-[11px] text-butter-dark sm:col-span-2 lg:col-span-3">
+                          Enter what was won and it will be added to New Business and Active Projects automatically.
+                        </p>
+                      )}
+                      {carried && row.status === "Won" && (
+                        <p className="text-[11px] font-semibold text-emerald-600 sm:col-span-2 lg:col-span-3">
+                          Added to New Business and Active Projects.
+                        </p>
+                      )}
+                      {carried && row.status !== "Won" && (
+                        <p className="text-[11px] text-ink-soft/60 sm:col-span-2 lg:col-span-3">
+                          Already added to New Business and Active Projects; those rows were kept.
+                        </p>
+                      )}
+                    </>
+                  }
+                  actions={
+                    <>
+                      {row.status === "Won" ? (
+                        carried ? (
+                          <span className="text-[11px] font-semibold text-emerald-600">Carried forward</span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => onCarryForward?.(row)}
+                            className="rounded-full border border-ink/15 px-3 py-1 text-[11px] font-semibold text-ink hover:bg-ink/5"
+                          >
+                            Carry forward
+                          </button>
+                        )
+                      ) : (
+                        <span className="text-[11px] text-ink-soft/40">Only for Won proposals</span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setRemoving(row)}
+                        className="rounded-full px-3 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-50"
+                      >
+                        Remove
+                      </button>
+                    </>
+                  }
+                >
+                  {!isEditing && <ClientHistoryPanel report={report} client={row.client} />}
+                </RecordBlock>
+              );
+            })
+          )}
+        </div>
       </Fieldset>
+
+      <ConfirmDialog
+        open={Boolean(removing)}
+        title="Remove this record?"
+        message={`The proposal for "${removing?.client || "this client"}" will be taken out of the Proposal register for this submission.`}
+        onClose={() => setRemoving(null)}
+        actions={[
+          {
+            label: "Remove",
+            tone: "danger",
+            onClick: () => {
+              if (removing) onChange({ ...data, proposals: data.proposals.filter((r) => r.id !== removing.id) });
+            },
+          },
+          { label: "Cancel", tone: "quiet", onClick: () => setRemoving(null) },
+        ]}
+      />
 
       <SectionCommentary
         section="proposals"
@@ -1071,10 +1238,44 @@ export function NewBusinessSection({
   kpis,
   config,
   actor = "Unknown",
-}: SectionProps<BdNewBusinessData>) {
+  edit,
+  setEdit,
+  editRef,
+}: SectionProps<BdNewBusinessData> & RegisterEditProps<NewBusiness>) {
   const summary = summariseNewBusiness(report);
+  const [removing, setRemoving] = useState<NewBusiness | null>(null);
   const update = (id: string, patch: Partial<NewBusiness>) =>
     onChange({ ...data, newBusiness: data.newBusiness.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
+
+  const editor = useRegisterEditor<NewBusiness>({
+    edit,
+    setEdit,
+    editRef,
+    validate: (draft) =>
+      validateBdReport({ ...report, newBusiness: { ...data, newBusiness: [draft] } }, { config })
+        .issues.filter((issue) => issue.section === "newBusiness")
+        .map((issue) => issue.message.replace(/^Win 1 - /, "")),
+    commit: (id, draft) => update(id, draft),
+    dropRow: (id) => onChange({ ...data, newBusiness: data.newBusiness.filter((r) => r.id !== id) }),
+  });
+  const { patchDraft } = editor;
+
+  const owners = Array.from(new Set(data.newBusiness.map((r) => r.owner).filter(Boolean)));
+  const filter = useRegisterFilter(data.newBusiness, {
+    searchKeys: ["client", "businessService"],
+    statusKey: "businessCategory",
+    ownerKey: "owner",
+    dateKey: "awardDate",
+  });
+
+  // A win has no status of its own, so the category is the chip in the header.
+  const summaryColumns: SummaryColumn<NewBusiness>[] = [
+    { key: "client", label: "Client", render: (row) => row.client || "-" },
+    { key: "businessService", label: "What was won", render: (row) => row.businessService || "-" },
+    { key: "wonValue", label: "Won value", render: (row) => money(row.wonValue) },
+    { key: "awardDate", label: "Award date", render: (row) => row.awardDate || "-" },
+    { key: "owner", label: "Owner", render: (row) => row.owner || "-" },
+  ];
 
   return (
     <SectionShell
@@ -1085,106 +1286,117 @@ export function NewBusinessSection({
       purpose={BD_SECTION_PURPOSE.newBusiness}
     >
       <Fieldset
-        title="New business register (typed)"
-        description="One row per contract won. Value and count are kept apart: one large contract is one win, not three."
+        title="New business register"
+        description="One compact row per contract won. Value and count are kept apart: one large contract is one win, not three."
       >
-        <RecordTable<NewBusiness>
-          rows={data.newBusiness}
-          onUpdate={update}
-          onRemove={(id) => onChange({ ...data, newBusiness: data.newBusiness.filter((r) => r.id !== id) })}
-          onAdd={() => onChange({ ...data, newBusiness: [...data.newBusiness, { ...blankNewBusiness(), id: uid(), owner: actor }] })}
-          addLabel="Add win"
-          emptyText="No new business recorded yet."
-          columns={[
-            {
-              key: "client",
-              label: "Client",
-              required: true,
-              render: (row, patch) => (
-                <TextField label="Client" value={row.client} required onChange={(v) => patch({ client: v } as never)} />
-              ),
-            },
-            {
-              key: "businessService",
-              label: "What was won",
-              render: (row, patch) => (
-                <TextField
-                  label="What was won"
-                  value={row.businessService ?? ""}
-                  onChange={(v) => patch({ businessService: v } as never)}
-                />
-              ),
-            },
-            {
-              key: "awardDate",
-              label: "Award date",
-              required: true,
-              render: (row, patch) => (
-                <TextField
-                  label="Award date"
-                  type="date"
-                  value={row.awardDate}
-                  required
-                  onChange={(v) => patch({ awardDate: v } as never)}
-                />
-              ),
-            },
-            {
-              key: "contractStartDate",
-              label: "Contract start",
-              render: (row, patch) => (
-                <TextField
-                  label="Contract start"
-                  type="date"
-                  value={row.contractStartDate ?? ""}
-                  onChange={(v) => patch({ contractStartDate: v } as never)}
-                />
-              ),
-            },
-            {
-              key: "wonValue",
-              label: "Won value",
-              required: true,
-              render: (row, patch) => (
-                <NumberField
-                  label="Won value"
-                  prefix="R"
-                  value={row.wonValue}
-                  required
-                  onChange={(v) => patch({ wonValue: v } as never)}
-                />
-              ),
-            },
-            {
-              key: "businessCategory",
-              label: "Category",
-              render: (row, patch) => (
-                <SelectField
-                  label="Category"
-                  value={row.businessCategory ?? ""}
-                  options={config.businessCategories}
-                  onChange={(v) => patch({ businessCategory: v } as never)}
-                />
-              ),
-            },
-            {
-              key: "owner",
-              label: "Owner",
-              required: true,
-              render: (row, patch) => (
-                <OwnerField value={row.owner} required suggestions={OWNER_SUGGESTIONS} onChange={(v) => patch({ owner: v } as never)} />
-              ),
-            },
-            {
-              key: "notes",
-              label: "Notes",
-              render: (row, patch) => (
-                <TextArea label="Notes" value={row.notes ?? ""} rows={1} onChange={(v) => patch({ notes: v } as never)} />
-              ),
-            },
-          ]}
+        <RegisterFilterBar
+          filter={filter.filter}
+          setFilter={filter.setFilter}
+          onClear={filter.clear}
+          showing={filter.filtered.length}
+          total={data.newBusiness.length}
+          statuses={config.businessCategories}
+          owners={owners}
+          searchLabel="Search client or what was won"
         />
+        <RegisterControls
+          onExpandAll={() => editor.expandAll(filter.filtered.map((r) => r.id))}
+          onCollapseAll={editor.collapseAll}
+          blocked={Boolean(edit)}
+          addLabel="Add win"
+          onAdd={() => {
+            const row = { ...blankNewBusiness(), id: uid(), owner: actor };
+            onChange({ ...data, newBusiness: [...data.newBusiness, row] });
+            editor.startEdit(row, true);
+          }}
+        />
+        <div className="flex flex-col gap-2">
+          {filter.filtered.length === 0 ? (
+            <p className="rounded-xl bg-ink/[0.03] px-3 py-3 text-xs text-ink-soft/50">
+              No new business recorded yet. Adjust the filters or add a win.
+            </p>
+          ) : (
+            filter.filtered.map((row, index) => {
+              const isEditing = editor.isEditing(row.id);
+              const source = isEditing && edit ? edit.draft : row;
+              return (
+                <RecordBlock<NewBusiness>
+                  key={row.id}
+                  row={source}
+                  index={index}
+                  summaryColumns={summaryColumns}
+                  status={row.businessCategory || undefined}
+                  statusTone="neutral"
+                  expanded={editor.expanded.includes(row.id) || isEditing}
+                  editing={isEditing}
+                  errors={isEditing ? editor.errors : []}
+                  onToggle={() => editor.toggle(row.id)}
+                  onEdit={() => (isEditing ? editor.discardEdit() : editor.startEdit(row))}
+                  onSave={editor.saveEdit}
+                  onCancel={editor.discardEdit}
+                  createdAt={row.createdAt}
+                  updatedAt={row.updatedAt}
+                  editFields={
+                    <>
+                      <TextField label="Client" value={source.client} required onChange={(v) => patchDraft({ client: v })} />
+                      <TextField label="What was won" value={source.businessService ?? ""} onChange={(v) => patchDraft({ businessService: v })} />
+                      <TextField label="Award date" type="date" value={source.awardDate} required onChange={(v) => patchDraft({ awardDate: v })} />
+                      <TextField label="Contract start" type="date" value={source.contractStartDate ?? ""} onChange={(v) => patchDraft({ contractStartDate: v })} />
+                      <NumberField label="Won value" prefix="R" value={source.wonValue} required onChange={(v) => patchDraft({ wonValue: v })} />
+                      <SelectField
+                        label="Category"
+                        value={source.businessCategory ?? ""}
+                        options={config.businessCategories}
+                        onChange={(v) => patchDraft({ businessCategory: v })}
+                      />
+                      <OwnerField value={source.owner} required suggestions={OWNER_SUGGESTIONS} onChange={(v) => patchDraft({ owner: v })} />
+                      <TextArea label="Notes" value={source.notes ?? ""} rows={1} onChange={(v) => patchDraft({ notes: v })} />
+                    </>
+                  }
+                  readOnly={
+                    <>
+                      <ReadOnlyField label="What was won" value={row.businessService || "-"} />
+                      <ReadOnlyField label="Award date" value={row.awardDate || "-"} />
+                      <ReadOnlyField label="Contract start" value={row.contractStartDate || "-"} />
+                      <ReadOnlyField label="Won value" value={money(row.wonValue)} />
+                      <ReadOnlyField label="Category" value={row.businessCategory || "-"} />
+                      <ReadOnlyField label="Notes" value={row.notes || "-"} />
+                    </>
+                  }
+                  actions={
+                    <button
+                      type="button"
+                      onClick={() => setRemoving(row)}
+                      className="rounded-full px-3 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-50"
+                    >
+                      Remove
+                    </button>
+                  }
+                >
+                  {!isEditing && <ClientHistoryPanel report={report} client={row.client} />}
+                </RecordBlock>
+              );
+            })
+          )}
+        </div>
       </Fieldset>
+
+      <ConfirmDialog
+        open={Boolean(removing)}
+        title="Remove this record?"
+        message={`The win for "${removing?.client || "this client"}" will be taken out of the New Business register for this submission.`}
+        onClose={() => setRemoving(null)}
+        actions={[
+          {
+            label: "Remove",
+            tone: "danger",
+            onClick: () => {
+              if (removing) onChange({ ...data, newBusiness: data.newBusiness.filter((r) => r.id !== removing.id) });
+            },
+          },
+          { label: "Cancel", tone: "quiet", onClick: () => setRemoving(null) },
+        ]}
+      />
 
       <SectionCommentary
         section="newBusiness"
@@ -1218,4 +1430,3 @@ export function NewBusinessSection({
     </SectionShell>
   );
 }
-

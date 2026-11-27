@@ -106,12 +106,25 @@ export function RecordBlock<T extends { id: string }>({
           aria-expanded={expanded}
           aria-controls={bodyId}
           onClick={onToggle}
-          className="flex min-w-0 flex-1 items-center gap-2 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-butter-dark"
+          className="flex min-w-0 flex-1 items-center gap-3 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-butter-dark"
         >
           <ChevronIcon open={expanded} />
-          <span className="min-w-0 flex-1 truncate text-xs font-semibold text-ink">
-            {String((row as Record<string, unknown>)[summaryColumns[0]?.key ?? "id"] ?? `Record ${index + 1}`)}
+          <span className="min-w-0 flex-[1.4] truncate text-xs font-semibold text-ink">
+            {summaryColumns[0] ? summaryColumns[0].render(row) : `Record ${index + 1}`}
           </span>
+          {/* The remaining key columns, dropped one group at a time as the
+              screen narrows: at phone width only the name is left, and every
+              field is still readable in the expanded record below. */}
+          {summaryColumns.slice(1, 6).map((column, position) => (
+            <span
+              key={column.key}
+              className={`min-w-0 flex-1 truncate text-[11px] text-ink-soft/60 ${
+                position < 2 ? "hidden sm:block" : "hidden lg:block"
+              }`}
+            >
+              {column.render(row) || "-"}
+            </span>
+          ))}
         </button>
         {badge}
         {status && <StatusChip status={status} tone={statusTone} compact />}

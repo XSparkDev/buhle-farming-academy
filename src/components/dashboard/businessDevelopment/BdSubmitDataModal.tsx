@@ -2,7 +2,6 @@ import { useMemo, useRef, useState } from "react";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { Modal } from "../../common/Modal";
 import { HowItWorksPanel } from "../../common/HowItWorksPanel";
-import { ProjectTrackerEditor } from "../ProjectTracker";
 import { StatusBadge } from "../../kpi/StatusBadge";
 import { useDataStore } from "../../../data/DataStoreContext";
 import { useAuth } from "../../../auth/AuthContext";
@@ -34,9 +33,19 @@ import {
   type Proposal,
 } from "../../../types/businessDevelopment";
 import type { Kpi } from "../../../types";
-import { LeadSection, NewBusinessSection, OpportunitySection, ProposalSection, type LeadEditState } from "./BdSections";
+import {
+  LeadSection,
+  NewBusinessSection,
+  OpportunitySection,
+  ProposalSection,
+  type LeadEditState,
+  type NewBusinessEditState,
+  type OpportunityEditState,
+  type ProposalEditState,
+} from "./BdSections";
+import type { RegisterEditHandle } from "../useRegisterEditor";
 
-type Step = BdSectionKey | "projectTracker" | "review";
+type Step = BdSectionKey | "review";
 
 const DONE_STATES = ["complete", "not_applicable"] as const;
 
@@ -66,8 +75,7 @@ const stateLabel: Record<string, string> = {
  * not the weighted pipeline, not the stall count - is typeable.
  */
 export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { cycles, kpis, bdConfig, bdReports, trackedProjects, setTrackedProjects, saveBdDraft, submitBdReport } =
-    useDataStore();
+  const { cycles, kpis, bdConfig, bdReports, saveBdDraft, submitBdReport } = useDataStore();
   const { user } = useAuth();
   const toast = useToast();
 
@@ -78,9 +86,38 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
   const [issues, setIssues] = useState<BdValidationIssue[]>([]);
   const [nextDateOverride] = useState<string | null>(null);
   const [done, setDone] = useState<{ nextDueDate?: string; nextPeriod?: string; warnings: number } | null>(null);
+  // One open record per register, held here rather than inside the section so
+  // a half-typed record survives a move to another step and the modal can
+  // offer to save or discard it when the user tries to close.
   const [leadEdit, setLeadEdit] = useState<LeadEditState | null>(null);
+  const [projectEdit, setProjectEdit] = useState<OpportunityEditState | null>(null);
+  const [proposalEdit, setProposalEdit] = useState<ProposalEditState | null>(null);
+  const [winEdit, setWinEdit] = useState<NewBusinessEditState | null>(null);
   const [confirmClose, setConfirmClose] = useState(false);
-  const leadEditRef = useRef<{ save: () => boolean; discard: () => void } | null>(null);
+  const leadEditRef = useRef<RegisterEditHandle | null>(null);
+  const projectEditRef = useRef<RegisterEditHandle | null>(null);
+  const proposalEditRef = useRef<RegisterEditHandle | null>(null);
+  const winEditRef = useRef<RegisterEditHandle | null>(null);
+
+  // Which registers currently hold an unsaved record. Labels only: the edit
+  // handles themselves are reached inside the dialog's handlers, never during
+  // render.
+  const openEditLabels = [
+    leadEdit ? BD_SECTION_LABELS.leads : null,
+    projectEdit ? BD_SECTION_LABELS.opportunities : null,
+    proposalEdit ? BD_SECTION_LABELS.proposals : null,
+    winEdit ? BD_SECTION_LABELS.newBusiness : null,
+  ].filter((label): label is string => label !== null);
+
+  /** Every open record's save/discard handle, read at the moment it is used. */
+  function openEditHandles(): (RegisterEditHandle | null)[] {
+    return [
+      leadEdit ? leadEditRef.current : null,
+      projectEdit ? projectEditRef.current : null,
+      proposalEdit ? proposalEditRef.current : null,
+      winEdit ? winEditRef.current : null,
+    ].filter((handle) => handle !== null);
+  }
 
   const working = useMemo(() => {
     if (!cycle) return null;
@@ -225,12 +262,18 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
     setStep("leads");
     setDone(null);
     setLeadEdit(null);
+    setProjectEdit(null);
+    setProposalEdit(null);
+    setWinEdit(null);
     leadEditRef.current = null;
+    projectEditRef.current = null;
+    proposalEditRef.current = null;
+    winEditRef.current = null;
     onClose();
   }
 
   function requestClose() {
-    if (leadEdit) {
+    if (openEditLabels.length > 0) {
       setConfirmClose(true);
       return;
     }
@@ -301,20 +344,6 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
                   </button>
                 );
               })}
-              <button
-                type="button"
-                onClick={() => {
-                  setShowReview(false);
-                  setStep("projectTracker");
-                }}
-                className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
-                  step === "projectTracker"
-                    ? "border-ink bg-ink text-butter"
-                    : "border-ink/10 bg-white text-ink-soft/70 hover:bg-ink/5"
-                }`}
-              >
-                Project Tracker
-              </button>
             </div>
           </div>
 
@@ -380,6 +409,9 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
                   kpis={kpis}
                   config={bdConfig}
                   actor={user?.name ?? "Unknown"}
+                  edit={projectEdit}
+                  setEdit={setProjectEdit}
+                  editRef={projectEditRef}
                   onReturnToLeads={returnProjectToLeads}
                 />
               )}
@@ -391,6 +423,9 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
                   kpis={kpis}
                   config={bdConfig}
                   actor={user?.name ?? "Unknown"}
+                  edit={proposalEdit}
+                  setEdit={setProposalEdit}
+                  editRef={proposalEditRef}
                   onCarryForward={carryForwardProposal}
                   onAutoCarry={carryForwardProposal}
                 />
@@ -403,10 +438,10 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
                   kpis={kpis}
                   config={bdConfig}
                   actor={user?.name ?? "Unknown"}
+                  edit={winEdit}
+                  setEdit={setWinEdit}
+                  editRef={winEditRef}
                 />
-              )}
-              {step === "projectTracker" && (
-                <ProjectTrackerEditor projects={trackedProjects} onChange={setTrackedProjects} />
               )}
             </div>
           )}
@@ -442,24 +477,22 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
                   <button
                     type="button"
                     onClick={() => {
-                      if (step === "projectTracker") setStep(BD_SECTION_KEYS[BD_SECTION_KEYS.length - 1]);
-                      else if (stepIndex > 0) setStep(BD_SECTION_KEYS[stepIndex - 1]);
+                      if (stepIndex > 0) setStep(BD_SECTION_KEYS[stepIndex - 1]);
                     }}
                     className="rounded-full border border-ink/10 px-4 py-2 text-sm font-medium text-ink-soft/70 hover:bg-ink/5 disabled:opacity-30"
-                    disabled={step !== "projectTracker" && stepIndex <= 0}
+                    disabled={stepIndex <= 0}
                   >
                     ← Previous
                   </button>
                   <button
                     type="button"
                     onClick={() => {
-                      if (step === "projectTracker") handleReview();
-                      else if (stepIndex === BD_SECTION_KEYS.length - 1) setStep("projectTracker");
+                      if (stepIndex === BD_SECTION_KEYS.length - 1) handleReview();
                       else if (stepIndex >= 0) setStep(BD_SECTION_KEYS[stepIndex + 1]);
                     }}
                     className="rounded-full border border-ink/15 px-4 py-2 text-sm font-medium text-ink hover:bg-ink/5"
                   >
-                    {step === "projectTracker" ? "Review Submission →" : "Next →"}
+                    {stepIndex === BD_SECTION_KEYS.length - 1 ? "Review Submission →" : "Next →"}
                   </button>
                 </>
               )}
@@ -470,21 +503,26 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
     </Modal>
       <ConfirmDialog
         open={confirmClose}
-        title="Unsaved lead edit"
-        message="This lead has unsaved changes. Save it before closing, or discard the changes."
+        title="Unsaved record"
+        message={`${openEditLabels.join(" and ")} ${
+          openEditLabels.length === 1 ? "has an open record with" : "have open records with"
+        } unsaved changes. Save before closing, or discard the changes.`}
         onClose={() => setConfirmClose(false)}
         actions={[
           {
             label: "Save and close",
             onClick: () => {
-              if (leadEditRef.current?.save() !== false) handleClose();
+              // Every open record must pass its own validation; if one cannot
+              // save, the modal stays open on the work that still needs doing.
+              const saved = openEditHandles().every((handle) => handle?.save() !== false);
+              if (saved) handleClose();
             },
           },
           {
             label: "Discard and close",
             tone: "danger",
             onClick: () => {
-              leadEditRef.current?.discard();
+              openEditHandles().forEach((handle) => handle?.discard());
               handleClose();
             },
           },

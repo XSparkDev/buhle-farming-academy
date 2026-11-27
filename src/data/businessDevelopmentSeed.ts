@@ -65,6 +65,15 @@ export const DEFAULT_PARTNERSHIP_STATUSES = [
   "Not Proceeding",
 ] as const satisfies readonly PartnershipStatus[];
 
+/**
+ * Where a project stands in its own right. Deliberately separate from the
+ * funding stage: a project can be fully funded (Implementation) and still be
+ * On hold, and a Cancelled project keeps whichever stage it reached. New rows
+ * start Parked because a project that has just arrived from a lead or a won
+ * proposal has not actually started yet.
+ */
+export const DEFAULT_PROJECT_STATUSES = ["Parked", "Active", "On hold", "Completed", "Cancelled"] as const;
+
 export const DEFAULT_OPPORTUNITY_TYPES = ["New business", "Upsell", "Renewal", "Partnership"] as const;
 
 export const DEFAULT_BUSINESS_CATEGORIES = ["Agriculture", "Training", "Consultancy", "Other"] as const;
@@ -83,6 +92,7 @@ export const DEFAULT_BD_CONFIG: BdConfig = {
   leadSources: [...DEFAULT_LEAD_SOURCES],
   leadStatuses: [...DEFAULT_LEAD_STATUSES],
   opportunityStages: [...DEFAULT_OPPORTUNITY_STAGES],
+  projectStatuses: [...DEFAULT_PROJECT_STATUSES],
   proposalStatuses: [...DEFAULT_PROPOSAL_STATUSES],
   partnershipStatuses: [...DEFAULT_PARTNERSHIP_STATUSES],
   opportunityTypes: [...DEFAULT_OPPORTUNITY_TYPES],
@@ -132,7 +142,9 @@ export const blankOpportunity = (): Opportunity => ({
   estimatedValue: null,
   valueHistory: [],
   stage: "Awaiting funding",
+  projectStatus: "Parked",
   statusChanges: [],
+  projectStatusChanges: [],
   reporting: { frequency: "Monthly", dueDates: [], submissions: [] },
   expectedCloseDate: "",
   owner: "",
@@ -458,6 +470,10 @@ const opportunity = (
   valueHistory: [{ date: dateCreated, value: estimatedValue, changedBy: "Zamo Shongwe" }],
   statusChanges: [],
   stage,
+  // Demo rows get a project status that matches the stage they are in, so the
+  // badge reads sensibly on first load. A real row is typed by the owner.
+  projectStatus: stage === "Project close-out" ? "Completed" : stage === "Awaiting funding" ? "Parked" : "Active",
+  projectStatusChanges: [],
   contacts: [1, 2, 3, 4].map((n) => ({
     date: latestContactDate,
     channel: n === 1 ? "Meeting" : n === 2 ? "Email" : n === 3 ? "Phone call" : "WhatsApp",

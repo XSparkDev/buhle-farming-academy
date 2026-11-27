@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { useAuth } from "../../auth/AuthContext";
-import { NAV_ITEMS } from "../../auth/permissions";
+import { navItemsFor } from "../../auth/permissions";
 
 /**
  * The mobile navigation drawer.
@@ -53,7 +53,7 @@ export function MobileNavDrawer() {
 
   const open = openedAt === location.pathname;
 
-  const items = user ? NAV_ITEMS.filter((n) => n.roles.includes(user.role)) : [];
+  const items = user ? navItemsFor(user) : [];
 
   function close() {
     setOpenedAt(null);

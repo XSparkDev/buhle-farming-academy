@@ -18,6 +18,15 @@ export const DEMO_USERS: AppUser[] = [
     email: "zamo.shongwe@buhle.demo",
     role: "business_development_marketing",
     subtitle: "Business Development & Marketing",
+    access: [
+      "/business-development",
+      "/marketing",
+      "/farming",
+      "/risk-centre",
+      "/actions",
+      "/reports",
+      "/data",
+    ],
   },
   { id: "u9", name: "System Admin", email: "admin@buhle.demo", role: "admin" },
 ];

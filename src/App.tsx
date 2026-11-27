@@ -3,7 +3,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "./auth/AuthContext";
 import { DataStoreProvider } from "./data/DataStoreContext";
 import { ToastProvider } from "./components/common/ToastContext";
-import { canAccess, getHomePath } from "./auth/permissions";
+import { userCanAccess, userHomePath } from "./auth/permissions";
 import { AppShell } from "./components/layout/AppShell";
 
 const Login = lazy(() => import("./pages/Login").then((m) => ({ default: m.Login })));
@@ -42,7 +42,7 @@ function PageFallback() {
 function Protected({ path, children }: { path: string; children: React.ReactNode }) {
   const { user } = useAuth();
   if (!user) return <Navigate to="/login" replace />;
-  if (!canAccess(user.role, path)) {
+  if (!userCanAccess(user, path)) {
     return (
       <AppShell>
         <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-slate-500">
@@ -68,7 +68,7 @@ function AppRoutes() {
         path="/login"
         element={
           user ? (
-            <Navigate to={getHomePath(user.role)} replace />
+            <Navigate to={userHomePath(user)} replace />
           ) : (
             <Suspense fallback={<PageFallback />}>
               <Login />
@@ -89,7 +89,7 @@ function AppRoutes() {
       <Route path="/reports" element={<Protected path="/reports"><Reports /></Protected>} />
       <Route path="/data" element={<Protected path="/data"><DataSubmissions /></Protected>} />
       <Route path="/admin" element={<Protected path="/admin"><Administration /></Protected>} />
-      <Route path="*" element={<Navigate to={user ? getHomePath(user.role) : "/login"} replace />} />
+      <Route path="*" element={<Navigate to={user ? userHomePath(user) : "/login"} replace />} />
     </Routes>
   );
 }

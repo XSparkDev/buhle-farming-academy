@@ -136,6 +136,7 @@ export interface DataStoreValue {
   employees: Employee[];
   /** Append-only record of every consequential change (Section 19, step 12). */
   auditLog: AuditEntry[];
+  addAudit: (actor: string, action: AuditAction, summary: string) => void;
   hrConfig: HrConfig;
   /** Section 4: Finance cadence, currency, categories, ageing and the
    *  committed-budget convention all live in configuration, never in a formula. */
@@ -768,6 +769,8 @@ export function DataStoreProvider({ children }: { children: ReactNode }) {
       bdReports,
       employees,
       auditLog,
+      addAudit: (actor, action, summary) =>
+        setAuditLog((prev) => [...prev, auditEntry(actor, action, "Executive", summary)]),
       hrConfig,
       financeConfig,
       operationsConfig,

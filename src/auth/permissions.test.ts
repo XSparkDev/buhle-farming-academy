@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { NAV_ITEMS, ROLE_LABELS, canAccess, getHomePath } from "./permissions";
+import { NAV_ITEMS, ROLE_LABELS, canAccess, getHomePath, userCanAccess, userHomePath, accessSubtitle } from "./permissions";
+import { DEMO_USERS } from "../data/demoData";
 import type { Role } from "../types";
 
 const ROLES: Role[] = [
@@ -48,6 +49,25 @@ describe("post-login landing page", () => {
     expect(getHomePath("business_development")).toBe("/business-development");
     expect(getHomePath("business_development_marketing")).toBe("/business-development");
     expect(getHomePath("admin")).toBe("/");
+  });
+
+  it("uses Zamo's granted pages rather than her role for access and home", () => {
+    const zamo = DEMO_USERS.find((u) => u.id === "u10")!;
+    for (const path of ["/business-development", "/marketing", "/farming", "/risk-centre", "/actions", "/reports", "/data"]) {
+      expect(userCanAccess(zamo, path), `${path} should be granted`).toBe(true);
+    }
+    expect(userCanAccess(zamo, "/admin")).toBe(false);
+    expect(userCanAccess(zamo, "/")).toBe(false);
+    expect(userHomePath(zamo)).toBe("/business-development");
+    expect(accessSubtitle(zamo)).toBe("Business Development & Marketing");
+  });
+
+  it("respects an explicit access list over the role default and blocks deactivated users", () => {
+    const marketingUser = { id: "x", name: "Test", email: "t@buhle.demo", role: "marketing" as const };
+    expect(userCanAccess(marketingUser, "/business-development")).toBe(false);
+    expect(userCanAccess({ ...marketingUser, access: ["/marketing", "/business-development"] }, "/business-development")).toBe(true);
+    expect(userCanAccess({ ...marketingUser, active: false }, "/marketing")).toBe(false);
+    expect(userCanAccess(null, "/marketing")).toBe(false);
   });
 
   it("gives every role a readable label, including the combined role", () => {

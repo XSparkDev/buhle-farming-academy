@@ -1,4 +1,4 @@
-import type { Role } from "../types";
+import type { AppUser, Role } from "../types";
 
 export interface NavItem {
   path: string;
@@ -70,6 +70,38 @@ export function canAccess(role: Role, path: string): boolean {
   const item = NAV_ITEMS.find((n) => n.path === path);
   if (!item) return true;
   return item.roles.includes(role);
+}
+
+/** Per-user access wins over the role default. Admin always has everything;
+ *  a deactivated user has nothing. This is the single check used by route
+ *  guards, navigation and the login list. */
+export function userCanAccess(user: AppUser | null | undefined, path: string): boolean {
+  if (!user || user.active === false) return false;
+  if (user.role === "admin") return true;
+  if (user.access) return user.access.includes(path);
+  return canAccess(user.role, path);
+}
+
+export function navItemsFor(user: AppUser | null | undefined) {
+  return NAV_ITEMS.filter((n) => userCanAccess(user, n.path));
+}
+
+export function userHomePath(user: AppUser | null | undefined): string {
+  if (!user) return "/login";
+  if (user.access) return user.access[0] ?? "/login";
+  return getHomePath(user.role);
+}
+
+/** Display label derived from granted pages rather than a hard-coded phrase. */
+export function accessSubtitle(user: AppUser): string {
+  if (user.subtitle) return user.subtitle;
+  if (user.access) {
+    const short = user.access
+      .map((path) => NAV_ITEMS.find((n) => n.path === path)?.shortLabel)
+      .filter((label): label is string => Boolean(label));
+    if (short.length > 0) return short.join(" & ");
+  }
+  return user.department ?? "Cross-functional";
 }
 
 // Where to land a role right after login - normally the first NAV_ITEMS

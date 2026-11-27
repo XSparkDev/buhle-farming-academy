@@ -389,7 +389,8 @@ export type AuditAction =
   | "marketing_status_changed"
   | "bd_lead_status_changed"
   | "bd_proposal_status_changed"
-  | "bd_project_stage_changed";
+  | "bd_project_stage_changed"
+  | "user_access_updated";
 
 export interface AuditEntry {
   id: string;

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { NavLink } from "react-router-dom";
 import { useAuth } from "../../auth/AuthContext";
-import { NAV_ITEMS } from "../../auth/permissions";
+import { navItemsFor } from "../../auth/permissions";
 import { useDataStore } from "../../data/DataStoreContext";
 import buhleWordmark from "../../assets/buhle-wordmark.png";
 import { MobileNavDrawer } from "./MobileNavDrawer";
@@ -74,7 +74,7 @@ export function TopNav() {
   useEffect(() => stopAutoScroll, []);
 
   if (!user) return null;
-  const items = NAV_ITEMS.filter((n) => n.roles.includes(user.role));
+  const items = navItemsFor(user);
   const activeRiskCount = risks.filter((r) => r.status !== "Resolved").length;
 
   return (

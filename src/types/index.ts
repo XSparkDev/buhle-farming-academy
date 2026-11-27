@@ -24,6 +24,9 @@ export interface AppUser {
   department?: Department;
   /** Display-only subtitle for the login card, e.g. a dual-department role. */
   subtitle?: string;
+  /** Exact page paths this user may open. When absent, the role default applies. */
+  access?: string[];
+  active?: boolean;
 }
 
 export type Department =

@@ -1,7 +1,6 @@
 import { useInSectionPanel } from "./panelContext";
 import { PanelFigure } from "./PanelFigure";
 import { useId, type ReactNode } from "react";
-import { ConfirmRemoveButton } from "./ConfirmDialog";
 
 /**
  * Shared form primitives for every register-based submission.
@@ -281,83 +280,6 @@ export function Readout({ label, value, hint }: { label: string; value: string; 
       <p className="text-[11px] text-ink-soft/45">{label}</p>
       <p className="mt-0.5 text-sm font-semibold text-ink">{value}</p>
       {hint && <p className="text-[11px] text-ink-soft/40">{hint}</p>}
-    </div>
-  );
-}
-
-/**
- * A table of records driven by a column description.
- *
- * `rows` are the actual records, `columns` describe how to render each field,
- * and the component owns nothing: no state, no derived figures, no formatting
- * decisions. That keeps the seven registers consistent by construction, and it
- * means a column added to a register is a one-line change rather than an edit in
- * two places.
- */
-export function RecordTable<T extends { id: string }>({
-  rows,
-  columns,
-  onUpdate,
-  onRemove,
-  onAdd,
-  addLabel,
-  emptyText,
-}: {
-  rows: T[];
-  columns: {
-    key: string;
-    label: string;
-    required?: boolean;
-    /** Nested editors (reporting schedule, contact log) need the full row;
-     *  forcing them into a third of the width leaves a large empty gap. */
-    wide?: boolean;
-    render: (row: T, patch: (value: never) => void) => ReactNode;
-  }[];
-  onUpdate: (id: string, patch: Partial<T>) => void;
-  onRemove: (id: string) => void;
-  onAdd: () => void;
-  addLabel: string;
-  emptyText: string;
-}) {
-  return (
-    <div className="flex flex-col gap-2">
-      {rows.length === 0 ? (
-        <p className="rounded-xl bg-ink/[0.03] px-3 py-3 text-xs text-ink-soft/50">{emptyText}</p>
-      ) : (
-        rows.map((row, index) => (
-          <div
-            key={row.id}
-            role="group"
-            aria-label={`Row ${index + 1}`}
-            className="rounded-xl border border-ink/10 bg-white p-3"
-          >
-            <div className="mb-2 flex items-center justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/40">
-                {index + 1}
-              </span>
-              <ConfirmRemoveButton
-                label="Remove"
-                name={`row ${index + 1}`}
-                onConfirm={() => onRemove(row.id)}
-              />
-            </div>
-            <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {columns.map((c) => (
-                <div key={c.key} className={c.wide ? "sm:col-span-2 lg:col-span-3" : ""}>
-                  {c.render(row, (patch) => onUpdate(row.id, patch as Partial<T>))}
-                </div>
-              ))}
-            </div>
-          </div>
-        ))
-      )}
-      <button
-        type="button"
-        onClick={onAdd}
-        className="self-start rounded-xl border border-ink/15 px-3 py-2 text-xs font-semibold text-ink hover:bg-ink/[0.04]"
-      >
-        + {addLabel}
-      </button>
     </div>
   );
 }

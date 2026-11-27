@@ -157,7 +157,6 @@ export function ProgrammeSection({ report, data, onChange, kpis, config }: Secti
     >
       <SectionPanel
   summary={<Commentary storageKey="Programme summary" value={data.commentary} onChange={(v) => change({ commentary: v })} />}
-  previewStatus={previewAcademyStatus}
   items={[
           {
             kpi: kpis.find((k) => k.id === ACADEMY_KPI_IDS.accreditedProgrammes),
@@ -312,7 +311,6 @@ export function IntakeSection({ report, data, onChange, kpis, config }: SectionP
     >
       <SectionPanel
   summary={<Commentary storageKey="Intake summary" value={data.commentary} onChange={(v) => change({ commentary: v })} />}
-  previewStatus={previewAcademyStatus}
   items={[
           {
             kpi: kpis.find((k) => k.id === ACADEMY_KPI_IDS.applicationAcceptance),
@@ -476,7 +474,6 @@ export function AssessmentSection({ report, data, onChange, kpis, config }: Sect
     >
       <SectionPanel
   summary={<Commentary storageKey="Assessment summary" value={data.commentary} onChange={(v) => change({ commentary: v })} />}
-  previewStatus={previewAcademyStatus}
   items={[
           {
             kpi: kpis.find((k) => k.id === ACADEMY_KPI_IDS.competencyRate),
@@ -619,7 +616,6 @@ export function CertificationSection({ report, data, onChange, kpis, config }: S
     >
       <SectionPanel
   summary={<Commentary storageKey="Certification summary" value={data.commentary} onChange={(v) => change({ commentary: v })} />}
-  previewStatus={previewAcademyStatus}
   items={[
           {
             kpi: kpis.find((k) => k.id === ACADEMY_KPI_IDS.certificationRate),

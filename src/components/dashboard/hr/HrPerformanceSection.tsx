@@ -1,7 +1,6 @@
 import { EditableSummary } from "../EditableSummary";
 import { useSectionChange } from "../useSectionChange";
 import { SectionPanel } from "../SectionPanel";
-import { previewStatus } from "../../../data/hrEngine";
 import type { Kpi } from "../../../types";
 import type { HrPerformanceData } from "../../../types/hr";
 import { calculatePerformanceMetrics, HR_KPI_IDS } from "../../../data/hrEngine";
@@ -40,7 +39,6 @@ export function HrPerformanceSection({
       <div className="flex flex-col gap-4">
         <SectionPanel
   summary={<EditableSummary storageKey="HR Performance summary" label="Performance-management notes (optional)" value={data.commentary} onSave={(v) => set("commentary", v)} placeholder="Record progress towards a performance-management process - e.g. policy drafted, line-manager training planned." hint="Stored with the submission for audit, but not used in any KPI." />}
-  previewStatus={previewStatus}
   items={[
             {
               kpi: performanceKpi,
@@ -65,7 +63,6 @@ export function HrPerformanceSection({
     <div className="flex flex-col gap-4">
       <SectionPanel
   summary={<EditableSummary storageKey="HR Performance summary" label="HR commentary" value={data.commentary} onSave={(v) => set("commentary", v)} placeholder="Note review progress, development plans in progress, or cases needing intervention." />}
-  previewStatus={previewStatus}
   items={[
           {
             kpi: performanceKpi,

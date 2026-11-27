@@ -220,7 +220,6 @@ export function ProductionSection({
             onChange={(commentary) => change({ commentary })}
             hint="Explain any losses, any standing crop, and why units differ if they do."
           />}
-  previewStatus={previewFarmingStatus}
   items={[
               {
                 kpi: kpis.find((k) => k.id === FARMING_KPI_IDS.production),
@@ -478,7 +477,6 @@ export function LivestockSection({
             onChange={(commentary) => change({ commentary })}
             hint="Explain any buying, selling or herd change during the season."
           />}
-  previewStatus={previewFarmingStatus}
   items={[
               {
                 kpi: kpis.find((k) => k.id === FARMING_KPI_IDS.livestock),
@@ -699,7 +697,6 @@ export function MortalitySection({
             onChange={(commentary) => change({ commentary })}
             hint="Explain any cluster of deaths, and anything done about it."
           />}
-  previewStatus={previewFarmingStatus}
   items={[
               {
                 kpi: kpis.find((k) => k.id === FARMING_KPI_IDS.mortality),
@@ -941,7 +938,6 @@ export function DiseaseSection({
             onChange={(commentary) => change({ commentary })}
             hint="Explain any outbreak, the treatment used and how it ended."
           />}
-  previewStatus={previewFarmingStatus}
   items={[
               {
                 kpi: kpis.find((k) => k.id === FARMING_KPI_IDS.diseaseIncidence),
@@ -1189,7 +1185,6 @@ export function WaterSection({
             onChange={(commentary) => change({ commentary })}
             hint="Explain any dry-season rationing, borehole failure or licence renewal."
           />}
-  previewStatus={previewFarmingStatus}
   items={[
               {
                 kpi: kpis.find((k) => k.id === FARMING_KPI_IDS.waterUse),
@@ -1424,7 +1419,6 @@ export function SalesSection({
             onChange={(commentary) => change({ commentary })}
             hint="Explain any buyer, channel or price change, and any produce bought in to resell."
           />}
-  previewStatus={previewFarmingStatus}
   items={[
               {
                 kpi: kpis.find((k) => k.id === FARMING_KPI_IDS.salesVolume),
@@ -1658,7 +1652,6 @@ export function CostsSection({
             onChange={(commentary) => change({ commentary })}
             hint="Explain any cost that moved sharply, and what drove it."
           />}
-  previewStatus={previewFarmingStatus}
   items={[
               {
                 kpi: kpis.find((k) => k.id === FARMING_KPI_IDS.totalCosts),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { csvTemplate, parseCsv, toCsv } from "./csv";
+import { parseCsv, toCsv } from "./csv";
 
 describe("CSV helpers", () => {
   it("round-trips quoted commas, quotes and newlines", () => {
@@ -15,13 +15,6 @@ describe("CSV helpers", () => {
     expect(parseCsv('\uFEFF"First name";"Note"\n"Zamo";"Said ""hello""; then left"')).toEqual([
       ["First name", "Note"],
       ["Zamo", 'Said "hello"; then left'],
-    ]);
-  });
-
-  it("builds a header plus example template", () => {
-    expect(parseCsv(csvTemplate(["First name", "Cell"], ["Zamo", "0821234567"]))).toEqual([
-      ["First name", "Cell"],
-      ["Zamo", "0821234567"],
     ]);
   });
 });

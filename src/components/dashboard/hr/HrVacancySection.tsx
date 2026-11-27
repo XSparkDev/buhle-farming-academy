@@ -2,7 +2,6 @@ import { EditableSummary } from "../EditableSummary";
 import { useSectionChange } from "../useSectionChange";
 import { departmentDisplayName } from "../../../data/masterData";
 import { SectionPanel } from "../SectionPanel";
-import { previewStatus } from "../../../data/hrEngine";
 import { useInSectionPanel } from "../panelContext";
 import { PanelFigure } from "../PanelFigure";
 import type { Kpi } from "../../../types";
@@ -102,7 +101,6 @@ export function HrVacancySection({
     <div className="flex flex-col gap-4">
       <SectionPanel
   summary={<EditableSummary storageKey="HR Vacancy summary" label="Vacancy Commentary" value={data.commentary} onSave={(v) => change({ commentary: v })} placeholder="Note hard-to-fill roles, budget constraints, or offer declines." />}
-  previewStatus={previewStatus}
   items={[
           { kpi: timeToFillKpi, value: summary?.timeToFillDays ?? null, emptyNote: "Time to Fill needs at least one vacancy with a filled date." },
           { kpi: costKpi, value: summary?.costPerHire ?? null, emptyNote: "Cost per Hire: no recruitment costs captured this period." },

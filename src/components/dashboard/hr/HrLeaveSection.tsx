@@ -1,7 +1,6 @@
 import { EditableSummary } from "../EditableSummary";
 import { useSectionChange } from "../useSectionChange";
 import { SectionPanel } from "../SectionPanel";
-import { previewStatus } from "../../../data/hrEngine";
 import { useInSectionPanel } from "../panelContext";
 import { PanelFigure } from "../PanelFigure";
 import type { Kpi } from "../../../types";
@@ -46,7 +45,6 @@ export function HrLeaveSection({
     <div className="flex flex-col gap-4">
       <SectionPanel
   summary={<EditableSummary storageKey="HR Leave summary" label="Leave Commentary" value={data.commentary} onSave={(v) => set("commentary", v)} placeholder="Note any unusual sick-leave trend, backlog in approvals, or capacity impact." />}
-  previewStatus={previewStatus}
   items={[
           {
             kpi: leaveKpi,

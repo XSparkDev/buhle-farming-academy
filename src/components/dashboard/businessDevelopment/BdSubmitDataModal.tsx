@@ -99,7 +99,6 @@ export function BdSubmitDataModal({ open, onClose,
   const [step, setStep] = useState<Step>((initialStep as Step | undefined) ?? "leads");
   const [showReview, setShowReview] = useState(false);
   const [issues, setIssues] = useState<BdValidationIssue[]>([]);
-  const [nextDateOverride] = useState<string | null>(null);
   const [done, setDone] = useState<{ nextDueDate?: string; nextPeriod?: string; warnings: number } | null>(null);
   // One open record per register, held here rather than inside the section so
   // a half-typed record survives a move to another step and the modal can
@@ -158,7 +157,6 @@ export function BdSubmitDataModal({ open, onClose,
   const progressPct = Math.round((completedCount / BD_SECTION_KEYS.length) * 100);
 
   const nextDueDate = useMemo(() => (cycle ? computeNextDueDate(cycle) : ""), [cycle]);
-  const effectiveNextDate = nextDateOverride ?? nextDueDate;
 
   const needsExplanation = useMemo(
     () => (computation ? bdKpisNeedingExplanation(computation, kpis) : []),
@@ -265,7 +263,7 @@ export function BdSubmitDataModal({ open, onClose,
 
   async function handleSubmit() {
     if (!working) return;
-    const outcome = await submitBdReport(working, user?.name ?? "Unknown", nextDateOverride ?? undefined);
+    const outcome = await submitBdReport(working, user?.name ?? "Unknown");
     if (!outcome.ok) {
       setIssues(outcome.issues);
       setShowReview(false);
@@ -388,7 +386,7 @@ export function BdSubmitDataModal({ open, onClose,
               kpis={kpis}
               sectionStates={sectionStates}
               needsExplanation={needsExplanation}
-              nextDueDate={effectiveNextDate}
+              nextDueDate={nextDueDate}
               onEdit={(section) => {
                 setShowReview(false);
                 setStep(section);
@@ -571,7 +569,7 @@ function ReviewPanel({
         <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft/50">
           Review before submitting - nothing has been saved yet
         </p>
-        <p className="mt-1 text-xs text-ink-soft/60">{report.reportingPeriod} · source: manual entry</p>
+        <p className="mt-1 text-xs text-ink-soft/60">{report.reportingPeriod}</p>
       </div>
 
       <div className="rounded-2xl border border-ink/10 bg-white/60 p-4">

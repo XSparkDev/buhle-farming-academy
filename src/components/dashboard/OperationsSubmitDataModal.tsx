@@ -126,7 +126,6 @@ export function OperationsSubmitDataModal({ open, onClose,
   const [step, setStep] = useState<Step>((initialStep as Step | undefined) ?? "enrolment");
   const [showReview, setShowReview] = useState(false);
   const [issues, setIssues] = useState<OperationsValidationIssue[]>([]);
-  const [nextDateOverride] = useState<string | null>(null);
   const [done, setDone] = useState<{ nextDueDate?: string; nextPeriod?: string; warnings: number } | null>(null);
 
   const working = useMemo(() => {
@@ -188,7 +187,6 @@ export function OperationsSubmitDataModal({ open, onClose,
   const progressPct = Math.round((completedCount / OPERATIONS_SECTION_KEYS.length) * 100);
 
   const nextDueDate = useMemo(() => (cycle ? computeNextDueDate(cycle) : ""), [cycle]);
-  const effectiveNextDate = nextDateOverride ?? nextDueDate;
 
   const needsExplanation = useMemo(
     () => (computation ? operationsKpisNeedingExplanation(computation, kpis) : []),
@@ -226,7 +224,7 @@ export function OperationsSubmitDataModal({ open, onClose,
 
   async function handleSubmit() {
     if (!working) return;
-    const outcome = await submitOperationsReport(working, user?.name ?? "Unknown", nextDateOverride ?? undefined);
+    const outcome = await submitOperationsReport(working, user?.name ?? "Unknown");
     if (!outcome.ok) {
       setIssues(outcome.issues);
       setShowReview(false);
@@ -370,7 +368,7 @@ export function OperationsSubmitDataModal({ open, onClose,
               kpis={kpis}
               sectionStates={sectionStates}
               needsExplanation={needsExplanation}
-              nextDueDate={effectiveNextDate}
+              nextDueDate={nextDueDate}
               currencySymbol={operationsConfig.currencySymbol}
               onEdit={(section) => {
                 setShowReview(false);

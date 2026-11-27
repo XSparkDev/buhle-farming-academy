@@ -133,7 +133,6 @@ export function FarmingSubmitDataModal({ open, onClose,
   const [step, setStep] = useState<Step>((initialStep as Step | undefined) ?? "production");
   const [showReview, setShowReview] = useState(false);
   const [issues, setIssues] = useState<FarmingValidationIssue[]>([]);
-  const [nextDateOverride] = useState<string | null>(null);
   const [done, setDone] = useState<{ nextDueDate?: string; nextPeriod?: string; warnings: number } | null>(null);
 
   const working = useMemo(() => {
@@ -192,7 +191,6 @@ export function FarmingSubmitDataModal({ open, onClose,
   const progressPct = Math.round((completedCount / FARMING_SECTION_KEYS.length) * 100);
 
   const nextDueDate = useMemo(() => (cycle ? computeNextDueDate(cycle) : ""), [cycle]);
-  const effectiveNextDate = nextDateOverride ?? nextDueDate;
 
   const needsExplanation = useMemo(
     () => (computation ? farmingKpisNeedingExplanation(computation, kpis) : []),
@@ -225,7 +223,7 @@ export function FarmingSubmitDataModal({ open, onClose,
 
   async function handleSubmit() {
     if (!working) return;
-    const outcome = await submitFarmingReport(working, user?.name ?? "Unknown", nextDateOverride ?? undefined);
+    const outcome = await submitFarmingReport(working, user?.name ?? "Unknown");
     if (!outcome.ok) {
       setIssues(outcome.issues);
       setShowReview(false);
@@ -342,7 +340,7 @@ export function FarmingSubmitDataModal({ open, onClose,
               kpis={kpis}
               sectionStates={sectionStates}
               needsExplanation={needsExplanation}
-              nextDueDate={effectiveNextDate}
+              nextDueDate={nextDueDate}
               currencySymbol={farmingConfig.currencySymbol}
               onEdit={(section) => {
                 setShowReview(false);

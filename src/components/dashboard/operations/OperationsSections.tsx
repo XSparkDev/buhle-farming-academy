@@ -1,7 +1,6 @@
 import { EditableSummary } from "../EditableSummary";
 import { useSectionChange } from "../useSectionChange";
 import { SectionPanel } from "../SectionPanel";
-import { previewOperationsStatus } from "../../../data/operationsEngine";
 import { BlockRecordTable } from "../BlockRecordTable";
 import { draftIssues } from "../blockRecordValidation";
 import { validateOperationsReport } from "../../../data/operationsValidation";
@@ -150,7 +149,6 @@ export function EnrolmentSection({
             onChange={(commentary) => change({ commentary })}
             hint="Anything a reader needs about this cohort that the register does not show."
           />}
-  previewStatus={previewOperationsStatus}
   items={[
               {
                 kpi: kpis.find((k) => k.id === OPERATIONS_KPI_IDS.enrolment),
@@ -359,7 +357,6 @@ export function AttendanceSection({
             onChange={(commentary) => change({ commentary })}
             hint="Explain anything unusual about attendance, especially a low-rate session."
           />}
-  previewStatus={previewOperationsStatus}
   items={[
               {
                 kpi: kpis.find((k) => k.id === OPERATIONS_KPI_IDS.attendanceRate),
@@ -558,7 +555,6 @@ export function TrainingSection({
             onChange={(commentary) => change({ commentary })}
             hint="Note any delivery that was cut short, moved online or run below capacity."
           />}
-  previewStatus={previewOperationsStatus}
   items={[
               {
                 kpi: kpis.find((k) => k.id === OPERATIONS_KPI_IDS.trainingHours),
@@ -743,7 +739,6 @@ export function CompletionSection({
             onChange={(commentary) => change({ commentary })}
             hint="Explain a low completion rate or a cohort that finished ahead of schedule."
           />}
-  previewStatus={previewOperationsStatus}
   items={[
               {
                 kpi: kpis.find((k) => k.id === OPERATIONS_KPI_IDS.completion),
@@ -921,7 +916,6 @@ export function DropoutsSection({
             onChange={(commentary) => change({ commentary })}
             hint="A reason that keeps recurring is worth a sentence here."
           />}
-  previewStatus={previewOperationsStatus}
   items={[
               {
                 kpi: kpis.find((k) => k.id === OPERATIONS_KPI_IDS.dropoutRate),
@@ -1144,7 +1138,6 @@ export function ProjectsSection({
             onChange={(commentary) => change({ commentary })}
             hint="Say why a project is behind, and what would bring it back on track."
           />}
-  previewStatus={previewOperationsStatus}
   items={[
               {
                 kpi: kpis.find((k) => k.id === OPERATIONS_KPI_IDS.activeProjects),
@@ -1367,7 +1360,6 @@ export function AssetsSection({
             onChange={(commentary) => change({ commentary })}
             hint="Explain anything idle or awaiting service, and what it is costing."
           />}
-  previewStatus={previewOperationsStatus}
   items={[
               {
                 kpi: kpis.find((k) => k.id === OPERATIONS_KPI_IDS.assetsInService),

@@ -216,8 +216,6 @@ export function FinanceSubmitDataModal({ open, onClose,
   const progressPct = Math.round((completedCount / FINANCE_SECTION_KEYS.length) * 100);
 
   const nextDueDate = useMemo(() => (cycle ? computeNextDueDate(cycle) : ""), [cycle]);
-  const [nextDateOverride] = useState<string | null>(null);
-  const effectiveNextDate = nextDateOverride ?? nextDueDate;
 
   const notes = useMemo(() => (working ? financeDataNotes(working, financeConfig) : []), [working, financeConfig]);
   const needsExplanation = useMemo(
@@ -256,7 +254,7 @@ export function FinanceSubmitDataModal({ open, onClose,
 
   function handleSubmit() {
     if (!working) return;
-    const outcome = submitFinanceReport(working, user?.name ?? "Unknown", nextDateOverride ?? undefined);
+    const outcome = submitFinanceReport(working, user?.name ?? "Unknown");
     if (!outcome.ok) {
       setIssues(outcome.issues ?? []);
       const first = outcome.issues?.[0]?.section;
@@ -402,7 +400,7 @@ export function FinanceSubmitDataModal({ open, onClose,
               sectionStates={sectionStates}
               notes={notes}
               needsExplanation={needsExplanation}
-              nextDueDate={effectiveNextDate}
+              nextDueDate={nextDueDate}
               currencySymbol={financeConfig.currencySymbol}
               onEdit={(section) => {
                 setShowReview(false);

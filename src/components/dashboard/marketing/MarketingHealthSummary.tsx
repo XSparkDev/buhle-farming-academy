@@ -282,7 +282,7 @@ function describeDataQuality({
   return {
     state: "complete",
     label: "Submitted",
-    detail: `${report.reportingPeriod}, submitted manually. Submitted by ${
+    detail: `${report.reportingPeriod}. Submitted by ${
       report.submittedBy ?? "Marketing"
     } on ${formatDay(report.submittedAt)}.`,
   };

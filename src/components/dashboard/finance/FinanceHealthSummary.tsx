@@ -225,12 +225,12 @@ function describeDataQuality({
       ? `Imported from ${report.dataSource.fileName ?? "the Budget Monitor workbook"}${
           report.dataSource.sheetName ? ` (sheet: ${report.dataSource.sheetName})` : ""
         }`
-      : "Submitted manually";
+      : "";
 
   return {
     state: "complete",
     label: "Submitted",
-    detail: `${report.reportingPeriod}, ${provenance}. Submitted by ${report.submittedBy ?? "Finance"} on ${formatDay(report.submittedAt)}.`,
+    detail: `${[report.reportingPeriod, provenance].filter(Boolean).join(", ")}. Submitted by ${report.submittedBy ?? "Finance"} on ${formatDay(report.submittedAt)}.`,
   };
 }
 

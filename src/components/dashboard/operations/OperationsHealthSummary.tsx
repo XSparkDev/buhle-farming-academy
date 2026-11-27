@@ -321,12 +321,12 @@ function describeDataQuality({
       ? `imported from ${report.dataSource.fileName ?? "the Operations workbook"}${
           report.dataSource.sheetName ? ` (sheet: ${report.dataSource.sheetName})` : ""
         }`
-      : "submitted manually";
+      : "";
 
   return {
     state: "complete",
     label: "Submitted",
-    detail: `${report.reportingPeriod}, ${provenance}. Submitted by ${
+    detail: `${[report.reportingPeriod, provenance].filter(Boolean).join(", ")}. Submitted by ${
       report.submittedBy ?? "Operations"
     } on ${formatDay(report.submittedAt)}.`,
   };

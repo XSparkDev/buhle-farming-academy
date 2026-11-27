@@ -153,8 +153,6 @@ export function HrSubmitDataModal({ open, onClose,
   const progressPct = Math.round((completedCount / HR_SECTION_KEYS.length) * 100);
 
   const nextDueDate = useMemo(() => (cycle ? computeNextDueDate(cycle) : ""), [cycle]);
-  const [nextDateOverride] = useState<string | null>(null);
-  const effectiveNextDate = nextDateOverride ?? nextDueDate;
 
   const notes = useMemo(() => (working ? hrDataNotes(working) : []), [working]);
   const needsExplanation = useMemo(
@@ -187,7 +185,7 @@ export function HrSubmitDataModal({ open, onClose,
 
   function handleSubmit() {
     if (!working) return;
-    const outcome = submitHrReport(working, user?.name ?? "Unknown", nextDateOverride ?? undefined);
+    const outcome = submitHrReport(working, user?.name ?? "Unknown");
     if (!outcome.ok) {
       setIssues(outcome.issues ?? []);
       const first = outcome.issues?.[0]?.section;
@@ -290,7 +288,7 @@ export function HrSubmitDataModal({ open, onClose,
               sectionStates={sectionStates}
               notes={notes}
               needsExplanation={needsExplanation}
-              nextDueDate={effectiveNextDate}
+              nextDueDate={nextDueDate}
               onEdit={setStep}
               onCommentary={(patch) =>
                 update({ commentary: { ...working.commentary, ...patch } })

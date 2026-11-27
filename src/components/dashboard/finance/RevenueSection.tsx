@@ -1,7 +1,6 @@
 import { EditableSummary } from "../EditableSummary";
 import { useSectionChange } from "../useSectionChange";
 import { SectionPanel } from "../SectionPanel";
-import { previewFinanceStatus } from "../../../data/financeEngine";
 import {
   FinCheckbox,
   FinEmptyRow,
@@ -86,7 +85,6 @@ export function RevenueSection({
         <>
           <SectionPanel
   summary={<EditableSummary storageKey="Revenue summary" label="Revenue commentary" value={data.commentary} onSave={(commentary) => change({ commentary })} placeholder="Material variances, new or lost income streams, funding decisions pending." />}
-  previewStatus={previewFinanceStatus}
   items={[
               {
                 kpi: kpi(FINANCE_KPI_IDS.revenue),

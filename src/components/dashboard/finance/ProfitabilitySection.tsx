@@ -2,7 +2,6 @@ import { EditableSummary } from "../EditableSummary";
 import { useSectionChange } from "../useSectionChange";
 import { departmentDisplayName } from "../../../data/masterData";
 import { SectionPanel } from "../SectionPanel";
-import { previewFinanceStatus } from "../../../data/financeEngine";
 import {
   FinCheckbox,
   FinEmptyRow,
@@ -98,7 +97,6 @@ export function ProfitabilitySection({
         <>
           <SectionPanel
   summary={<EditableSummary storageKey="Profitability summary" label="Profitability commentary" value={data.commentary} onSave={(commentary) => change({ commentary })} placeholder="Cost drivers, one-off items, unrealised farming results, anything affecting the margin." />}
-  previewStatus={previewFinanceStatus}
   items={[
               {
                 kpi: kpi(FINANCE_KPI_IDS.operatingSurplus),

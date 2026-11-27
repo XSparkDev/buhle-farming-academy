@@ -1,7 +1,6 @@
 import { EditableSummary } from "../EditableSummary";
 import { useSectionChange } from "../useSectionChange";
 import { SectionPanel } from "../SectionPanel";
-import { previewStatus } from "../../../data/hrEngine";
 import type { Kpi } from "../../../types";
 import type { HrAttendanceData } from "../../../types/hr";
 import { calculateAbsenteeismRate, deriveTotalAbsenceDays, HR_KPI_IDS } from "../../../data/hrEngine";
@@ -48,7 +47,6 @@ export function HrAttendanceSection({
     <div className="flex flex-col gap-4">
       <SectionPanel
   summary={<EditableSummary storageKey="HR Attendance summary" label="Attendance Commentary" value={data.commentary} onSave={(v) => set("commentary", v)} placeholder="Explain any unusual absence pattern, outbreak, or change in the register process." hint="Free text - not used in any calculation." />}
-  previewStatus={previewStatus}
   items={[
           {
             kpi: absenteeismKpi,

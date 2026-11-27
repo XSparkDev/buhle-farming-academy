@@ -7,7 +7,6 @@
  *
  *   spec.fields   - the columns the register accepts, with vocabularies
  *   spec.parse    - one mapped row -> a record, or the reasons it was refused
- *   spec.serialise- one record -> the same columns, for export
  *
  * A value is never guessed. An unknown channel, status, province, programme or
  * stage is rejected with the approved list in the message. A date must be real, in one of
@@ -40,8 +39,6 @@ export interface CsvRegisterSpec<T> {
   fields: CsvFieldSpec[];
   /** One mapped row -> a record, or the reasons the row was refused. */
   parse: (values: Record<string, string>, makeId: () => string) => { record?: T; issues?: CsvIssue[] };
-  /** One record -> column values, keyed by field key. */
-  serialise: (record: T) => Record<string, string | number | boolean | null | undefined>;
   /** A normalised value that must be unique, such as a cell number. */
   duplicateKey?: (record: T) => string;
   duplicateField?: string;
@@ -237,26 +234,4 @@ export function buildCsvPreview<T>(
     mapping,
     unmappedFields: spec.fields.filter((f) => !mapping[f.key]).map((f) => f.label),
   };
-}
-
-export function templateCsv<T>(spec: CsvRegisterSpec<T>): string {
-  const headers = spec.fields.map((f) => f.label);
-  const example = spec.fields.map((f) => f.example ?? "");
-  return [headers, example]
-    .map((row) => row.map((value) => `"${String(value).replace(/"/g, '""')}"`).join(","))
-    .join("\n");
-}
-
-export function exportCsv<T>(spec: CsvRegisterSpec<T>, records: T[]): string {
-  const headers = spec.fields.map((f) => f.label);
-  const rows = records.map((record) => {
-    const values = spec.serialise(record);
-    return spec.fields.map((f) => {
-      const value = values[f.key];
-      return value === null || value === undefined ? "" : value;
-    });
-  });
-  return [headers, ...rows]
-    .map((row) => row.map((value) => `"${String(value).replace(/"/g, '""')}"`).join(","))
-    .join("\n");
 }

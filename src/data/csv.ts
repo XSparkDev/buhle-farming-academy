@@ -48,10 +48,6 @@ export function parseCsv(input: string): string[][] {
   return rows;
 }
 
-export function csvTemplate(headers: string[], example: (string | number)[]): string {
-  return toCsv([headers, example]);
-}
-
 export function downloadCsv(filename: string, content: string) {
   const blob = new Blob([content], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);

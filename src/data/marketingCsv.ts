@@ -59,18 +59,5 @@ export function websiteCsvSpec(): CsvRegisterSpec<WebsiteActivityRecord> {
       if (issues.length > 0) return { issues };
       return { record };
     },
-    serialise(record) {
-      return {
-        period: record.period,
-        startDate: record.startDate,
-        endDate: record.endDate,
-        sessions: record.sessions,
-        uniqueVisitors: record.uniqueVisitors,
-        enquiriesFromSite: record.enquiriesFromSite,
-        conversions: record.conversions,
-        topLandingPage: record.topLandingPage,
-        notes: record.notes,
-      };
-    },
   };
 }

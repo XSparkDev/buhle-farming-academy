@@ -125,15 +125,13 @@ export function KpiCard({
         </>
       )}
 
-      {/* Sections 29 and 38: every KPI states where it came from and when it
-          was last updated, so a figure nobody has refreshed is obvious on the
-          card rather than only in a provenance record nobody opens. */}
-      {(kpi.sourceSystem || kpi.lastUpdated) && (
-      <p className="mt-2 truncate text-[10px] text-ink-soft/30" title={kpi.sourceSystem}>
-        {kpi.sourceSystem ? `Source: ${kpi.sourceSystem}` : null}
-        {kpi.sourceSystem && kpi.lastUpdated ? " · " : null}
-        {kpi.lastUpdated ? `Updated: ${formatTimestamp(kpi.lastUpdated)}` : null}
-      </p>
+      {/* Sections 29 and 38: every KPI states when it was last updated, so a
+          figure nobody has refreshed is obvious. Where it came from is in the
+          figure's hover tip and on this line's own tip. */}
+      {kpi.lastUpdated && (
+        <p className="mt-2 truncate text-[10px] text-ink-soft/30" title={kpi.sourceSystem}>
+          Updated: {formatTimestamp(kpi.lastUpdated)}
+        </p>
       )}
     </div>
   );

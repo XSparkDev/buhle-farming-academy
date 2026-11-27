@@ -1,7 +1,6 @@
 import { EditableSummary } from "../EditableSummary";
 import { useSectionChange } from "../useSectionChange";
 import { SectionPanel } from "../SectionPanel";
-import { previewFinanceStatus } from "../../../data/financeEngine";
 import {
   FinEmptyRow,
   FinFieldset,
@@ -95,7 +94,6 @@ export function CashFlowSection({
         <>
           <SectionPanel
   summary={<EditableSummary storageKey="Cash Flow summary" label="Cash flow commentary" value={data.commentary} onSave={(commentary) => change({ commentary })} placeholder="Timing of receipts and payments, funding decisions, anything affecting the closing position." />}
-  previewStatus={previewFinanceStatus}
   items={[
               {
                 kpi: kpi(FINANCE_KPI_IDS.cashBalance),

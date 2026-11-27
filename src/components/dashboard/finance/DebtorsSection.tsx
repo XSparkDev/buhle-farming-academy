@@ -2,7 +2,6 @@ import { EditableSummary } from "../EditableSummary";
 import { useSectionChange } from "../useSectionChange";
 import { departmentDisplayName } from "../../../data/masterData";
 import { SectionPanel } from "../SectionPanel";
-import { previewFinanceStatus } from "../../../data/financeEngine";
 import {
   FinEmptyRow,
   FinNumberField,
@@ -92,7 +91,6 @@ export function DebtorsSection({
         <>
           <SectionPanel
   summary={<EditableSummary storageKey="Debtors summary" label="Debtors commentary" value={data.commentary} onSave={(commentary) => change({ commentary })} placeholder="Dispute status, collection action taken, credit notes, customers expected to pay late." />}
-  previewStatus={previewFinanceStatus}
   items={[
               {
                 kpi: kpi(FINANCE_KPI_IDS.debtorsTotal),

@@ -2,7 +2,6 @@ import { EditableSummary } from "../EditableSummary";
 import { useSectionChange } from "../useSectionChange";
 import { departmentDisplayName } from "../../../data/masterData";
 import { SectionPanel } from "../SectionPanel";
-import { previewStatus } from "../../../data/hrEngine";
 import { useInSectionPanel } from "../panelContext";
 import { PanelFigure } from "../PanelFigure";
 import type { Kpi } from "../../../types";
@@ -78,7 +77,6 @@ export function HrTurnoverSection({
     <div className="flex flex-col gap-4">
       <SectionPanel
   summary={<EditableSummary storageKey="HR Turnover summary" label="Turnover Commentary" value={data.commentary} onSave={(v) => change({ commentary: v })} placeholder="Explain the drivers behind any exits, and the net effect on capacity." />}
-  previewStatus={previewStatus}
   items={[
           {
             kpi: turnoverKpi,

@@ -10,7 +10,6 @@ export {
   Fieldset as OpsFieldset,
   NumberField as OpsNumberField,
   Readout as OpsReadout,
-  RecordTable as OpsRecordTable,
   SelectField as OpsSelectField,
   TextArea as OpsTextArea,
   TextField as OpsTextField,

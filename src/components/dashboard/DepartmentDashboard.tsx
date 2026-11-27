@@ -14,7 +14,6 @@ import { MiniBarTrend } from "../kpi/MiniBarTrend";
 import { DataFreshnessTag } from "../common/DataFreshnessTag";
 
 import { formatTarget, formatValue, getStatus } from "../../data/kpiEngine";
-import { SubmitDataModal } from "./SubmitDataModal";
 import { CardAction } from "../kpi/CardAction";
 import { riskCentreFor, sectionForDashboardKpi } from "../../data/dashboardLinks";
 import { HrSubmitDataModal } from "./HrSubmitDataModal";
@@ -488,9 +487,8 @@ export function DepartmentDashboard({
         </div>
       </section>
 
-      {/* Only one modal is mounted per department: the flat KPI form must never
-          be reachable for a department whose KPIs are derived, or Finance
-          figures could be typed straight into the KPIs and bypass the engine. */}
+      {/* Only one submission is mounted per department. Every KPI is derived
+          from its registers, so there is no form for typing a KPI directly. */}
       {usesHrSubmission ? (
         <HrSubmitDataModal key={opening.count} initialStep={opening.step} open={modalOpen} onClose={() => setModalOpen(false)} />
       ) : usesFinanceSubmission ? (
@@ -507,9 +505,7 @@ export function DepartmentDashboard({
         <AcademySubmitDataModal key={opening.count} initialStep={opening.step} open={modalOpen} onClose={() => setModalOpen(false)} />
       ) : usesBdSubmission ? (
         <BdSubmitDataModal key={opening.count} initialStep={opening.step} open={modalOpen} onClose={() => setModalOpen(false)} />
-      ) : (
-        <SubmitDataModal department={department} open={modalOpen} onClose={() => setModalOpen(false)} />
-      )}
+      ) : null}
     </div>
   );
 }

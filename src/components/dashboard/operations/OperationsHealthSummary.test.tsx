@@ -162,7 +162,8 @@ describe("Operations health summary", () => {
 
     // Submitted, and recorded as manual entry rather than a workbook import.
     expect(within(quality()).getByText("Submitted")).toBeTruthy();
-    expect(quality().textContent).toMatch(/submitted manually/i);
+    expect(quality().textContent).toMatch(/Submitted by/);
+    expect(quality().textContent).not.toMatch(/manually/i);
 
     // The derived figure is on the KPI the Executive views already read.
     expect(kpi("kpi-enrolment").currentValue).toBe(1);

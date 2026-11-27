@@ -180,18 +180,6 @@ export interface DataStoreValue {
    *  reporting cadence and the stall threshold the engine measures against. */
   bdConfig: BdConfig;
   /**
-   * Records values for one or more KPIs in a single atomic step - clears
-   * "no data", shifts history forward, then reacts: creates/escalates/
-   * resolves the risk tied to each one, and raises an alert per change.
-   * Takes a batch (not one call per KPI) so a single submission that trips
-   * two thresholds at once evaluates correctly - each call in a loop would
-   * otherwise read the same pre-submission risks snapshot and clobber each
-   * other's new risk records. Returns what changed so the caller (the
-   * submission modal) can raise one composite confirmation toast instead of
-   * a separate notification per risk event.
-   */
-  submitKpiValues: (entries: { kpiId: string; value: number }[]) => EwsAlert[];
-  /**
    * Marks a cycle as submitted, then re-evaluates the cycle engine (Section
    * 62): calculates the next submission date and opens the next cycle
    * automatically, so nobody has to manually schedule it.
@@ -814,16 +802,6 @@ export function DataStoreProvider({ children }: { children: ReactNode }) {
       bdConfig,
       trackedProjects,
       setTrackedProjects,
-      submitKpiValues: (entries) => {
-        // No reporting period is claimed here: this path has no report behind
-        // it, so guessing one would attach the wrong period to any risk it
-        // raised. Risks fall back to naming their detection month instead.
-        const result = runKpiSubmission(entries, { kpis, risks, actions });
-        setKpis(result.kpis);
-        setRisks(result.risks);
-        setActions(result.actions);
-        return result.alerts;
-      },
       submitCycle: (cycleId, submittedBy, nextDueDateOverride) => {
         const result = runCycleSubmission(cycleId, submittedBy, nextDueDateOverride, cycles);
         setCycles(result.cycles);

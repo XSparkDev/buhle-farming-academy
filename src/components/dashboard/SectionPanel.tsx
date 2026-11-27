@@ -1,7 +1,7 @@
 import { useContext, useState, type ReactNode } from "react";
 import { PreviewPinContext, SectionControlsContext } from "./sectionChromeContext";
 import { AccordionGroup } from "../common/Accordion";
-import type { Kpi, RagStatus } from "../../types";
+import type { Kpi } from "../../types";
 import { SectionPanelContext } from "./panelContext";
 
 export interface PanelItem {
@@ -32,7 +32,6 @@ export function SectionPanel({
   /** The section's derived readouts. */
   figures?: ReactNode;
   items?: PanelItem[];
-  previewStatus?: (kpi: Kpi | undefined, value: number | null) => { status: RagStatus | string };
   /** The department's own Early Warning preview card. */
   preview?: (items: PanelItem[]) => ReactNode;
 }) {

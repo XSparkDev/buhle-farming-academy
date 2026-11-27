@@ -132,7 +132,6 @@ export function MarketingSubmitDataModal({ open, onClose,
   const [step, setStep] = useState<Step>((initialStep as Step | undefined) ?? "enquiries");
   const [showReview, setShowReview] = useState(false);
   const [issues, setIssues] = useState<MarketingValidationIssue[]>([]);
-  const [nextDateOverride] = useState<string | null>(null);
   const [done, setDone] = useState<{ nextDueDate?: string; nextPeriod?: string; warnings: number } | null>(null);
   // One open record per register, held here so a half-typed record survives a
   // move to another step.
@@ -199,7 +198,6 @@ export function MarketingSubmitDataModal({ open, onClose,
   const progressPct = Math.round((completedCount / MARKETING_SECTION_KEYS.length) * 100);
 
   const nextDueDate = useMemo(() => (cycle ? computeNextDueDate(cycle) : ""), [cycle]);
-  const effectiveNextDate = nextDateOverride ?? nextDueDate;
 
   const needsExplanation = useMemo(
     () => (computation ? marketingKpisNeedingExplanation(computation, kpis) : []),
@@ -232,7 +230,7 @@ export function MarketingSubmitDataModal({ open, onClose,
 
   async function handleSubmit() {
     if (!working) return;
-    const outcome = await submitMarketingReport(withGeneratedMarketingCommentary(working), user?.name ?? "Unknown", nextDateOverride ?? undefined);
+    const outcome = await submitMarketingReport(withGeneratedMarketingCommentary(working), user?.name ?? "Unknown");
     if (!outcome.ok) {
       setIssues(outcome.issues);
       setShowReview(false);
@@ -358,7 +356,7 @@ export function MarketingSubmitDataModal({ open, onClose,
               kpis={kpis}
               sectionStates={sectionStates}
               needsExplanation={needsExplanation}
-              nextDueDate={effectiveNextDate}
+              nextDueDate={nextDueDate}
               currencySymbol={marketingConfig.currencySymbol}
               onEdit={(section) => {
                 setShowReview(false);

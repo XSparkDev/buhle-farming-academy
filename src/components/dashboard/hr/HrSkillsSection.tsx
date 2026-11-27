@@ -2,7 +2,6 @@ import { EditableSummary } from "../EditableSummary";
 import { useSectionChange } from "../useSectionChange";
 import { departmentDisplayName } from "../../../data/masterData";
 import { SectionPanel } from "../SectionPanel";
-import { previewStatus } from "../../../data/hrEngine";
 import { useInSectionPanel } from "../panelContext";
 import { PanelFigure } from "../PanelFigure";
 import type { Kpi } from "../../../types";
@@ -83,7 +82,6 @@ export function HrSkillsSection({
     <div className="flex flex-col gap-4">
       <SectionPanel
   summary={<EditableSummary storageKey="HR Skills summary" label="Skills Commentary" value={data.commentary} onSave={(v) => change({ commentary: v })} placeholder="Note priority skills gaps, funding constraints, or provider issues." />}
-  previewStatus={previewStatus}
   items={[
           {
             kpi: trainingKpi,

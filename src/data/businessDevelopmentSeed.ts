@@ -14,7 +14,6 @@ import {
   type LeadSource,
   type Opportunity,
   type OpportunityStage,
-  type PartnershipStatus,
 } from "../types/businessDevelopment";
 
 export const DEFAULT_LEAD_SOURCES = [
@@ -59,16 +58,6 @@ export const DEFAULT_OPPORTUNITY_STAGES = [
   "Project close-out",
 ] as const satisfies readonly OpportunityStage[];
 
-export const DEFAULT_PARTNERSHIP_STATUSES = [
-  "Identified",
-  "Contacted",
-  "Discussion",
-  "Proposal",
-  "Active",
-  "Closed",
-  "Not Proceeding",
-] as const satisfies readonly PartnershipStatus[];
-
 /**
  * Where a project stands in its own right. Deliberately separate from the
  * funding stage: a project can be fully funded (Implementation) and still be
@@ -77,8 +66,6 @@ export const DEFAULT_PARTNERSHIP_STATUSES = [
  * proposal has not actually started yet.
  */
 export const DEFAULT_PROJECT_STATUSES = ["Parked", "Active", "On hold", "Completed", "Cancelled"] as const;
-
-export const DEFAULT_OPPORTUNITY_TYPES = ["New business", "Upsell", "Renewal", "Partnership"] as const;
 
 export const DEFAULT_BUSINESS_CATEGORIES = ["Agriculture", "Training", "Consultancy", "Other"] as const;
 
@@ -105,8 +92,6 @@ export const DEFAULT_BD_CONFIG: BdConfig = {
   opportunityStages: [...DEFAULT_OPPORTUNITY_STAGES],
   projectStatuses: [...DEFAULT_PROJECT_STATUSES],
   proposalStages: [...DEFAULT_PROPOSAL_STAGES],
-  partnershipStatuses: [...DEFAULT_PARTNERSHIP_STATUSES],
-  opportunityTypes: [...DEFAULT_OPPORTUNITY_TYPES],
   businessCategories: [...DEFAULT_BUSINESS_CATEGORIES],
   // Monthly: BD reviews its pipeline every month, and a quarter of pipeline
   // movement is three months of stall the dashboard never sees.
@@ -157,7 +142,6 @@ export const blankOpportunity = (): Opportunity => ({
   contact: "",
   dateCreated: "",
   source: "Direct enquiry",
-  opportunityType: "New business",
   estimatedValue: null,
   valueHistory: [],
   stage: "Awaiting funding",
@@ -168,7 +152,6 @@ export const blankOpportunity = (): Opportunity => ({
   statusChanges: [],
   projectStatusChanges: [],
   reporting: { frequency: "Monthly", dueDates: [], submissions: [] },
-  expectedCloseDate: "",
   owner: "",
   contacts: [],
   nextAction: "",
@@ -433,7 +416,6 @@ const opportunity = (
   client: string,
   dateCreated: string,
   estimatedValue: number,
-  _probability: number,
   stage: OpportunityStage,
   latestContactDate: string,
   extra: Partial<Opportunity> = {}
@@ -461,9 +443,7 @@ const opportunity = (
     note: "Recorded in the demo project register.",
   })),
   owner: "Zamo Shongwe",
-  opportunityType: "New business",
   source: "Referral",
-  expectedCloseDate: "",
   nextAction: "",
   nextActionDate: "",
   notes: "",
@@ -552,7 +532,7 @@ export function createDemoBdDraft(): BdReport {
     opportunities: {
       ...report.opportunities,
       opportunities: [
-        opportunity("Thornhill training contract", "Thornhill Agri Services", "2026-08-12", 850000, 60, "Implementation", "2026-10-01", {
+        opportunity("Thornhill training contract", "Thornhill Agri Services", "2026-08-12", 850000, "Implementation", "2026-10-01", {
           sourceLeadId: thornhill.id,
           awardDate: "2026-09-18",
           businessCategory: "Training",
@@ -566,38 +546,38 @@ export function createDemoBdDraft(): BdReport {
             ],
           },
         }),
-        opportunity("AgriSETA learner placement", "AgriSETA", "2026-09-05", 1200000, 40, "Implementation", "2026-09-28"),
-        opportunity("Mahlathi poultry unit", "Mahlathi Trading", "2026-09-20", 320000, 25, "Awaiting funding", "2026-10-03", {
+        opportunity("AgriSETA learner placement", "AgriSETA", "2026-09-05", 1200000, "Implementation", "2026-09-28"),
+        opportunity("Mahlathi poultry unit", "Mahlathi Trading", "2026-09-20", 320000, "Awaiting funding", "2026-10-03", {
           sourceLeadId: mahlathi.id,
           awardDate: "2026-09-20",
           businessCategory: "Agriculture",
         }),
-        opportunity("Waterfall irrigation audit", "Waterfall Estate", "2026-10-01", 180000, 15, "Implementation", "2026-10-05"),
-        opportunity("Siyazisiza enterprise support", "Siyazisiza Co-operative", "2026-07-15", 450000, 50, "Awaiting funding", "2026-08-20", {
+        opportunity("Waterfall irrigation audit", "Waterfall Estate", "2026-10-01", 180000, "Implementation", "2026-10-05"),
+        opportunity("Siyazisiza enterprise support", "Siyazisiza Co-operative", "2026-07-15", 450000, "Awaiting funding", "2026-08-20", {
           contacts: [{ id: "bd-demo-contact-siyazisiza", time: "09:00", date: "2026-08-20", createdAt: "2026-08-20T08:00:00.000Z", channel: "Email", note: "Only one contact logged this quarter." }],
           nextAction: "Chase the co-operative's board resolution - no contact since August.",
           nextActionDate: "2026-10-10",
         }),
-        opportunity("Mvezo vegetable supply", "Mvezo Ventures", "2026-09-12", 260000, 35, "Implementation", "2026-10-02", {
+        opportunity("Mvezo vegetable supply", "Mvezo Ventures", "2026-09-12", 260000, "Implementation", "2026-10-02", {
           sourceLeadId: mvezo.id,
           awardDate: "2026-09-12",
           businessCategory: "Agriculture",
         }),
-        opportunity("KwaZulu dairy skills programme", "KwaZulu Dairy", "2026-09-25", 540000, 30, "Awaiting funding", "2026-10-04"),
-        opportunity("Kraal restock and handling training", "Nkosi Livestock", "2026-10-02", 640000, 100, "Implementation", "2026-10-05", {
+        opportunity("KwaZulu dairy skills programme", "KwaZulu Dairy", "2026-09-25", 540000, "Awaiting funding", "2026-10-04"),
+        opportunity("Kraal restock and handling training", "Nkosi Livestock", "2026-10-02", 640000, "Implementation", "2026-10-05", {
           sourceLeadId: nkosi.id,
           awardDate: "2026-10-02",
           businessCategory: "Agriculture",
         }),
-        opportunity("Short-course delivery partnership", "AgriSETA", "2026-10-03", 310000, 100, "Implementation", "2026-10-05", {
+        opportunity("Short-course delivery partnership", "AgriSETA", "2026-10-03", 310000, "Implementation", "2026-10-05", {
           sourceLeadId: agrisetaWin.id,
           awardDate: "2026-10-03",
           businessCategory: "Training",
         }),
-        opportunity("Nkosi kraal restock project", "Nkosi Livestock", "2026-06-10", 640000, 100, "Project close-out", "2026-09-15", {
+        opportunity("Nkosi kraal restock project", "Nkosi Livestock", "2026-06-10", 640000, "Project close-out", "2026-09-15", {
           closeOutDate: "2026-09-15",
         }),
-        opportunity("Drakensberg eco-tourism pilot", "Drakensberg Trails", "2026-05-20", 220000, 0, "Project close-out", "2026-08-30", {
+        opportunity("Drakensberg eco-tourism pilot", "Drakensberg Trails", "2026-05-20", 220000, "Project close-out", "2026-08-30", {
           closeOutDate: "2026-08-30",
         }),
       ],

@@ -356,7 +356,6 @@ export function EnquirySection({
             onChange={(v) => change({ commentary: v })}
             hint="What changed this month, and why"
           />}
-  previewStatus={previewMarketingStatus}
   items={[
               { kpi: enqKpi, value: summary?.total ?? null, emptyNote: "No enquiries recorded.", label: "Student (Training) Enquiries" },
               {
@@ -628,7 +627,6 @@ export function CampaignSection({
             onChange={(v) => change({ commentary: v })}
             hint="What the campaigns were for and whether they worked"
           />}
-  previewStatus={previewMarketingStatus}
   items={[
               {
                 kpi: kpis.find((k) => k.id === "kpi-campaigns-delivered"),
@@ -933,7 +931,6 @@ export function PartnershipSection({
             onChange={(v) => change({ commentary: v })}
             hint="What each partner actually did this month"
           />}
-  previewStatus={previewMarketingStatus}
   items={[
               {
                 kpi: kpis.find((k) => k.id === "kpi-active-partnerships"),
@@ -1133,7 +1130,6 @@ export function WebsiteSection({
             onChange={(v) => change({ commentary: v })}
             hint="What the traffic did, and whether the numbers reconcile"
           />}
-  previewStatus={previewMarketingStatus}
   items={[
               {
                 kpi: kpis.find((k) => k.id === "kpi-website-sessions"),
@@ -1254,6 +1250,7 @@ export function WebsiteSection({
                       <th className="px-4 py-3">Enquiries from site</th>
                       <th className="px-4 py-3">Conversions</th>
                       <th className="px-4 py-3">Top landing page</th>
+                      <th className="px-4 py-3">Created</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1265,6 +1262,7 @@ export function WebsiteSection({
                         <td className="px-4 py-3">{panelValue(count(row.enquiriesFromSite)).text}</td>
                         <td className="px-4 py-3">{panelValue(count(row.conversions)).text}</td>
                         <td className="px-4 py-3">{row.topLandingPage || "-"}</td>
+                        <td className="whitespace-nowrap px-4 py-3">{formatTimestamp(row.createdAt)}</td>
                       </tr>
                     ))}
                   </tbody>

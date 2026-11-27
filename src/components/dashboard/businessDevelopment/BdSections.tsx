@@ -387,7 +387,6 @@ export function LeadSection({
         hint="What changed this period, and why"
         placeholder="Where the leads came from, and what happened to them"
       />}
-  previewStatus={previewBdStatus}
   items={[
           {
             kpi: kpis.find((k) => k.id === BD_KPI_IDS.newLeads),
@@ -792,7 +791,6 @@ export function OpportunitySection({
         hint="What changed this period, and why"
         placeholder="Which projects moved, which stalled, and what happens next"
       />}
-  previewStatus={previewBdStatus}
   items={[
           {
             kpi: kpis.find((k) => k.id === BD_KPI_IDS.activeOpportunities),

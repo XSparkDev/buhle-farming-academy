@@ -410,13 +410,6 @@ describe("Business Development validation", () => {
     expect(check("Maybe").issues.some((i) => i.message.includes("not an approved proposal stage"))).toBe(true);
   });
 
-  it("ignores the deprecated probability field on older drafts", () => {
-    const report = createDemoBdDraft();
-    report.opportunities.opportunities[0] = { ...report.opportunities.opportunities[0], probability: 140 };
-    const result = validateBdReport(report, { config: DEFAULT_BD_CONFIG, today: TODAY });
-    expect(result.valid).toBe(true);
-  });
-
   it("refuses an unapproved stage rather than silently dropping the record", () => {
     const report = createDemoBdDraft();
     report.opportunities.opportunities[0] = {

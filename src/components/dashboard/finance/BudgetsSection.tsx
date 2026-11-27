@@ -2,7 +2,6 @@ import { EditableSummary } from "../EditableSummary";
 import { useSectionChange } from "../useSectionChange";
 import { departmentDisplayName } from "../../../data/masterData";
 import { SectionPanel } from "../SectionPanel";
-import { previewFinanceStatus } from "../../../data/financeEngine";
 import {
   FinEmptyRow,
   FinFieldset,
@@ -91,7 +90,6 @@ export function BudgetsSection({
         <>
           <SectionPanel
   summary={<EditableSummary storageKey="Budgets summary" label="Budget commentary" value={data.commentary} onSave={(commentary) => change({ commentary })} placeholder="Budget revisions, lines approaching their limit, overspends and their causes." />}
-  previewStatus={previewFinanceStatus}
   items={[
               {
                 kpi: kpi(FINANCE_KPI_IDS.budgetUtilisation),

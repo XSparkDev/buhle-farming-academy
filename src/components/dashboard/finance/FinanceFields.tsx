@@ -284,37 +284,3 @@ export function FinRemoveButton({ onClick, label }: { onClick: () => void; label
     </ConfirmRemoveButton>
   );
 }
-
-/**
- * A single repeating financial record, laid out as a compact card.
- *
- * The grid is wider than the HR record rows because a financial line carries
- * more independent figures per row (budget, actual, prior period) and cramming
- * them into one table row makes the numbers unreadable on a laptop.
- */
-export function FinRecordCard({
-  title,
-  onRemove,
-  removeLabel,
-  children,
-}: {
-  title: string;
-  onRemove: () => void;
-  removeLabel: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="rounded-xl border border-ink/10 bg-white p-3">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <span className="truncate text-xs font-semibold text-ink-soft/70">{title}</span>
-        <FinRemoveButton onClick={onRemove} label={removeLabel} />
-      </div>
-      <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">{children}</div>
-    </div>
-  );
-}
-
-/** Scrolling container for a long list of records. */
-export function FinRecordScroll({ children }: { children: ReactNode }) {
-  return <div className="flex max-h-[420px] flex-col gap-2 overflow-y-auto pr-1">{children}</div>;
-}

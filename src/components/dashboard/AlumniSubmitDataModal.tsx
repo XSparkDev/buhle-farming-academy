@@ -153,7 +153,6 @@ export function AlumniSubmitDataModal({ open, onClose,
   const [showReview, setShowReview] = useState(false);
   const [issues, setIssues] = useState<AlumniValidationIssue[]>([]);
   const [attention, setAttention] = useState<AlumniValidationIssue[]>([]);
-  const [nextDateOverride] = useState<string | null>(null);
   const [done, setDone] = useState<{ nextDueDate?: string; nextPeriod?: string; warnings: number } | null>(null);
 
   const working = useMemo(() => {
@@ -234,7 +233,6 @@ export function AlumniSubmitDataModal({ open, onClose,
   const progressPct = Math.round((completedCount / totalSteps) * 100);
 
   const nextDueDate = useMemo(() => (cycle ? computeNextDueDate(cycle) : ""), [cycle]);
-  const effectiveNextDate = nextDateOverride ?? nextDueDate;
 
   const needsExplanation = useMemo(
     () => (computation ? alumniItemsNeedingExplanation(computation, kpis) : []),
@@ -268,7 +266,7 @@ export function AlumniSubmitDataModal({ open, onClose,
 
   async function handleSubmit() {
     if (!working) return;
-    const outcome = await submitAlumniReport(working, user?.name ?? "Unknown", nextDateOverride ?? undefined);
+    const outcome = await submitAlumniReport(working, user?.name ?? "Unknown");
     if (!outcome.ok) {
       setIssues(outcome.issues);
       setShowReview(false);
@@ -425,7 +423,7 @@ export function AlumniSubmitDataModal({ open, onClose,
               kpis={kpis}
               sectionStates={sectionStates}
               needsExplanation={needsExplanation}
-              nextDueDate={effectiveNextDate}
+              nextDueDate={nextDueDate}
               currencySymbol={alumniConfig.currencySymbol}
               onEdit={(section) => {
                 setShowReview(false);

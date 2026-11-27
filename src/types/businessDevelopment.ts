@@ -45,8 +45,6 @@ export type OpportunityStage = "Awaiting funding" | "Implementation" | "Maintena
 
 export type LeadSource = "Website" | "Referral" | "Partnership" | "Existing client" | "Tender" | "Direct enquiry" | "Event" | "Other";
 
-export type PartnershipStatus = "Identified" | "Contacted" | "Discussion" | "Proposal" | "Active" | "Closed" | "Not Proceeding";
-
 export interface Lead {
   id: string;
   /** ISO timestamps. Set automatically on creation; never edited by hand. */
@@ -108,14 +106,9 @@ export interface Opportunity {
   contact?: string;
   dateCreated: string;
   source?: LeadSource;
-  opportunityType?: string;
   estimatedValue: number | null;
   /** Value changes made in this demo session, with the person who made them. */
   valueHistory?: { date: string; value: number; changedBy: string }[];
-  /** @deprecated Kept so older demo drafts still load. No longer edited or derived. */
-  probability?: number | null;
-  /** @deprecated Kept so older demo drafts still load. No longer edited or derived. */
-  weightedValue?: number | null;
   stage: OpportunityStage;
   /** Where the project itself stands, separate from the funding Stage: a
    *  funded project can still be Parked, and a Cancelled one keeps the stage
@@ -126,7 +119,6 @@ export interface Opportunity {
   statusChanges?: { from: string; to: string; at: string; by: string }[];
   /** Project status changes made in this demo session, newest last. */
   projectStatusChanges?: { from: string; to: string; at: string; by: string }[];
-  expectedCloseDate?: string;
   owner: string;
   status?: string;
   /** Set when this project was created from a Converted lead. While it is
@@ -208,8 +200,6 @@ export interface BdConfig {
   projectStatuses: string[];
   /** How far a proposal has got, chosen on a lead with status Proposal. */
   proposalStages: string[];
-  partnershipStatuses: readonly PartnershipStatus[] | string[];
-  opportunityTypes: string[];
   businessCategories: string[];
   reportingFrequency: ReportingFrequency;
   /** Fixed choices for the Next action dropdown on a converted lead. */

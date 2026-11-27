@@ -1,3 +1,4 @@
+import { panelValue } from "../panelContext";
 import { EditableSummary } from "../EditableSummary";
 import { useSectionChange } from "../useSectionChange";
 import { SectionPanel } from "../SectionPanel";
@@ -351,7 +352,6 @@ export function EmploymentSection({
             onChange={(v) => change({ commentary: v })}
             hint="Anything a reader needs before trusting the rate: how many declined to answer, whether a whole employer closed and affected several graduates, and so on."
           />}
-  previewStatus={previewAlumniStatus}
   items={[
               {
                 kpi: activeKpi,
@@ -578,7 +578,6 @@ export function BusinessSection({
             onChange={(v) => change({ commentary: v })}
             hint="What closed and why, in plain terms. This is the part a board actually wants to hear."
           />}
-  previewStatus={previewAlumniStatus}
   items={[
               {
                 kpi: survivalKpi,
@@ -823,7 +822,6 @@ export function FarmSection({
             onChange={(v) => change({ commentary: v })}
             hint="Weather, inputs, labour. Anything that would explain a yield that moved."
           />}
-  previewStatus={previewAlumniStatus}
   items={[
               {
                 kpi: yieldKpi,
@@ -1072,7 +1070,6 @@ export function LoanSection({
             onChange={(v) => change({ commentary: v })}
             hint="Recovery position on anything in arrears, and why anything was written off."
           />}
-  previewStatus={previewAlumniStatus}
   items={[
               {
                 kpi: repaymentKpi,
@@ -1141,7 +1138,7 @@ export function LoanSection({
 
 {summary && summary.arrears > 0 && (
             <div className="rounded-xl border border-amber-300/60 bg-amber-50/60 p-3 text-[11px] leading-relaxed text-amber-900/80">
-              {summary.arrears} loan(s) are in arrears, worth {money(summary.arrearsValue, config.currencySymbol)}.
+              {summary.arrears} loan(s) are in arrears, worth {panelValue(money(summary.arrearsValue, config.currencySymbol)).text}.
               This does not block submission, but these are Buhle's own loans and the commentary should state a
               recovery position before the report reaches the board.
               {summary.arrearsWithoutMonths > 0 && (
@@ -1334,7 +1331,6 @@ export function ReferralSection({
             onChange={(v) => change({ commentary: v })}
             hint="What is working about the referral programme, and anything still pending."
           />}
-  previewStatus={previewAlumniStatus}
   items={[
               {
                 kpi: countKpi,
@@ -1575,7 +1571,6 @@ export function MarketSection({
             onChange={(v) => change({ commentary: v })}
             hint="Anything about access to markets that the numbers alone do not explain."
           />}
-  previewStatus={previewAlumniStatus}
   items={[
               {
                 kpi: participationKpi,
@@ -1797,7 +1792,6 @@ export function EngagementSection({
             onChange={(v) => change({ commentary: v })}
             hint="Which graduates are doing the most, and whether there is anybody worth asking for more."
           />}
-  previewStatus={previewAlumniStatus}
   items={[
               {
                 kpi: engagementKpi,

@@ -421,6 +421,7 @@ export function leadToProject(lead: Lead, today: Date = new Date()): Opportunity
     estimatedValue: value,
     valueHistory: value === null ? [] : [{ date, value, changedBy: lead.owner }],
     stage: "Awaiting funding",
+    percentComplete: 25,
     dateCreated: date,
     awardDate: date,
     owner: lead.owner,
@@ -456,28 +457,6 @@ export function projectToLead(project: Opportunity, config: BdConfig, today: Dat
     nextAction: "",
     notes: `Returned from project ${project.opportunityName}.`,
   };
-}
-
-export interface BDClientRow {
-  client: string;
-  projects: number;
-  totalValue: number;
-}
-
-/** A derived client list from active projects. A client with several projects
- *  appears once, with the projects and value summed. */
-export function deriveClientList(report: BdReport): BDClientRow[] {
-  const rows = new Map<string, BDClientRow>();
-  for (const project of report.opportunities.opportunities) {
-    if (project.stage === "Project close-out") continue;
-    const client = project.client.trim();
-    if (!client) continue;
-    const row = rows.get(client) ?? { client, projects: 0, totalValue: 0 };
-    row.projects += 1;
-    row.totalValue += project.estimatedValue ?? 0;
-    rows.set(client, row);
-  }
-  return [...rows.values()].sort((a, b) => b.totalValue - a.totalValue);
 }
 
 export type ClientHistoryKind = "lead" | "proposal" | "project" | "contact" | "alert";
@@ -833,4 +812,126 @@ export function bdKpisNeedingExplanation(
     if (status !== "amber" && status !== "red") return [];
     return [{ kpiId, name: kpi?.name ?? kpiId, value, status }];
   });
+}
+
+// ---------------------------------------------------------------------------
+// Percent complete
+// ---------------------------------------------------------------------------
+
+/** Each funding stage sits at one point on the percent-complete bar. */
+export const STAGE_PERCENT: Record<Opportunity["stage"], number> = {
+  "Awaiting funding": 25,
+  Implementation: 50,
+  Maintenance: 75,
+  "Project close-out": 100,
+};
+
+export const PERCENT_STEPS: readonly number[] = Object.values(STAGE_PERCENT);
+
+/** The stored figure, or the stage's own for a project saved without one. */
+export function projectPercent(project: Pick<Opportunity, "stage" | "percentComplete">): number {
+  return project.percentComplete ?? STAGE_PERCENT[project.stage] ?? 0;
+}
+
+export function snapPercent(value: number): number {
+  return PERCENT_STEPS.reduce((best, step) => (Math.abs(step - value) < Math.abs(best - value) ? step : best));
+}
+
+export function stageForPercent(percent: number): Opportunity["stage"] {
+  const snapped = snapPercent(percent);
+  return (Object.keys(STAGE_PERCENT) as Opportunity["stage"][]).find((stage) => STAGE_PERCENT[stage] === snapped)!;
+}
+
+// ---------------------------------------------------------------------------
+// Reports due
+// ---------------------------------------------------------------------------
+
+export type ReportState = "Submitted on time" | "Submitted late" | "Overdue" | "Due soon" | "Upcoming";
+
+export const DUE_SOON_DAYS = 14;
+
+/** Today's date where the user is, in the same form the registers store. */
+export function localDate(today: Date = new Date()): string {
+  const two = (value: number) => String(value).padStart(2, "0");
+  return `${today.getFullYear()}-${two(today.getMonth() + 1)}-${two(today.getDate())}`;
+}
+
+export function reportState(row: { dueDate: string; submittedDate?: string }, today: Date = new Date()): ReportState {
+  if (row.submittedDate) return row.submittedDate <= row.dueDate ? "Submitted on time" : "Submitted late";
+  if (!row.dueDate) return "Upcoming";
+  const days = (new Date(row.dueDate).getTime() - today.getTime()) / dayMs;
+  if (days < 0) return "Overdue";
+  return days <= DUE_SOON_DAYS ? "Due soon" : "Upcoming";
+}
+
+export interface DueReport {
+  projectId: string;
+  projectName: string;
+  rowId: string;
+  reportType: string;
+  /** The reporting cadence and the month the report falls due. */
+  period: string;
+  dueDate: string;
+  state: ReportState;
+}
+
+/** Every report still to be submitted, across all projects, soonest first. */
+export function dueReports(projects: Opportunity[], today: Date = new Date()): DueReport[] {
+  return projects
+    .flatMap((project) =>
+      reportRowsFor(project.reporting)
+        .filter((row) => row.dueDate && !row.submittedDate)
+        .map((row) => ({
+          projectId: project.id,
+          projectName: project.opportunityName || project.client || "Untitled project",
+          rowId: row.id,
+          reportType: row.reportType,
+          period: `${project.reporting?.frequency ?? ""}, ${new Date(`${row.dueDate}T00:00:00`).toLocaleDateString("en-ZA", { month: "short", year: "numeric" })}`,
+          dueDate: row.dueDate,
+          state: reportState(row, today),
+        }))
+    )
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+}
+
+/** The schedule with one report marked as submitted on the given date. */
+export function withSubmission(
+  reporting: NonNullable<Opportunity["reporting"]>,
+  rowId: string,
+  submittedDate: string
+): NonNullable<Opportunity["reporting"]> {
+  const rows = reportRowsFor(reporting).map((row) =>
+    row.id === rowId ? { ...row, submittedDate, onTime: undefined } : row
+  );
+  return {
+    ...reporting,
+    rows,
+    dueDates: rows.map((row) => row.dueDate),
+    submissions: rows
+      .filter((row) => Boolean(row.submittedDate))
+      .map((row) => ({ dueDate: row.dueDate, submittedDate: row.submittedDate })),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Clients
+// ---------------------------------------------------------------------------
+
+export interface ClientGroup {
+  client: string;
+  projects: Opportunity[];
+}
+
+/** Projects grouped under their client, matched without regard to case. */
+export function groupProjectsByClient(projects: Opportunity[]): ClientGroup[] {
+  const groups = new Map<string, ClientGroup>();
+  for (const project of projects) {
+    const client = project.client.trim();
+    if (!client) continue;
+    const key = client.toLowerCase();
+    const group = groups.get(key) ?? { client, projects: [] };
+    group.projects.push(project);
+    groups.set(key, group);
+  }
+  return [...groups.values()].sort((a, b) => a.client.localeCompare(b.client));
 }

@@ -3,7 +3,7 @@ import { revealAddedRow } from "../revealAddedRow";
 import { useState } from "react";
 import { ConfirmDialog, ConfirmRemoveButton } from "../ConfirmDialog";
 import { SelectField, TextField } from "../RegisterFields";
-import { reportRowsFor } from "../../../data/businessDevelopmentEngine";
+import { reportRowsFor, reportState } from "../../../data/businessDevelopmentEngine";
 
 /**
  * One table row per report. The old dueDates/submissions shape is still
@@ -36,15 +36,6 @@ const MONTHS: Record<string, number> = {
 };
 
 const iso = (date: Date) => date.toISOString().slice(0, 10);
-
-function stateOf(row: ProjectReportRowUi, today: Date): string {
-  if (row.submittedDate) return row.submittedDate <= row.dueDate ? "Submitted on time" : "Submitted late";
-  if (!row.dueDate) return "Upcoming";
-  const days = (new Date(row.dueDate).getTime() - today.getTime()) / 86_400_000;
-  if (days < 0) return "Overdue";
-  if (days <= 14) return "Due soon";
-  return "Upcoming";
-}
 
 export function ProjectReportingEditor({
   reporting,
@@ -173,7 +164,7 @@ export function ProjectReportingEditor({
             </thead>
             <tbody>
               {rows.map((row, index) => {
-                const state = stateOf(row, today);
+                const state = reportState(row, today);
                 return (
                   <tr key={row.id} className="border-b border-ink/5 last:border-0">
                     <td className="px-2 py-1.5 text-ink-soft/70">Report {index + 1} of {rows.length}</td>

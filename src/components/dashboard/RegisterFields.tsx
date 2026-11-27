@@ -45,7 +45,7 @@ export function TextField({
   required?: boolean;
   hint?: string;
   placeholder?: string;
-  type?: "text" | "date";
+  type?: "text" | "date" | "datetime-local";
   wide?: boolean;
 }) {
   return (

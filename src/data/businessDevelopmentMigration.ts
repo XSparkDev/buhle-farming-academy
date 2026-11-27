@@ -66,7 +66,35 @@ function joinCommentary(target: BdSectionEnvelope, source: BdSectionEnvelope | u
   return own ? `${own}\n${extra}` : extra;
 }
 
+/** Gives older contacts an id and a time of 00:00. */
+function migrateContacts(report: BdReport): BdReport {
+  const incomplete = (project: Opportunity) => (project.contacts ?? []).some((c) => !c.id || !c.time);
+  if (!report.opportunities.opportunities.some(incomplete)) return report;
+  return {
+    ...report,
+    opportunities: {
+      ...report.opportunities,
+      opportunities: report.opportunities.opportunities.map((project) =>
+        incomplete(project)
+          ? {
+              ...project,
+              contacts: (project.contacts ?? []).map((contact, i) => ({
+                ...contact,
+                id: contact.id ?? `${project.id}-contact-${i}`,
+                time: contact.time ?? "00:00",
+              })),
+            }
+          : project
+      ),
+    },
+  };
+}
+
 export function migrateBdReport(input: BdReport): BdReport {
+  return migrateContacts(migrateRegisters(input));
+}
+
+function migrateRegisters(input: BdReport): BdReport {
   const legacy = input as LegacyBdReport;
   if (!legacy.proposals && !legacy.newBusiness) return input;
 

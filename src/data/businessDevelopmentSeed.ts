@@ -84,7 +84,7 @@ export const DEFAULT_BUSINESS_CATEGORIES = ["Agriculture", "Training", "Consulta
 
 export const DEFAULT_NEXT_ACTIONS = ["Meeting 1", "Meeting 2", "Meeting 3", "Proposal"] as const;
 
-export const DEFAULT_CONTACT_CHANNELS = ["Email", "Phone call", "WhatsApp", "Meeting", "Teams / chat", "Other"] as const;
+export const DEFAULT_CONTACT_CHANNELS = ["WhatsApp", "Email", "Phone call", "Meeting", "Teams / chat", "Other"] as const;
 
 export const DEFAULT_REPORT_FREQUENCIES = ["Monthly", "Quarterly", "Six-monthly", "Annually"] as const;
 
@@ -161,6 +161,7 @@ export const blankOpportunity = (): Opportunity => ({
   estimatedValue: null,
   valueHistory: [],
   stage: "Awaiting funding",
+  percentComplete: 25,
   projectStatus: "Parked",
   awardDate: "",
   businessCategory: "",
@@ -446,11 +447,14 @@ const opportunity = (
   valueHistory: [{ date: dateCreated, value: estimatedValue, changedBy: "Zamo Shongwe" }],
   statusChanges: [],
   stage,
+  percentComplete: stage === "Awaiting funding" ? 25 : stage === "Implementation" ? 50 : stage === "Maintenance" ? 75 : 100,
   // Demo rows get a project status that matches the stage they are in, so the
   // badge reads sensibly on first load. A real row is typed by the owner.
   projectStatus: stage === "Project close-out" ? "Completed" : stage === "Awaiting funding" ? "Parked" : "Active",
   projectStatusChanges: [],
   contacts: [1, 2, 3, 4].map((n) => ({
+    id: did("contact"),
+    time: `${String(8 + n).padStart(2, "0")}:00`,
     date: latestContactDate,
     createdAt: `${latestContactDate}T08:00:00.000Z`,
     channel: n === 1 ? "Meeting" : n === 2 ? "Email" : n === 3 ? "Phone call" : "WhatsApp",
@@ -570,7 +574,7 @@ export function createDemoBdDraft(): BdReport {
         }),
         opportunity("Waterfall irrigation audit", "Waterfall Estate", "2026-10-01", 180000, 15, "Implementation", "2026-10-05"),
         opportunity("Siyazisiza enterprise support", "Siyazisiza Co-operative", "2026-07-15", 450000, 50, "Awaiting funding", "2026-08-20", {
-          contacts: [{ date: "2026-08-20", createdAt: "2026-08-20T08:00:00.000Z", channel: "Email", note: "Only one contact logged this quarter." }],
+          contacts: [{ id: "bd-demo-contact-siyazisiza", time: "09:00", date: "2026-08-20", createdAt: "2026-08-20T08:00:00.000Z", channel: "Email", note: "Only one contact logged this quarter." }],
           nextAction: "Chase the co-operative's board resolution - no contact since August.",
           nextActionDate: "2026-10-10",
         }),

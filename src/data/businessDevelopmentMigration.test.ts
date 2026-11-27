@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { migrateBdReport, type LegacyBdReport } from "./businessDevelopmentMigration";
 import { createBlankBdReport, createDemoBdDraft, DEFAULT_BD_CONFIG } from "./businessDevelopmentSeed";
+import { contactsThisQuarter } from "./businessDevelopmentEngine";
 import { validateBdReport } from "./businessDevelopmentValidation";
 
 function oldDraft(): LegacyBdReport {
@@ -69,5 +70,17 @@ describe("moving an old four-step draft to two steps", () => {
     expect(migrateBdReport(current)).toBe(current);
     const result = validateBdReport(migrateBdReport(oldDraft()), { config: DEFAULT_BD_CONFIG, today: new Date("2026-10-07") });
     expect(result.issues.filter((i) => i.field.includes("Proposal"))).toEqual([]);
+  });
+
+  it("gives older contacts a time of 00:00 and keeps them counting", () => {
+    const old = createBlankBdReport({ cycleId: "c", reportingPeriod: "October 2026", dueDate: "2026-10-31" });
+    old.opportunities.opportunities = [
+      { id: "o1", opportunityName: "A", client: "A", dateCreated: "2026-09-01", estimatedValue: 1, stage: "Implementation", owner: "Z", contacts: [{ date: "2026-10-01", channel: "Email" }] },
+    ];
+    const migrated = migrateBdReport(old);
+
+    expect(migrated.opportunities.opportunities[0].contacts![0]).toMatchObject({ time: "00:00", date: "2026-10-01", id: "o1-contact-0" });
+    expect(contactsThisQuarter(migrated.opportunities.opportunities[0], new Date("2026-10-07"))).toBe(1);
+    expect(migrateBdReport(migrated)).toBe(migrated);
   });
 });

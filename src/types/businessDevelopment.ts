@@ -77,6 +77,19 @@ export interface Lead {
   notes?: string;
 }
 
+/** One time the funder was contacted. */
+export interface ProjectContact {
+  id?: string;
+  date: string;
+  /** 24-hour "HH:MM". Contacts saved before times were kept read as 00:00. */
+  time?: string;
+  channel: string;
+  note?: string;
+  /** Held in memory only, as a data URL. */
+  screenshot?: { name: string; dataUrl: string };
+  createdAt?: string;
+}
+
 export interface ProjectReportRowData {
   id: string;
   createdAt?: string;
@@ -119,6 +132,8 @@ export interface Opportunity {
   /** Set when this project was created from a Converted lead. While it is
    *  set, saving that lead again does not create a second project. */
   sourceLeadId?: string;
+  /** 25, 50, 75 or 100, kept in step with the stage. */
+  percentComplete?: number;
   /** When the work was won. */
   awardDate?: string;
   businessCategory?: string;
@@ -133,7 +148,7 @@ export interface Opportunity {
     endDate?: string;
   };
   /** Contact log for this project, used to measure whether it is being worked. */
-  contacts?: { date: string; channel: string; note?: string; createdAt?: string }[];
+  contacts?: ProjectContact[];
   nextAction?: string;
   nextActionDate?: string;
   notes?: string;

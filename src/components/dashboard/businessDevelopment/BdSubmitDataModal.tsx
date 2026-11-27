@@ -417,6 +417,7 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
                   setEdit={setProjectEdit}
                   editRef={projectEditRef}
                   onReturnToLeads={returnProjectToLeads}
+                  onJumpToProject={openProject}
                   highlightId={highlightId}
                   onHighlightDone={() => setHighlightId(null)}
                   onJumpToLead={() => {

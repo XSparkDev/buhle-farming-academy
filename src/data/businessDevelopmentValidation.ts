@@ -5,6 +5,7 @@ import {
   type BdReport,
   type BdSectionKey,
 } from "../types/businessDevelopment";
+import { STAGE_PERCENT } from "./businessDevelopmentEngine";
 
 /**
  * ============================================================================
@@ -135,6 +136,15 @@ function validateOpportunities(report: BdReport, options: ValidateBdOptions): Bd
     if (isBlank(r.stage)) issues.push(missing("opportunities", `${n} - Stage`));
     else if (!config.opportunityStages.includes(r.stage)) {
       issues.push(notApproved("opportunities", `${n} - Stage`, r.stage, "stage"));
+    }
+    if (r.percentComplete !== undefined) {
+      if (r.percentComplete < 0 || r.percentComplete > 100) {
+        issues.push(inconsistent("opportunities", `${n} - Percent complete`, "Percent complete must be between 0 and 100"));
+      } else if (r.stage in STAGE_PERCENT && r.percentComplete !== STAGE_PERCENT[r.stage]) {
+        issues.push(
+          inconsistent("opportunities", `${n} - Percent complete`, `Percent complete does not match the stage ${r.stage}`)
+        );
+      }
     }
     if (!isBlank(r.projectStatus) && !config.projectStatuses.includes(r.projectStatus as string)) {
       issues.push(notApproved("opportunities", `${n} - Project status`, r.projectStatus as string, "project status"));

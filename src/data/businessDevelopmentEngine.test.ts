@@ -4,7 +4,12 @@ import {
   combineBdCommentary,
   computeBdKpis,
   convertedByNextAction,
-  deriveClientList,
+  dueReports,
+  groupProjectsByClient,
+  projectPercent,
+  snapPercent,
+  stageForPercent,
+  withSubmission,
   expectedReports,
   generateBdSectionCommentary,
   leadAttention,
@@ -98,17 +103,18 @@ describe("Business Development engine rules", () => {
     expect(skipped?.detail).toMatch(/divide by zero/);
   });
 
-  it("derives a client list that groups several projects under one client", () => {
-    const report = blank();
-    const project = { ...blankOpportunity(), client: "Thornhill Agri Services", stage: "Implementation" as const, estimatedValue: 100000 };
-    report.opportunities.opportunities = [
+  it("groups several projects under one client, whatever the capitals", () => {
+    const project = { ...blankOpportunity(), client: "Thornhill Agri Services", stage: "Implementation" as const };
+    const groups = groupProjectsByClient([
       { ...project, id: "a" },
-      { ...project, id: "b", estimatedValue: 50000 },
-      { ...project, id: "c", stage: "Project close-out" },
-    ];
-    const list = deriveClientList(report);
-    expect(list).toHaveLength(1);
-    expect(list[0]).toEqual({ client: "Thornhill Agri Services", projects: 2, totalValue: 150000 });
+      { ...project, id: "b", client: "thornhill agri services " },
+      { ...project, id: "c", client: "Another" },
+      { ...project, id: "d", client: "" },
+    ]);
+    expect(groups.map((g) => [g.client, g.projects.map((p) => p.id)])).toEqual([
+      ["Another", ["c"]],
+      ["Thornhill Agri Services", ["a", "b"]],
+    ]);
   });
 
   it("counts projects awaiting funding beyond the configured limit", () => {
@@ -477,5 +483,53 @@ describe("Business Development validation", () => {
     );
     const result = validateBdReport(report, { config: DEFAULT_BD_CONFIG, today: TODAY });
     expect(result.issues.some((i) => i.message.includes("Close-out date is before the start date"))).toBe(true);
+  });
+});
+
+describe("percent complete", () => {
+  it("snaps to the four stage points and names the stage", () => {
+    expect([0, 37, 38, 62, 63, 90, 100].map(snapPercent)).toEqual([25, 25, 50, 50, 75, 100, 100]);
+    expect(stageForPercent(75)).toBe("Maintenance");
+    expect(projectPercent({ stage: "Implementation" })).toBe(50);
+  });
+
+  it("refuses a figure out of range or out of step with the stage", () => {
+    const report = createDemoBdDraft();
+    const check = (percentComplete: number) => {
+      report.opportunities.opportunities[0] = { ...report.opportunities.opportunities[0], stage: "Implementation", percentComplete };
+      return validateBdReport(report, { config: DEFAULT_BD_CONFIG, today: TODAY }).issues.map((i) => i.message);
+    };
+    expect(check(50)).toEqual([]);
+    expect(check(75).join()).toMatch(/does not match the stage Implementation/);
+    expect(check(120).join()).toMatch(/between 0 and 100/);
+  });
+});
+
+describe("reports due", () => {
+  const today = new Date("2026-10-07T12:00:00");
+  const project = {
+    ...blankOpportunity(),
+    id: "p",
+    opportunityName: "Riverside",
+    reporting: { frequency: "Monthly", dueDates: ["2026-11-30", "2026-09-30", "2026-10-15", "2026-08-31"], submissions: [{ dueDate: "2026-08-31", submittedDate: "2026-08-30" }] },
+  };
+
+  it("lists only unsubmitted reports, soonest first, with their state", () => {
+    expect(dueReports([project], today).map((r) => [r.dueDate, r.state])).toEqual([
+      ["2026-09-30", "Overdue"],
+      ["2026-10-15", "Due soon"],
+      ["2026-11-30", "Upcoming"],
+    ]);
+  });
+
+  it("marks one report submitted and the overdue count follows", () => {
+    const [first] = dueReports([project], today);
+    const reporting = withSubmission(project.reporting, first.rowId, "2026-10-07");
+    const updated = { ...project, reporting };
+
+    expect(overdueReports(project, today)).toBe(1);
+    expect(overdueReports(updated, today)).toBe(0);
+    expect(dueReports([updated], today)).toHaveLength(2);
+    expect(reporting.submissions).toContainEqual({ dueDate: "2026-09-30", submittedDate: "2026-10-07" });
   });
 });

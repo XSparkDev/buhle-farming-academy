@@ -186,12 +186,13 @@ describe("Business Development dashboard", () => {
     expect(screen.queryByText(/Probability %/)).toBeNull();
   });
 
-  it("shows the derived client list in Active Projects", async () => {
+  it("groups projects by client in Active Projects, with no second client table", async () => {
     renderPage();
     await user.click(screen.getByRole("button", { name: "Submit BD Data" }));
     await user.click(await screen.findByRole("button", { name: /^Active Projects/ }));
 
-    expect(screen.getByText("Client list (derived from active projects)")).not.toBeNull();
+    expect(screen.getByText("Clients")).not.toBeNull();
+    expect(screen.queryByText("Client list (derived from active projects)")).toBeNull();
     expect(screen.queryByRole("button", { name: "Project Tracker" })).toBeNull();
   });
 

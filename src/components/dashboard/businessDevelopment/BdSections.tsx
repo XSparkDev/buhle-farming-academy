@@ -3,7 +3,6 @@ import { SectionControlsContext } from "../sectionChromeContext";
 import { EditableSummary } from "../EditableSummary";
 import { useSectionChange } from "../useSectionChange";
 import { panelValue } from "../panelContext";
-import { FilteredTable } from "../FilteredTable";
 import { SectionPanel } from "../SectionPanel";
 import { useEffect, useState, type Dispatch, type ReactNode, type MutableRefObject, type SetStateAction } from "react";
 import { RecordBlock, ReadOnlyField, type SummaryColumn } from "../RecordBlock";
@@ -28,9 +27,12 @@ import {
   TextField,
 } from "../RegisterFields";
 import { NoDataNote, NotApplicableToggle, SourceTag, WarningPreview } from "../RegisterChrome";
-import { ProjectContactsEditor } from "./ProjectContactsEditor";
+import { ContactHistory, ProjectContactsEditor } from "./ProjectContactsEditor";
+import { PercentBar, PercentSlider } from "./PercentBar";
+import { ReportsDueStrip } from "./ReportsDueStrip";
+import { ClientGroupList } from "./ClientGroupList";
 import { ProjectReportingEditor } from "./ProjectReportingEditor";
-import { ClientHistoryList, ClientHistoryPanel } from "./ClientHistory";
+import { ClientHistoryPanel } from "./ClientHistory";
 import { DEMO_USERS } from "../../../data/demoData";
 
 const OWNER_SUGGESTIONS = DEMO_USERS.filter(
@@ -57,7 +59,11 @@ import {
 import { validateBdReport } from "../../../data/businessDevelopmentValidation";
 import {
   contactsThisQuarter,
-  deriveClientList,
+  localDate,
+  projectPercent,
+  stageForPercent,
+  STAGE_PERCENT,
+  withSubmission,
   generateBdSectionCommentary,
   leadAttention,
   overdueReports,
@@ -497,6 +503,7 @@ export function LeadSection({
                   row={source}
                   index={index}
                   highlight={editor.highlightId === row.id}
+                  name={source.organisation}
                   summaryColumns={summaryColumns}
                   status={row.status}
                   badge={row.status === LEAD_STATUS_PROPOSAL && row.proposalStage ? stageChip(row.proposalStage) : null}
@@ -632,6 +639,7 @@ export function OpportunitySection({
   highlightId,
   onHighlightDone,
   onJumpToLead,
+  onJumpToProject,
   edit,
   setEdit,
   editRef,
@@ -724,6 +732,7 @@ export function OpportunitySection({
       ),
     },
     { key: "estimatedValue", label: "Project value", render: (row) => panelValue(money(row.estimatedValue)).text },
+    { key: "percentComplete", label: "Progress", render: (row) => <PercentBar percent={projectPercent(row)} /> },
     {
       key: "reporting",
       label: "Reports",
@@ -760,6 +769,19 @@ export function OpportunitySection({
       what="Active Project reporting"
       purpose={BD_SECTION_PURPOSE.opportunities}
     >
+      <ReportsDueStrip
+        projects={data.opportunities}
+        onQuickSubmit={(projectId, rowId) => {
+          const today = localDate();
+          const project = data.opportunities.find((o) => o.id === projectId);
+          if (!project?.reporting) return;
+          update(projectId, { reporting: withSubmission(project.reporting, rowId, today) });
+          // An open edit of the same project must not undo this when saved.
+          if (edit?.id === projectId && edit.draft.reporting) {
+            patchDraft({ reporting: withSubmission(edit.draft.reporting, rowId, today) });
+          }
+        }}
+      />
       <SectionPanel
   summary={<SectionCommentary storageKey="Opportunity summary"
         section="opportunities"
@@ -881,7 +903,14 @@ export function OpportunitySection({
         ]}
       />
 
-<ClientListPanel report={report} />
+<ClientGroupList
+        report={report}
+        onJump={(id) => {
+          // Filters are cleared so the project being jumped to is on screen.
+          filter.clear();
+          onJumpToProject?.(id);
+        }}
+      />
 
 <Fieldset
         title="Active Projects register"
@@ -926,6 +955,7 @@ export function OpportunitySection({
                   key={row.id}
                   row={source}
                   index={index}
+                  name={source.opportunityName}
                   summaryColumns={summaryColumns}
                   status={row.stage}
                   badge={row.projectStatus ? <StatusChip status={row.projectStatus} compact /> : null}
@@ -944,7 +974,13 @@ export function OpportunitySection({
                       <TextField label="Project name" value={source.opportunityName} required onChange={(v) => patchDraft({ opportunityName: v })} />
                       <TextField label="Client" value={source.client} required onChange={(v) => patchDraft({ client: v })} />
                       <TextField label="Start date" type="date" value={source.dateCreated} required onChange={(v) => patchDraft({ dateCreated: v })} />
-                      <SelectField label="Stage" value={source.stage} options={config.opportunityStages as string[]} required onChange={(v) => patchDraft({ stage: v as Opportunity["stage"] })} />
+                      <SelectField label="Stage" value={source.stage} options={config.opportunityStages as string[]} required onChange={(v) => patchDraft({ stage: v as Opportunity["stage"], percentComplete: STAGE_PERCENT[v as Opportunity["stage"]] })} />
+                      <div className="sm:col-span-2 lg:col-span-3">
+                        <PercentSlider
+                          percent={projectPercent(source)}
+                          onChange={(percentComplete) => patchDraft({ percentComplete, stage: stageForPercent(percentComplete) })}
+                        />
+                      </div>
                       <SelectField
                         label="Project status"
                         value={source.projectStatus ?? ""}
@@ -1005,6 +1041,9 @@ export function OpportunitySection({
                       <ReadOnlyField label="Award date" value={row.awardDate || "-"} />
                       <ReadOnlyField label="Reporting frequency" value={row.reporting?.frequency || "-"} />
                       <ReadOnlyField label="Contacts logged" value={`${(row.contacts ?? []).length} in total`} />
+                      <div className="sm:col-span-2 lg:col-span-3">
+                        <ContactHistory contacts={row.contacts ?? []} channels={config.contactChannels} />
+                      </div>
                       <ReadOnlyField label="Notes" value={row.notes || "-"} />
                       <div className="sm:col-span-2 lg:col-span-3">
                         <ProgressBarSegmented
@@ -1077,69 +1116,5 @@ export function OpportunitySection({
         </div>
       </Fieldset>
     </SectionShell>
-  );
-}
-
-/** The derived client list, with the merged client history opened from a row.
- *  Same history component the records use, so one client reads the same way
- *  wherever it is opened from. */
-function ClientListPanel({ report }: { report: BdReport }) {
-  const [openClient, setOpenClient] = useState<string | null>(null);
-  const clients = deriveClientList(report);
-  return (
-    <Fieldset
-      title="Client list (derived from active projects)"
-      description="One row per client, even where the client has several projects. Closed-out projects are excluded."
-    >
-      {clients.length === 0 ? (
-        <p className="text-xs text-ink-soft/50">No active projects to list.</p>
-      ) : (
-        <div className="flex flex-col gap-2">
-          <div className="overflow-x-auto">
-            <FilteredTable rows={clients} searchLabel="Search client list" textOf={(c) => c.client}>
-{(visible) => (
-<table className="w-full min-w-[20rem] text-left text-xs">
-              <thead className="border-b border-ink/10 text-ink-soft/50">
-                <tr>
-                  <th className="py-1.5 font-medium">Client</th>
-                  <th className="py-1.5 font-medium">Projects</th>
-                  <th className="py-1.5 font-medium">Project value</th>
-                  <th className="py-1.5 font-medium">History</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visible.map((client) => (
-                  <tr key={client.client} className="border-b border-ink/5 last:border-0">
-                    <td className="py-1.5 text-ink-soft/80">{client.client}</td>
-                    <td className="py-1.5 text-ink-soft/70">{client.projects}</td>
-                    <td className="py-1.5 text-ink-soft/70">{money(client.totalValue)}</td>
-                    <td className="py-1.5">
-                      <button
-                        type="button"
-                        aria-expanded={openClient === client.client}
-                        onClick={() => setOpenClient((prev) => (prev === client.client ? null : client.client))}
-                        className="rounded-full border border-ink/15 px-2 py-0.5 text-[11px] font-semibold text-ink hover:bg-ink/5"
-                      >
-                        {openClient === client.client ? "Hide history" : "Client history"}
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-)}
-</FilteredTable>
-          </div>
-          {openClient && (
-            <div className="rounded-xl border border-ink/10 bg-white px-3 py-2">
-              <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">
-                Client history - {openClient}
-              </p>
-              <ClientHistoryList report={report} client={openClient} />
-            </div>
-          )}
-        </div>
-      )}
-    </Fieldset>
   );
 }

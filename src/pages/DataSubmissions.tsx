@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
+import { departmentFilter } from "../auth/permissions";
 import { useDataStore } from "../data/DataStoreContext";
 import { useAuth } from "../auth/AuthContext";
 import { cycleBadgeStyle, cycleStatusMeaning, daysUntilDue, getEffectiveStatus } from "../data/cycleEngine";
@@ -21,14 +22,13 @@ const STATUS_ORDER: CycleStatus[] = [
 ];
 
 export function DataSubmissions() {
-  const { cycles: allCycles, overrideCycleDueDate } = useDataStore();
+  const { cycles: storeCycles, overrideCycleDueDate } = useDataStore();
   const { user } = useAuth();
+  const canSee = departmentFilter(user);
+  const allCycles = storeCycles.filter((c) => canSee(c.department));
   const canOverride = user?.role === "admin" || user?.role === "executive";
   const [department, setDepartment] = useState<Department | "all">("all");
-  const departments = useMemo(
-    () => Array.from(new Set(allCycles.map((c) => c.department))) as Department[],
-    [allCycles]
-  );
+  const departments = Array.from(new Set(allCycles.map((c) => c.department))) as Department[];
   const registerFilter = useRegisterFilter(allCycles, {
     searchKeys: ["dataset", "description", "department"],
     statusKey: "status",

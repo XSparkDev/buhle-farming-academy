@@ -71,7 +71,14 @@ const stateLabel: Record<string, string> = {
  * Early Warning and opens the next cycle. Nothing derived - not the win rate,
  * not the active project value, not the stall count - is typeable.
  */
-export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function BdSubmitDataModal({ open, onClose,
+  initialStep,
+}: {
+  open: boolean;
+  onClose: () => void;
+  /** The step to start on, when a dashboard card opened the submission. */
+  initialStep?: string;
+}) {
   const { cycles, kpis, bdConfig, bdReports, submitBdReport, saveBdDraft, recordBdStatusChanges } = useDataStore();
   const { user } = useAuth();
   const toast = useToast();
@@ -89,7 +96,7 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
     if (report) recordChanges.current(report, actorName);
   }, [report, actorName]);
   const requestClose = useCloseKeepingDraft(report, (draft) => saveBdDraft(draft, user?.name ?? "Unknown"), handleClose);
-  const [step, setStep] = useState<Step>("leads");
+  const [step, setStep] = useState<Step>((initialStep as Step | undefined) ?? "leads");
   const [showReview, setShowReview] = useState(false);
   const [issues, setIssues] = useState<BdValidationIssue[]>([]);
   const [nextDateOverride] = useState<string | null>(null);

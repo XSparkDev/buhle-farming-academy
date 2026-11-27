@@ -99,7 +99,14 @@ const stateLabel: Record<string, string> = {
  *     Imported rows land in the same report, and the same engine, KPIs, Early
  *     Warning System and audit trail apply to them.
  */
-export function OperationsSubmitDataModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function OperationsSubmitDataModal({ open, onClose,
+  initialStep,
+}: {
+  open: boolean;
+  onClose: () => void;
+  /** The step to start on, when a dashboard card opened the submission. */
+  initialStep?: string;
+}) {
   const {
     cycles,
     kpis,
@@ -116,7 +123,7 @@ export function OperationsSubmitDataModal({ open, onClose }: { open: boolean; on
   // the same roles Finance allows (Section 4).
   const [report, setReport] = useState<OperationsReport | null>(null);
   const requestClose = useCloseKeepingDraft(report, (draft) => saveOperationsDraft(draft, user?.name ?? "Unknown"), handleClose);
-  const [step, setStep] = useState<Step>("enrolment");
+  const [step, setStep] = useState<Step>((initialStep as Step | undefined) ?? "enrolment");
   const [showReview, setShowReview] = useState(false);
   const [issues, setIssues] = useState<OperationsValidationIssue[]>([]);
   const [nextDateOverride] = useState<string | null>(null);

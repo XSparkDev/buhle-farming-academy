@@ -1,8 +1,8 @@
+import { UsersAccess } from "../components/admin/UsersAccess";
 import { LEAD_STATUS_CONVERTED, LEAD_STATUS_PROPOSAL, REQUIRED_PROPOSAL_STAGES } from "../data/businessDevelopmentSeed";
 import { FilteredTable } from "../components/dashboard/FilteredTable";
-import { ConfirmDialog, ConfirmRemoveButton } from "../components/dashboard/ConfirmDialog";
+import { ConfirmRemoveButton } from "../components/dashboard/ConfirmDialog";
 import { useRef, useState } from "react";
-import { NAV_ITEMS, ROLE_LABELS } from "../auth/permissions";
 import { useDataStore } from "../data/DataStoreContext";
 import {
   COST_CENTRES,
@@ -199,13 +199,6 @@ function CategoryList({
 }
 
 export function Administration() {
-  /** An access change waiting for confirmation. Taking access away always asks. */
-  const [pendingAccess, setPendingAccess] = useState<{
-    title: string;
-    message: string;
-    label: string;
-    apply: () => void;
-  } | null>(null);
   const {
     kpis,
     updateKpiThresholds,
@@ -226,10 +219,6 @@ export function Administration() {
     updateBdConfig,
     bdReports,
     auditLog,
-    addAudit,
-    users,
-    addUser,
-    updateUser,
   } =
     useDataStore();
   const [kpiDeptFilter, setKpiDeptFilter] = useState<Department | "all">("all");
@@ -1509,147 +1498,7 @@ export function Administration() {
         </div>
       </section>
 
-      <section>
-        <h2 className="mb-1 text-sm font-semibold uppercase tracking-wide text-ink-soft/50">
-          Users &amp; Access <span className="normal-case text-ink-soft/40">- per-user page permissions</span>
-        </h2>
-        <p className="mb-3 text-xs text-ink-soft/40">
-          One user list drives the login screen, navigation and route guards. Changes take effect immediately for this
-          demo session. Administrators always have every page; a user needs at least one page.
-        </p>
-        <div className="card-surface overflow-x-auto rounded-3xl border border-ink/10 p-4 shadow-sm">
-          <FilteredTable rows={users} searchLabel="Search user access" textOf={(u) => `${u.name} ${u.email}`} statusOf={(u) => (u.active === false ? "Deactivated" : "Active")}>
-{(visible) => (
-<table className="w-full min-w-[60rem] text-left text-xs">
-            <thead className="border-b border-ink/10 text-[10px] uppercase tracking-wide text-ink-soft/50">
-              <tr>
-                <th className="py-2 pr-3 font-medium">User</th>
-                <th className="py-2 pr-3 font-medium">Role</th>
-                {NAV_ITEMS.map((item) => (
-                  <th key={item.path} className="py-2 pr-2 font-medium">{item.shortLabel}</th>
-                ))}
-                <th className="py-2 font-medium">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map((user) => {
-                const activeAdmins = users.filter((u) => u.role === "admin" && u.active !== false);
-                const lastAdmin = user.role === "admin" && activeAdmins.length <= 1;
-                const isAdmin = user.role === "admin";
-                const currentAccess =
-                  user.access ?? NAV_ITEMS.filter((n) => n.roles.includes(user.role)).map((n) => n.path);
-                return (
-                  <tr key={user.id} className={`border-b border-ink/5 last:border-0 ${user.active === false ? "opacity-50" : ""}`}>
-                    <td className="py-2 pr-3 font-medium text-ink">
-                      {user.name}
-                      {user.active === false && <span className="ml-2 text-[10px] uppercase text-rose-500">Inactive</span>}
-                    </td>
-                    <td className="py-2 pr-3 text-ink-soft/60">{ROLE_LABELS[user.role]}</td>
-                    {NAV_ITEMS.map((item) => {
-                      const allowed = isAdmin ? true : currentAccess.includes(item.path);
-                      return (
-                        <td key={item.path} className="py-2 pr-2">
-                          <input
-                            type="checkbox"
-                            aria-label={`${user.name} ${item.label}`}
-                            checked={allowed}
-                            disabled={isAdmin}
-                            onChange={(e) => {
-                              const granted = e.target.checked;
-                              const next = currentAccess.filter((path) => path !== item.path);
-                              if (granted) next.push(item.path);
-                              if (next.length === 0) {
-                                toast.error("A user needs at least one page of access.");
-                                return;
-                              }
-                              const apply = () => {
-                                updateUser(user.id, { access: next });
-                                addAudit(
-                                  "System Admin",
-                                  "user_access_updated",
-                                  `${user.name}: ${item.label} ${granted ? "granted" : "revoked"}`
-                                );
-                              };
-                              if (granted) apply();
-                              else
-                                setPendingAccess({
-                                  title: "Remove access?",
-                                  message: `${user.name} will no longer be able to open ${item.label}.`,
-                                  label: "Remove access",
-                                  apply,
-                                });
-                            }}
-                          />
-                        </td>
-                      );
-                    })}
-                    <td className="py-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setPendingAccess({
-                            title: "Reset access?",
-                            message: `${user.name} will go back to the pages their role normally gets.`,
-                            label: "Reset access",
-                            apply: () => {
-                              updateUser(user.id, { access: undefined });
-                              addAudit("System Admin", "user_access_updated", `${user.name}: access reset to role default`);
-                            },
-                          })
-                        }
-                        className="rounded-full border border-ink/10 px-2 py-1 text-[11px] font-semibold text-ink-soft/70 hover:bg-ink/5"
-                      >
-                        Reset
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (lastAdmin) {
-                            toast.error("The last active administrator cannot be deactivated.");
-                            return;
-                          }
-                          setPendingAccess({
-                            title: "Deactivate user?",
-                            message: `${user.name} will be signed out and removed from the login list.`,
-                            label: "Deactivate user",
-                            apply: () => {
-                              updateUser(user.id, { active: false });
-                              addAudit("System Admin", "user_access_updated", `${user.name}: deactivated`);
-                            },
-                          });
-                        }}
-                        className="ml-1 rounded-full px-2 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-50"
-                      >
-                        Deactivate
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-)}
-</FilteredTable>
-          <button
-            type="button"
-            onClick={() => {
-              const id = `u-${Date.now().toString(36)}`;
-              addUser({
-                id,
-                name: "New user",
-                email: `new-${id}@buhle.demo`,
-                role: "marketing",
-                access: ["/marketing"],
-                active: true,
-              });
-              addAudit("System Admin", "user_access_updated", `${id}: user added with Marketing access`);
-            }}
-            className="mt-3 self-start rounded-full bg-ink px-4 py-1.5 text-xs font-semibold text-butter"
-          >
-            Add user
-          </button>
-        </div>
-      </section>
+      <UsersAccess />
 
       <section>
         <h2 className="mb-1 text-sm font-semibold uppercase tracking-wide text-ink-soft/50">
@@ -1694,41 +1543,6 @@ export function Administration() {
         </div>
       </section>
 
-      <section>
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-ink-soft/50">Users &amp; Roles</h2>
-        <div className="card-surface overflow-hidden rounded-3xl border border-ink/10 shadow-sm">
-          <FilteredTable rows={users} searchLabel="Search users and roles" textOf={(u) => `${u.name} ${u.email}`} statusOf={(u) => ROLE_LABELS[u.role] ?? u.role}>
-{(visible) => (
-<table className="w-full text-left text-sm">
-            <thead className="border-b border-ink/10 bg-ink/[0.03] text-xs uppercase text-ink-soft/40">
-              <tr>
-                <th className="px-4 py-2.5 font-medium">Name</th>
-                <th className="px-4 py-2.5 font-medium">Email</th>
-                <th className="px-4 py-2.5 font-medium">Role</th>
-                <th className="px-4 py-2.5 font-medium">Department</th>
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map((u) => (
-                <tr key={u.id} className="border-b border-ink/5 last:border-0">
-                  <td className="px-4 py-2 text-ink">{u.name}</td>
-                  <td className="px-4 py-2 text-ink-soft/50">{u.email}</td>
-                  <td className="px-4 py-2 text-ink-soft/70">{ROLE_LABELS[u.role] ?? u.role.replace("_", " ")}</td>
-                  <td className="px-4 py-2 text-ink-soft/70">{u.department ? departmentDisplayName(u.department) : "-"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-)}
-</FilteredTable>
-        </div>
-        <p className="mt-2 text-xs text-ink-soft/40">
-          Board members are not application users - Board reporting is generated from the Executive environment
-          instead (see Section 4 of the discovery brief). The Board persona shown elsewhere in this demo predates
-          that clarification and is kept only for demonstration purposes.
-        </p>
-      </section>
-
       <section className="card-surface rounded-3xl border border-ink/10 p-6 shadow-sm">
         <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-ink-soft/50">Escalation Rules</h2>
         <p className="text-sm text-ink-soft/70">Green → Monitor. Amber → Department Manager + Corrective Action. Red → Executive Management → Board → Immediate Intervention.</p>
@@ -1751,16 +1565,6 @@ export function Administration() {
           ))}
         </ul>
       </section>
-      <ConfirmDialog
-        open={Boolean(pendingAccess)}
-        title={pendingAccess?.title ?? ""}
-        message={pendingAccess?.message ?? ""}
-        onClose={() => setPendingAccess(null)}
-        actions={[
-          { label: "Cancel", tone: "quiet", onClick: () => {} },
-          { label: pendingAccess?.label ?? "Confirm", tone: "danger", onClick: () => pendingAccess?.apply() },
-        ]}
-      />
-    </div>
+          </div>
   );
 }

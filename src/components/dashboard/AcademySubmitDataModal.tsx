@@ -55,7 +55,14 @@ const stateLabel: Record<string, string> = {
  * and one submit that validates, derives every Academy KPI, evaluates Early
  * Warning and opens the next cycle. Nothing derived is typeable.
  */
-export function AcademySubmitDataModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function AcademySubmitDataModal({ open, onClose,
+  initialStep,
+}: {
+  open: boolean;
+  onClose: () => void;
+  /** The step to start on, when a dashboard card opened the submission. */
+  initialStep?: string;
+}) {
   const { cycles, kpis, academyConfig, academyReports, submitAcademyReport, saveAcademyDraft } = useDataStore();
   const { user } = useAuth();
   const toast = useToast();
@@ -63,7 +70,7 @@ export function AcademySubmitDataModal({ open, onClose }: { open: boolean; onClo
   const cycle = useMemo(() => getOpenAcademyCycle(cycles), [cycles]);
   const [report, setReport] = useState<AcademyReport | null>(null);
   const requestClose = useCloseKeepingDraft(report, (draft) => saveAcademyDraft(draft, user?.name ?? "Unknown"), handleClose);
-  const [step, setStep] = useState<Step>("programmes");
+  const [step, setStep] = useState<Step>((initialStep as Step | undefined) ?? "programmes");
   const [showReview, setShowReview] = useState(false);
   const [issues, setIssues] = useState<AcademyValidationIssue[]>([]);
   const [nextDateOverride] = useState<string | null>(null);

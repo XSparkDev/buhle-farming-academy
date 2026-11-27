@@ -4,6 +4,7 @@ import { StatusBadge } from "./StatusBadge";
 import { Sparkline } from "./Sparkline";
 import { TipRow, Tooltip } from "../common/Tooltip";
 import { Link } from "react-router-dom";
+import { CardAction } from "./CardAction";
 
 const trendArrow = { up: "▲", down: "▼", flat: "→" };
 
@@ -21,7 +22,16 @@ function formatTimestamp(iso: string): string {
   });
 }
 
-export function KpiCard({ kpi, linkTo }: { kpi: Kpi; linkTo?: string }) {
+export function KpiCard({
+  kpi,
+  linkTo,
+  action,
+}: {
+  kpi: Kpi;
+  linkTo?: string;
+  /** Makes the card clickable while its figure keeps its own hover tip. */
+  action?: { label: string; to?: string; onOpen?: () => void };
+}) {
   const status = getStatus(kpi);
   const trend = getTrend(kpi);
   const variance = getVariancePct(kpi);
@@ -42,10 +52,11 @@ export function KpiCard({ kpi, linkTo }: { kpi: Kpi; linkTo?: string }) {
 
   const content = (
     <div
-      className={`card-surface flex h-full flex-col justify-between rounded-3xl border p-5 shadow-[0_4px_20px_rgba(23,20,15,0.05)] transition hover:shadow-[0_8px_28px_rgba(23,20,15,0.10)] ${
+      className={`card-surface relative flex h-full flex-col justify-between rounded-3xl border p-5 shadow-[0_4px_20px_rgba(23,20,15,0.05)] transition hover:shadow-[0_8px_28px_rgba(23,20,15,0.10)] ${
         noVerdict || thresholdUnset ? "border-dashed border-ink/20" : "border-ink/10"
       }`}
     >
+      {action && <CardAction {...action} />}
       <div className="flex items-start justify-between gap-2">
         <h3 className="text-sm font-medium text-ink-soft/70">{kpi.name}</h3>
         <StatusBadge status={status} compact />
@@ -68,6 +79,7 @@ export function KpiCard({ kpi, linkTo }: { kpi: Kpi; linkTo?: string }) {
               nothing on the surface reveals. */}
           <div className="mt-3 flex items-baseline gap-2">
             <Tooltip
+              wrapperClassName="z-[2]"
               align="left"
               label={`${kpi.name}: ${formatValue(kpi)}. Target ${formatTarget(kpi)}.`}
               content={

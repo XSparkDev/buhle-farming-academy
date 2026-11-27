@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { DataStoreProvider, useDataStore, type DataStoreValue } from "../data/DataStoreContext";
 import { ToastProvider } from "../components/common/ToastContext";
+import { AuthProvider, useAuth } from "../auth/AuthContext";
 import { Administration } from "./Administration";
 import { blankEnquiryRecord, createBlankMarketingReport } from "../data/marketingSeed";
 import type { ReportingFrequency } from "../types";
@@ -18,14 +19,25 @@ function StoreProbe() {
   return null;
 }
 
+function SignInAsAdmin() {
+  const { login } = useAuth();
+  useEffect(() => {
+    login("u9");
+  }, [login]);
+  return null;
+}
+
 function renderAdmin() {
   return render(
-    <ToastProvider>
-      <DataStoreProvider>
-        <StoreProbe />
-        <Administration />
-      </DataStoreProvider>
-    </ToastProvider>
+    <DataStoreProvider>
+      <AuthProvider>
+        <SignInAsAdmin />
+        <ToastProvider>
+          <StoreProbe />
+          <Administration />
+        </ToastProvider>
+      </AuthProvider>
+    </DataStoreProvider>
   );
 }
 
@@ -102,7 +114,7 @@ describe("Marketing vocabulary administration", () => {
 
 describe("Users and access", () => {
   function accessSection(): HTMLElement {
-    return screen.getByText(/Users & Access/).closest("section") as HTMLElement;
+    return screen.getByRole("heading", { name: /Users & Access/ }).closest("section") as HTMLElement;
   }
 
   it("refuses to deactivate the last active administrator", async () => {
@@ -119,21 +131,78 @@ describe("Users and access", () => {
     const user = userEvent.setup();
     renderAdmin();
     act(() =>
-      currentStore.addUser({
-        id: "u-test",
-        name: "Test User",
-        email: "test@buhle.demo",
-        role: "marketing",
-        access: ["/marketing"],
-        active: true,
-      })
+      currentStore.addUser({ id: "u-test", name: "Test User", email: "test@buhle.demo", role: "marketing", access: ["/marketing"], active: true })
     );
 
-    const row = within(accessSection()).getByText("Test User").closest("tr") as HTMLElement;
-    await user.click(within(row).getByRole("checkbox", { name: "Test User Marketing" }));
+    await user.click(within(accessSection()).getByRole("button", { name: "Remove Marketing access from Test User" }));
 
     expect(await screen.findByText(/needs at least one page of access/i)).toBeTruthy();
     expect(currentStore.users.find((u) => u.id === "u-test")?.access).toEqual(["/marketing"]);
+  });
+
+  it("shows access as tags, confirms removal and names the signed-in admin in the log", async () => {
+    const user = userEvent.setup();
+    renderAdmin();
+    const tags = () => within(accessSection()).getByRole("list", { name: "Access for Zamo Shongwe" });
+    await user.click(within(tags()).getByRole("button", { name: "Remove Marketing access from Zamo Shongwe" }));
+    expect(currentStore.users.find((u) => u.id === "u10")?.access).toContain("/marketing");
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Remove access" }));
+
+    expect(currentStore.users.find((u) => u.id === "u10")?.access).not.toContain("/marketing");
+    const entry = currentStore.auditLog.find((e) => e.summary === "Zamo Shongwe: Marketing revoked")!;
+    expect(entry.actor).toBe("System Admin");
+
+    await user.selectOptions(within(accessSection()).getByLabelText("Add access for Zamo Shongwe"), "/marketing");
+    expect(currentStore.users.find((u) => u.id === "u10")?.access).toContain("/marketing");
+    expect(currentStore.auditLog.some((e) => e.summary === "Zamo Shongwe: Marketing granted")).toBe(true);
+  });
+
+  it("logs the admin who is actually signed in, not a fixed name", async () => {
+    const user = userEvent.setup();
+    renderAdmin();
+    act(() => currentStore.updateUser("u9", { name: "Palesa Admin" }));
+    await user.selectOptions(within(accessSection()).getByLabelText("Add access for Zinhle"), "/finance");
+
+    expect(currentStore.auditLog.find((e) => e.summary === "Zinhle: Finance granted")?.actor).toBe("Palesa Admin");
+  });
+
+  it("adds a user from the form with the role's usual pages", async () => {
+    const user = userEvent.setup();
+    renderAdmin();
+    const form = screen.getByRole("form", { name: "Add user" });
+    await user.click(within(form).getByRole("button", { name: "Add user" }));
+    expect(within(form).getByRole("alert").textContent).toMatch(/name/);
+
+    await user.type(within(form).getByLabelText("Name"), "Nandi Zulu");
+    await user.type(within(form).getByLabelText("Email"), "zinhle@buhle.demo");
+    await user.selectOptions(within(form).getByLabelText("Role preset"), "finance");
+    await user.click(within(form).getByRole("button", { name: "Add user" }));
+    expect(within(form).getByRole("alert").textContent).toMatch(/already exists/);
+
+    await user.clear(within(form).getByLabelText("Email"));
+    await user.type(within(form).getByLabelText("Email"), "nandi@buhle.demo");
+    await user.click(within(form).getByRole("button", { name: "Add user" }));
+
+    const added = currentStore.users.find((u) => u.email === "nandi@buhle.demo")!;
+    expect(added).toMatchObject({ name: "Nandi Zulu", role: "finance", department: "Finance" });
+    expect(added.access).toContain("/finance");
+    expect(added.access).not.toContain("/marketing");
+  });
+
+  it("reactivates a deactivated user", async () => {
+    const user = userEvent.setup();
+    renderAdmin();
+    act(() => currentStore.updateUser("u2", { active: false }));
+    const row = within(accessSection()).getByText("Lindiwe Dlamini").closest("tr") as HTMLElement;
+    await user.click(within(row).getByRole("button", { name: "Reactivate" }));
+
+    expect(currentStore.users.find((u) => u.id === "u2")?.active).toBe(true);
+    expect(currentStore.auditLog.some((e) => e.summary === "Lindiwe Dlamini: reactivated")).toBe(true);
+  });
+
+  it("has one users table, not two", () => {
+    renderAdmin();
+    expect(screen.queryByText("Users & Roles")).toBeNull();
   });
 
   it("writes an audit entry when a user is deactivated", async () => {

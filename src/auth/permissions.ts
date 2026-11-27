@@ -1,4 +1,4 @@
-import type { AppUser, Role } from "../types";
+import type { AppUser, Department, Role } from "../types";
 
 export interface NavItem {
   path: string;
@@ -180,4 +180,37 @@ export function getHomePath(role: Role): string {
 // personal information) are not yet defined per-role. TO CONFIRM.
 export function canViewPII(_role: Role): boolean {
   return true;
+}
+
+/** The department behind each department page. */
+const PAGE_DEPARTMENTS: Record<string, Department[]> = {
+  "/finance": ["Finance"],
+  "/operations": ["Operations"],
+  "/farming": ["Commercial Farming"],
+  "/hr": ["Human Resources"],
+  "/marketing": ["Marketing"],
+  "/alumni": ["Academy", "Alumni"],
+  "/business-development": ["Business Development"],
+};
+
+/**
+ * Whose figures a user may read on the shared pages (Risk Centre, Reports,
+ * Data / Submissions, Corrective Actions). Null means every department, which
+ * is for administrators and executives only. Everyone else sees the
+ * departments whose pages they can open, and nobody signed in sees none.
+ */
+export function visibleDepartments(user: AppUser | null | undefined): Department[] | null {
+  if (!user || user.active === false) return [];
+  if (user.role === "admin" || user.role === "executive") return null;
+  return [
+    ...new Set(
+      Object.entries(PAGE_DEPARTMENTS).flatMap(([path, departments]) => (userCanAccess(user, path) ? departments : []))
+    ),
+  ];
+}
+
+/** A test for whether a record belonging to a department may be shown. */
+export function departmentFilter(user: AppUser | null | undefined): (department: string) => boolean {
+  const visible = visibleDepartments(user);
+  return visible === null ? () => true : (department) => (visible as string[]).includes(department);
 }

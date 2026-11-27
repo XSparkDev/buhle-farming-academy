@@ -134,7 +134,14 @@ const stateLabel: Record<string, string> = {
  * Manual entry only: this is a tracer study, so the figures are exactly as
  * current as the last conversation with a graduate.
  */
-export function AlumniSubmitDataModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function AlumniSubmitDataModal({ open, onClose,
+  initialStep,
+}: {
+  open: boolean;
+  onClose: () => void;
+  /** The step to start on, when a dashboard card opened the submission. */
+  initialStep?: string;
+}) {
   const { cycles, kpis, alumniConfig, alumniReports, submitAlumniReport, saveAlumniDraft } = useDataStore();
   const { user } = useAuth();
   const toast = useToast();
@@ -142,7 +149,7 @@ export function AlumniSubmitDataModal({ open, onClose }: { open: boolean; onClos
   const cycle = useMemo(() => getOpenAlumniCycle(cycles), [cycles]);
   const [report, setReport] = useState<AlumniReport | null>(null);
   const requestClose = useCloseKeepingDraft(report, (draft) => saveAlumniDraft(draft, user?.name ?? "Unknown"), handleClose);
-  const [step, setStep] = useState<Step>("cohort");
+  const [step, setStep] = useState<Step>((initialStep as Step | undefined) ?? "cohort");
   const [showReview, setShowReview] = useState(false);
   const [issues, setIssues] = useState<AlumniValidationIssue[]>([]);
   const [attention, setAttention] = useState<AlumniValidationIssue[]>([]);

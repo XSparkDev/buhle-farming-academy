@@ -1,4 +1,6 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { departmentFilter } from "../auth/permissions";
 import { useAuth } from "../auth/AuthContext";
 import { useDataStore } from "../data/DataStoreContext";
 import { StatusBadge } from "../components/kpi/StatusBadge";
@@ -18,24 +20,27 @@ const LEVELS: RiskLevel[] = ["red", "amber", "green"];
 const levelTitle: Record<RiskLevel, string> = { red: "Critical Risks", amber: "Emerging Risks", green: "Monitoring / Resolved" };
 
 export function RiskCentre() {
-  const { risks: allRisks } = useDataStore();
+  const { risks: storeRisks } = useDataStore();
   const { user } = useAuth();
+  const canSee = departmentFilter(user);
+  const allRisks = storeRisks.filter((r) => canSee(r.department));
+  const [params] = useSearchParams();
+  // A dashboard card links here already filtered to its own department.
+  const asked = params.get("department");
   const isCombinedRole = user?.role === "business_development_marketing";
   // Derived from the role until she picks a filter herself. No effect is
   // needed, so the first render already shows her departments and a later
   // login change is reflected without a cascading update.
   const [departmentChoice, setDepartmentChoice] = useState<DepartmentFilter | null>(null);
-  const department = departmentChoice ?? (isCombinedRole ? "mine" : "all");
+  const linked = asked && canSee(asked) ? (asked as Department) : null;
+  const department = departmentChoice ?? linked ?? (isCombinedRole ? "mine" : "all");
   const [category, setCategory] = useState<RiskCategory | "all">("all");
 
-  const departments = useMemo(
-    () => Array.from(new Set(allRisks.map((r) => r.department))) as Department[],
-    [allRisks]
-  );
-  const categories = useMemo(
-    () => Array.from(new Set(allRisks.map((r) => r.category))) as RiskCategory[],
-    [allRisks]
-  );
+  // The department a card linked to is listed even when it has no risk.
+  const departments = Array.from(
+    new Set([...allRisks.map((r) => r.department), ...(department === "all" || department === "mine" ? [] : [department])])
+  ) as Department[];
+  const categories = Array.from(new Set(allRisks.map((r) => r.category))) as RiskCategory[];
 
   const filtered = allRisks.filter((r) => {
     const matchesDepartment =

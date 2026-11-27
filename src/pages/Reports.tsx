@@ -2,6 +2,8 @@ import { FilteredTable } from "../components/dashboard/FilteredTable";
 import type { ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useDataStore } from "../data/DataStoreContext";
+import { useAuth } from "../auth/AuthContext";
+import { departmentFilter, visibleDepartments } from "../auth/permissions";
 import { useToast } from "../components/common/ToastContext";
 import { formatTarget, formatValue, getStatus, statusLabel } from "../data/kpiEngine";
 import { daysUntilDue, getEffectiveStatus, getSubmissionEwsStatus } from "../data/cycleEngine";
@@ -38,11 +40,25 @@ function Empty({ what }: { what: string }) {
 }
 
 export function Reports() {
-  const { kpis, cycles, risks, actions, trackedProjects, bdReports } = useDataStore();
+  const store = useDataStore();
+  const { user } = useAuth();
+  // Everything on this page, exports included, is cut to the user's departments.
+  const canSee = departmentFilter(user);
+  const restricted = visibleDepartments(user) !== null;
+  const kpis = store.kpis.filter((k) => canSee(k.department));
+  const cycles = store.cycles.filter((c) => canSee(c.department));
+  const risks = store.risks.filter((r) => canSee(r.department));
+  const riskIds = new Set(risks.map((r) => r.id));
+  const actions = restricted ? store.actions.filter((a) => riskIds.has(a.riskId)) : store.actions;
+  const showBd = canSee("Business Development");
+  const showFarming = canSee("Commercial Farming");
+  const trackedProjects = showFarming ? store.trackedProjects : [];
+  const { bdReports } = store;
+  const tabs = TABS.filter((t) => t.key !== "projectReports" || showBd);
   const toast = useToast();
   const [params, setParams] = useSearchParams();
   const requested = params.get("view");
-  const active: TabKey = TABS.some((t) => t.key === requested) ? (requested as TabKey) : "weekly";
+  const active: TabKey = tabs.some((t) => t.key === requested) ? (requested as TabKey) : "weekly";
 
   const criticalRisks = risks.filter((r) => r.level === "red" && r.status !== "Resolved");
   const emergingRisks = risks.filter((r) => r.level === "amber" && r.status !== "Resolved");
@@ -105,7 +121,7 @@ export function Reports() {
           <p className="text-sm text-ink-soft/60">Standard reports, built from the current demo data.</p>
         </div>
         <div role="tablist" aria-label="Reports" className="flex flex-wrap gap-1 rounded-full bg-ink/[0.06] p-1">
-          {TABS.map((tab) => {
+          {tabs.map((tab) => {
             const selected = tab.key === active;
             return (
               <button
@@ -303,12 +319,14 @@ export function Reports() {
                 </div>
               )}
             </Panel>
-            <Panel title="Farmer Support projects (demo tracker)">
+            {showFarming && (
+<Panel title="Farmer Support projects (demo tracker)">
               <p className="text-sm text-ink-soft/70">
                 {trackedProjects.length} projects · {trackedProjects.filter((p) => projectTrackerFlag(p)).length} flagged
               </p>
               <p className="mt-1 text-xs text-ink-soft/40">Demo - requirements to be confirmed with the client.</p>
             </Panel>
+)}
           </div>
         )}
 
@@ -364,12 +382,14 @@ export function Reports() {
                   {cycles.length} cycles · {overdueCycles.length} overdue
                 </p>
               </Panel>
-              <Panel title="Farmer Support projects">
+              {showFarming && (
+<Panel title="Farmer Support projects">
                 <p className="text-sm text-ink-soft/70">
                   {trackedProjects.length} projects · {trackedProjects.filter((p) => projectTrackerFlag(p)).length} flagged
                 </p>
                 <p className="mt-1 text-xs text-ink-soft/40">Demo tracker - requirements to be confirmed with the client.</p>
               </Panel>
+)}
             </div>
           </div>
         )}

@@ -115,7 +115,14 @@ const stateLabel: Record<string, string> = {
  * Manual entry only: there is no field-system or scale feed wired in, so a figure
  * here is exactly as old as the last person who typed it.
  */
-export function FarmingSubmitDataModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function FarmingSubmitDataModal({ open, onClose,
+  initialStep,
+}: {
+  open: boolean;
+  onClose: () => void;
+  /** The step to start on, when a dashboard card opened the submission. */
+  initialStep?: string;
+}) {
   const { cycles, kpis, farmingConfig, farmingReports, submitFarmingReport, saveFarmingDraft } = useDataStore();
   const { user } = useAuth();
   const toast = useToast();
@@ -123,7 +130,7 @@ export function FarmingSubmitDataModal({ open, onClose }: { open: boolean; onClo
   const cycle = useMemo(() => getOpenFarmingCycle(cycles), [cycles]);
   const [report, setReport] = useState<FarmingReport | null>(null);
   const requestClose = useCloseKeepingDraft(report, (draft) => saveFarmingDraft(draft, user?.name ?? "Unknown"), handleClose);
-  const [step, setStep] = useState<Step>("production");
+  const [step, setStep] = useState<Step>((initialStep as Step | undefined) ?? "production");
   const [showReview, setShowReview] = useState(false);
   const [issues, setIssues] = useState<FarmingValidationIssue[]>([]);
   const [nextDateOverride] = useState<string | null>(null);

@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it } from "vitest";
 import { DataStoreProvider, useDataStore, type DataStoreValue } from "../data/DataStoreContext";
 import { ToastProvider } from "../components/common/ToastContext";
+import { AuthProvider, useAuth } from "../auth/AuthContext";
 import { Reports } from "./Reports";
 
 let currentStore: DataStoreValue;
@@ -21,15 +22,27 @@ beforeEach(() => {
   currentStore = undefined as unknown as DataStoreValue;
 });
 
+/** Signed in as an executive, who sees every department. */
+function SignInAsExecutive() {
+  const { login } = useAuth();
+  useEffect(() => {
+    login("u2");
+  }, [login]);
+  return null;
+}
+
 function renderReports() {
   return render(
     <MemoryRouter>
-      <ToastProvider>
-        <DataStoreProvider>
-          <StoreProbe />
-          <Reports />
-        </DataStoreProvider>
-      </ToastProvider>
+      <DataStoreProvider>
+        <AuthProvider>
+          <SignInAsExecutive />
+          <ToastProvider>
+            <StoreProbe />
+            <Reports />
+          </ToastProvider>
+        </AuthProvider>
+      </DataStoreProvider>
     </MemoryRouter>
   );
 }

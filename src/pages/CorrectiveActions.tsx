@@ -1,4 +1,6 @@
 import { useDataStore } from "../data/DataStoreContext";
+import { useAuth } from "../auth/AuthContext";
+import { departmentFilter, visibleDepartments } from "../auth/permissions";
 import { useToast } from "../components/common/ToastContext";
 import { RegisterFilterBar } from "../components/dashboard/RegisterFilterBar";
 import { useRegisterFilter } from "../components/dashboard/useRegisterFilter";
@@ -15,7 +17,14 @@ const statusStyles: Record<ActionStatus, string> = {
 };
 
 export function CorrectiveActions() {
-  const { risks, actions, advanceActionStatus } = useDataStore();
+  const { risks: allRisks, actions: allActions, advanceActionStatus } = useDataStore();
+  const { user } = useAuth();
+  const canSee = departmentFilter(user);
+  const restricted = visibleDepartments(user) !== null;
+  const risks = allRisks.filter((r) => canSee(r.department));
+  // An action belongs to its risk's department.
+  const riskIds = new Set(risks.map((r) => r.id));
+  const actions = restricted ? allActions.filter((a) => riskIds.has(a.riskId)) : allActions;
   const toast = useToast();
   const riskMap = new Map(risks.map((r) => [r.id, r]));
   const registerFilter = useRegisterFilter(actions, {

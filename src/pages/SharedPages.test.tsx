@@ -47,7 +47,7 @@ function withProviders(node: ReactNode, userId?: string) {
 
 describe("submitter names on shared pages", () => {
   it("shows who submitted a cycle in Data/Submissions, including HR", () => {
-    withProviders(<DataSubmissions />);
+    withProviders(<DataSubmissions />, "u2");
     act(() => currentStore.submitCycle("cyc-hr-data-2026-09", "Lindiwe Dlamini"));
 
     expect(screen.getByText("Submitted by")).toBeTruthy();
@@ -85,8 +85,9 @@ describe("Risk Centre department filter", () => {
     expect(screen.getByRole("option", { name: "All departments" })).toBeTruthy();
     expect(screen.queryByText("Absenteeism not tracked (data gap)")).toBeNull();
 
+    // "All departments" means all of hers: another department's risk stays hidden.
     await user.selectOptions(select, "all");
-    expect(screen.getByText("Absenteeism not tracked (data gap)")).toBeTruthy();
+    expect(screen.queryByText("Absenteeism not tracked (data gap)")).toBeNull();
   });
 
   it("leaves other roles on All Departments", () => {

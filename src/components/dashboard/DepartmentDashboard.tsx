@@ -15,6 +15,8 @@ import { DataFreshnessTag } from "../common/DataFreshnessTag";
 
 import { formatTarget, formatValue, getStatus } from "../../data/kpiEngine";
 import { SubmitDataModal } from "./SubmitDataModal";
+import { CardAction } from "../kpi/CardAction";
+import { riskCentreFor, sectionForDashboardKpi } from "../../data/dashboardLinks";
 import { HrSubmitDataModal } from "./HrSubmitDataModal";
 import { FinanceSubmitDataModal } from "./FinanceSubmitDataModal";
 import { OperationsSubmitDataModal } from "./OperationsSubmitDataModal";
@@ -55,6 +57,13 @@ export function DepartmentDashboard({
 }) {
   const { kpis: allKpis, cycles: allCycles, risks: allRisks, actions: allActions } = useDataStore();
   const [modalOpen, setModalOpen] = useState(false);
+  // A new count per opening gives the submission a fresh start on the chosen
+  // step. Saved records live in the data store, so none are lost.
+  const [opening, setOpening] = useState<{ count: number; step?: string }>({ count: 0 });
+  const openSubmission = (step?: string) => {
+    setOpening((previous) => ({ count: previous.count + 1, step }));
+    setModalOpen(true);
+  };
   const HealthSummary = HEALTH_SUMMARIES[department];
   // HR reports through its own six-section cycle rather than the flat KPI form:
   // its KPIs are derived from underlying records, so typing the percentages
@@ -124,6 +133,9 @@ export function DepartmentDashboard({
   const emergingRisks = risks.filter((r) => r.level === "amber");
 
   const spotlightKpi = kpis.find((k) => k.dataAvailable !== false) ?? kpis[0];
+  const departmentName = departmentDisplayName(department);
+  const riskLink = riskCentreFor(department);
+  const spotlightSection = spotlightKpi ? sectionForDashboardKpi(department, spotlightKpi.id) : null;
   const completedActions = deptActions.filter((a) => a.status === "Completed").length;
 
   return (
@@ -140,7 +152,7 @@ export function DepartmentDashboard({
         <div className="flex items-center gap-3">
           <DataFreshnessTag label="Updated today" source="Demo dataset" />
           <button
-            onClick={() => setModalOpen(true)}
+            onClick={() => openSubmission()}
             className="whitespace-nowrap rounded-full bg-ink px-7 py-2 text-sm font-semibold text-butter hover:bg-ink-soft"
           >
             {usesHrSubmission
@@ -238,8 +250,10 @@ export function DepartmentDashboard({
 
           {/* Widget row - health ring / primary KPI trend / risk pulse / actions */}
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-4">
-            <div className="flex flex-col items-center justify-center gap-3 rounded-3xl bg-ink p-6 text-center shadow-sm">
+            <div className="relative flex flex-col items-center justify-center gap-3 rounded-3xl bg-ink p-6 text-center shadow-sm">
+              <CardAction label={`Department Health ${score} out of 100: see ${departmentName} risks`} to={riskLink} />
               <Tooltip
+                wrapperClassName="z-[2]"
                 align="right"
                 label={`Department Health: ${score} out of 100`}
                 content={
@@ -266,11 +280,21 @@ export function DepartmentDashboard({
             </div>
 
             {spotlightKpi && (
-              <div className="card-surface flex flex-col justify-between rounded-3xl border border-ink/10 p-6 shadow-sm">
+              <div className="card-surface relative flex flex-col justify-between rounded-3xl border border-ink/10 p-6 shadow-sm">
+                <CardAction
+                  label={
+                    spotlightSection
+                      ? `Open the register behind the ${spotlightKpi.name} trend`
+                      : `See ${departmentName} risks for ${spotlightKpi.name}`
+                  }
+                  to={spotlightSection ? undefined : riskLink}
+                  onOpen={spotlightSection ? () => openSubmission(spotlightSection) : undefined}
+                />
                 <div className="flex items-start justify-between">
                   <div>
                     <p className="text-sm font-medium text-ink-soft/60">{spotlightKpi.name}</p>
                     <Tooltip
+                      wrapperClassName="z-[2]"
                       align="right"
                       label={`${spotlightKpi.name}: ${formatValue(spotlightKpi)}`}
                       content={
@@ -293,7 +317,7 @@ export function DepartmentDashboard({
                     </Tooltip>
                   </div>
                 </div>
-                <div className="mt-3">
+                <div className="relative z-[2] mt-3">
                   <MiniBarTrend
                     data={spotlightKpi.history.length > 0 ? spotlightKpi.history : [{ period: "-", value: 0 }]}
                     format={(v) => formatValue({ ...spotlightKpi, currentValue: v })}
@@ -302,7 +326,8 @@ export function DepartmentDashboard({
               </div>
             )}
 
-            <div className="rounded-3xl bg-ink p-6 text-white shadow-sm">
+            <div className="relative rounded-3xl bg-ink p-6 text-white shadow-sm">
+              <CardAction label={`Risk Pulse: see ${departmentName} risks`} to={riskLink} />
               <div className="flex items-center justify-between">
                 <p className="text-sm font-semibold">Risk Pulse</p>
                 <span className="text-xs text-white/50">{risks.length} active</span>
@@ -314,6 +339,7 @@ export function DepartmentDashboard({
               </div>
               <div className="mt-4 flex justify-between text-xs text-white/60">
                 <Tooltip
+                  wrapperClassName="z-[2]"
                   align="center"
                   label={`${criticalRisks.length} critical risks`}
                   content={
@@ -326,6 +352,7 @@ export function DepartmentDashboard({
                   <span>{criticalRisks.length} Critical</span>
                 </Tooltip>
                 <Tooltip
+                  wrapperClassName="z-[2]"
                   align="center"
                   label={`${emergingRisks.length} emerging risks`}
                   content={
@@ -338,6 +365,7 @@ export function DepartmentDashboard({
                   <span>{emergingRisks.length} Emerging</span>
                 </Tooltip>
                 <Tooltip
+                  wrapperClassName="z-[2]"
                   align="center"
                   label={`${counts.green} KPIs on target`}
                   content={
@@ -354,10 +382,12 @@ export function DepartmentDashboard({
               </div>
             </div>
 
-            <div className="card-surface flex flex-col justify-between rounded-3xl border border-ink/10 p-6 shadow-sm">
+            <div className="card-surface relative flex flex-col justify-between rounded-3xl border border-ink/10 p-6 shadow-sm">
+              <CardAction label={`Open ${departmentName} corrective actions`} to="/actions" />
               <p className="text-sm font-medium text-ink-soft/60">Corrective Actions</p>
               <div className="mt-2 flex items-baseline gap-2">
                 <Tooltip
+                  wrapperClassName="z-[2]"
                   align="right"
                   label={`${completedActions} of ${deptActions.length || 0} actions completed`}
                   content={
@@ -394,9 +424,20 @@ export function DepartmentDashboard({
       <section>
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-ink-soft/50">Key Performance Indicators</h2>
         <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
-          {kpis.map((k) => (
-            <KpiCard key={k.id} kpi={k} />
-          ))}
+          {kpis.map((k) => {
+            const section = sectionForDashboardKpi(department, k.id);
+            return (
+              <KpiCard
+                key={k.id}
+                kpi={k}
+                action={
+                  section
+                    ? { label: `Open the register behind ${k.name}`, onOpen: () => openSubmission(section) }
+                    : { label: `See ${departmentName} risks for ${k.name}`, to: riskLink }
+                }
+              />
+            );
+          })}
           {kpis.length === 0 && (
             <p className="text-sm text-ink-soft/40">No KPIs configured yet for this department.</p>
           )}
@@ -451,21 +492,21 @@ export function DepartmentDashboard({
           be reachable for a department whose KPIs are derived, or Finance
           figures could be typed straight into the KPIs and bypass the engine. */}
       {usesHrSubmission ? (
-        <HrSubmitDataModal open={modalOpen} onClose={() => setModalOpen(false)} />
+        <HrSubmitDataModal key={opening.count} initialStep={opening.step} open={modalOpen} onClose={() => setModalOpen(false)} />
       ) : usesFinanceSubmission ? (
-        <FinanceSubmitDataModal open={modalOpen} onClose={() => setModalOpen(false)} />
+        <FinanceSubmitDataModal key={opening.count} initialStep={opening.step} open={modalOpen} onClose={() => setModalOpen(false)} />
       ) : usesOperationsSubmission ? (
-        <OperationsSubmitDataModal open={modalOpen} onClose={() => setModalOpen(false)} />
+        <OperationsSubmitDataModal key={opening.count} initialStep={opening.step} open={modalOpen} onClose={() => setModalOpen(false)} />
       ) : usesMarketingSubmission ? (
-        <MarketingSubmitDataModal open={modalOpen} onClose={() => setModalOpen(false)} />
+        <MarketingSubmitDataModal key={opening.count} initialStep={opening.step} open={modalOpen} onClose={() => setModalOpen(false)} />
       ) : usesFarmingSubmission ? (
-        <FarmingSubmitDataModal open={modalOpen} onClose={() => setModalOpen(false)} />
+        <FarmingSubmitDataModal key={opening.count} initialStep={opening.step} open={modalOpen} onClose={() => setModalOpen(false)} />
       ) : usesAlumniSubmission ? (
-        <AlumniSubmitDataModal open={modalOpen} onClose={() => setModalOpen(false)} />
+        <AlumniSubmitDataModal key={opening.count} initialStep={opening.step} open={modalOpen} onClose={() => setModalOpen(false)} />
       ) : usesAcademySubmission ? (
-        <AcademySubmitDataModal open={modalOpen} onClose={() => setModalOpen(false)} />
+        <AcademySubmitDataModal key={opening.count} initialStep={opening.step} open={modalOpen} onClose={() => setModalOpen(false)} />
       ) : usesBdSubmission ? (
-        <BdSubmitDataModal open={modalOpen} onClose={() => setModalOpen(false)} />
+        <BdSubmitDataModal key={opening.count} initialStep={opening.step} open={modalOpen} onClose={() => setModalOpen(false)} />
       ) : (
         <SubmitDataModal department={department} open={modalOpen} onClose={() => setModalOpen(false)} />
       )}

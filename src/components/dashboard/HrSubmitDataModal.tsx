@@ -55,7 +55,14 @@ const stateLabel: Record<HrSectionState, string> = {
  * between sections never loses work. Nothing touches the KPI engine, risks or
  * dashboards until Submit, which runs the full Section 19 chain in one step.
  */
-export function HrSubmitDataModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function HrSubmitDataModal({ open, onClose,
+  initialStep,
+}: {
+  open: boolean;
+  onClose: () => void;
+  /** The step to start on, when a dashboard card opened the submission. */
+  initialStep?: string;
+}) {
   const { kpis, cycles, hrReports, hrConfig, submitHrReport, saveHrDraft } = useDataStore();
   const { user } = useAuth();
 
@@ -78,7 +85,7 @@ export function HrSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
 
   const [report, setReport] = useState<HrReport | null>(null);
   const requestClose = useCloseKeepingDraft(report, (draft) => saveHrDraft(draft, user?.name ?? "Unknown"), handleClose);
-  const [step, setStep] = useState<Step>("attendance");
+  const [step, setStep] = useState<Step>((initialStep as Step | undefined) ?? "attendance");
   const [showReview, setShowReview] = useState(false);
   const [issues, setIssues] = useState<ValidationIssue[]>([]);
   const [done, setDone] = useState<null | { nextDueDate?: string; nextPeriod?: string; warnings: number }>(null);

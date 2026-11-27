@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { NavLink } from "react-router-dom";
 import { useAuth } from "../../auth/AuthContext";
-import { navItemsFor } from "../../auth/permissions";
+import { navItemsFor, departmentFilter } from "../../auth/permissions";
 import { useDataStore } from "../../data/DataStoreContext";
 import buhleWordmark from "../../assets/buhle-wordmark.png";
 import { MobileNavDrawer } from "./MobileNavDrawer";
@@ -75,7 +75,8 @@ export function TopNav() {
 
   if (!user) return null;
   const items = navItemsFor(user);
-  const activeRiskCount = risks.filter((r) => r.status !== "Resolved").length;
+  const canSee = departmentFilter(user);
+  const activeRiskCount = risks.filter((r) => r.status !== "Resolved" && canSee(r.department)).length;
 
   return (
     <div className="flex items-center gap-3 px-4 pt-4 sm:px-6">

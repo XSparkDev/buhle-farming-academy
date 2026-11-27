@@ -104,7 +104,14 @@ const stateLabel: Record<string, string> = {
  * fixed demo analytics snapshot: real Google Analytics will be connected later,
  * and nothing here claims a live feed.
  */
-export function MarketingSubmitDataModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function MarketingSubmitDataModal({ open, onClose,
+  initialStep,
+}: {
+  open: boolean;
+  onClose: () => void;
+  /** The step to start on, when a dashboard card opened the submission. */
+  initialStep?: string;
+}) {
   const { cycles, kpis, marketingConfig, marketingReports, submitMarketingReport, saveMarketingDraft, recordMarketingStatusChanges } = useDataStore();
   const { user } = useAuth();
   const toast = useToast();
@@ -122,7 +129,7 @@ export function MarketingSubmitDataModal({ open, onClose }: { open: boolean; onC
     if (report) recordChanges.current(report, actorName);
   }, [report, actorName]);
   const requestClose = useCloseKeepingDraft(report, (draft) => saveMarketingDraft(draft, user?.name ?? "Unknown"), handleClose);
-  const [step, setStep] = useState<Step>("enquiries");
+  const [step, setStep] = useState<Step>((initialStep as Step | undefined) ?? "enquiries");
   const [showReview, setShowReview] = useState(false);
   const [issues, setIssues] = useState<MarketingValidationIssue[]>([]);
   const [nextDateOverride] = useState<string | null>(null);

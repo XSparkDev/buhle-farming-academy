@@ -118,7 +118,14 @@ function countWarnings(computation: ReturnType<typeof computeFinanceKpis>, kpis:
   }).length;
 }
 
-export function FinanceSubmitDataModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function FinanceSubmitDataModal({ open, onClose,
+  initialStep,
+}: {
+  open: boolean;
+  onClose: () => void;
+  /** The step to start on, when a dashboard card opened the submission. */
+  initialStep?: string;
+}) {
   const { kpis, cycles, financeReports, financeConfig, recordFinanceImport, submitFinanceReport, saveFinanceDraft } =
     useDataStore();
   const { user } = useAuth();
@@ -136,7 +143,7 @@ export function FinanceSubmitDataModal({ open, onClose }: { open: boolean; onClo
 
   const [report, setReport] = useState<FinanceReport | null>(null);
   const requestClose = useCloseKeepingDraft(report, (draft) => saveFinanceDraft(draft, user?.name ?? "Unknown"), handleClose);
-  const [step, setStep] = useState<Step>("revenue");
+  const [step, setStep] = useState<Step>((initialStep as Step | undefined) ?? "revenue");
   const [showReview, setShowReview] = useState(false);
   const [issues, setIssues] = useState<ValidationIssue[]>([]);
   const [done, setDone] = useState<null | { nextDueDate?: string; nextPeriod?: string; warnings: number }>(null);

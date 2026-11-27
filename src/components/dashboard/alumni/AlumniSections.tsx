@@ -1,3 +1,5 @@
+import { RegisterCsvBar } from "../../common/RegisterCsvBar";
+import { alumniCsvSpecs } from "../../../data/alumniCsv";
 import {
   Checkbox,
   Fieldset,
@@ -336,7 +338,18 @@ export function EmploymentSection({
         />
       ) : (
         <>
-          <Fieldset title="What each traced graduate is doing">
+          <Fieldset
+            title="What each traced graduate is doing"
+            aside={
+              <RegisterCsvBar
+                spec={alumniCsvSpecs(config).employment}
+                records={data.records}
+                onImport={(imported, mode) =>
+                  onChange({ ...data, records: mode === "replace" ? imported : [...data.records, ...imported] })
+                }
+              />
+            }
+          >
             <RecordTable
               rows={data.records}
               addLabel="Add a graduate"
@@ -547,7 +560,18 @@ export function BusinessSection({
             is being measured on, not a duplicate of an earlier figure.
           </div>
 
-          <Fieldset title="Businesses started by graduates">
+          <Fieldset
+            title="Businesses started by graduates"
+            aside={
+              <RegisterCsvBar
+                spec={alumniCsvSpecs(config).business}
+                records={data.records}
+                onImport={(imported, mode) =>
+                  onChange({ ...data, records: mode === "replace" ? imported : [...data.records, ...imported] })
+                }
+              />
+            }
+          >
             <RecordTable
               rows={data.records}
               addLabel="Add a business"
@@ -764,7 +788,18 @@ export function FarmSection({
         />
       ) : (
         <>
-          <Fieldset title="Farms run by graduates">
+          <Fieldset
+            title="Farms run by graduates"
+            aside={
+              <RegisterCsvBar
+                spec={alumniCsvSpecs(config).farm}
+                records={data.records}
+                onImport={(imported, mode) =>
+                  onChange({ ...data, records: mode === "replace" ? imported : [...data.records, ...imported] })
+                }
+              />
+            }
+          >
             <div className="mb-2 text-[11px] leading-relaxed text-ink-soft/50">
               One row per crop or per livestock line. A mixed farm is two rows, not one, so the area and the yield
               are not attributed to the wrong thing.
@@ -998,7 +1033,18 @@ export function LoanSection({
             because excluding it would make the book look healthier exactly when the money has gone.
           </div>
 
-          <Fieldset title="Loans to alumni enterprises">
+          <Fieldset
+            title="Loans to alumni enterprises"
+            aside={
+              <RegisterCsvBar
+                spec={alumniCsvSpecs(config).loans}
+                records={data.records}
+                onImport={(imported, mode) =>
+                  onChange({ ...data, records: mode === "replace" ? imported : [...data.records, ...imported] })
+                }
+              />
+            }
+          >
             <RecordTable
               rows={data.records}
               addLabel="Add a loan"
@@ -1238,7 +1284,18 @@ export function ReferralSection({
             what is actually known instead of the referrer&apos;s impatience.
           </div>
 
-          <Fieldset title="Prospective students referred by graduates">
+          <Fieldset
+            title="Prospective students referred by graduates"
+            aside={
+              <RegisterCsvBar
+                spec={alumniCsvSpecs(config).referrals}
+                records={data.records}
+                onImport={(imported, mode) =>
+                  onChange({ ...data, records: mode === "replace" ? imported : [...data.records, ...imported] })
+                }
+              />
+            }
+          >
             <RecordTable
               rows={data.records}
               addLabel="Add a referral"
@@ -1451,7 +1508,18 @@ export function MarketSection({
         />
       ) : (
         <>
-          <Fieldset title="Where graduates sell">
+          <Fieldset
+            title="Where graduates sell"
+            aside={
+              <RegisterCsvBar
+                spec={alumniCsvSpecs(config).markets}
+                records={data.records}
+                onImport={(imported, mode) =>
+                  onChange({ ...data, records: mode === "replace" ? imported : [...data.records, ...imported] })
+                }
+              />
+            }
+          >
             <RecordTable
               rows={data.records}
               addLabel="Add a market"
@@ -1658,7 +1726,18 @@ export function EngagementSection({
             because engagement is counted in the period it happened.
           </div>
 
-          <Fieldset title="What graduates contributed">
+          <Fieldset
+            title="What graduates contributed"
+            aside={
+              <RegisterCsvBar
+                spec={alumniCsvSpecs(config).engagement}
+                records={data.records}
+                onImport={(imported, mode) =>
+                  onChange({ ...data, records: mode === "replace" ? imported : [...data.records, ...imported] })
+                }
+              />
+            }
+          >
             <RecordTable
               rows={data.records}
               addLabel="Add an activity"

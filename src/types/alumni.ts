@@ -99,6 +99,8 @@ export type EmploymentStatus =
 /** One row per traced graduate's employment situation. */
 export interface EmploymentRecord {
   id: string;
+  /** ISO timestamp set when the row is first created. */
+  createdAt?: string;
   /** The graduate this row describes. Referenced by the farm, market and
    *  engagement registers, so a person cannot quietly appear in those without
    *  appearing here. */
@@ -148,6 +150,8 @@ export type BusinessSector =
  *  supposed to appear in. */
 export interface BusinessRecord {
   id: string;
+  /** ISO timestamp set when the row is first created. */
+  createdAt?: string;
   /** Business or trading name. */
   businessName: string;
   graduateId: string;
@@ -200,6 +204,8 @@ export type LivestockCategory = "Cattle" | "Goats" | "Sheep" | "Poultry" | "Pigs
 /** One row per farm a graduate operates, per crop or livestock line. */
 export interface FarmRecord {
   id: string;
+  /** ISO timestamp set when the row is first created. */
+  createdAt?: string;
   graduateId: string;
   /** Crop, or blank for a livestock-only line. */
   crop: CropName | "";
@@ -240,6 +246,8 @@ export type LoanStatus = "Current" | "Arrears" | "Paid off" | "Written off";
  */
 export interface LoanRecord {
   id: string;
+  /** ISO timestamp set when the row is first created. */
+  createdAt?: string;
   /** Our own loan reference. Duplicates are rejected: the same loan counted
    *  twice would understate the arrears balance. */
   loanReference: string;
@@ -293,6 +301,8 @@ export type ReferralOutcome =
 /** One row per person an alumnus referred. */
 export interface ReferralRecord {
   id: string;
+  /** ISO timestamp set when the row is first created. */
+  createdAt?: string;
   /** The alumnus who referred them. */
   referrerName: string;
   /** The person referred. */
@@ -325,6 +335,8 @@ export type SaleFrequency = "Daily" | "Weekly" | "Monthly" | "Seasonal";
 /** One row per market a graduate sells through. */
 export interface MarketRecord {
   id: string;
+  /** ISO timestamp set when the row is first created. */
+  createdAt?: string;
   graduateId: string;
   /** Market, stall or buyer name. */
   marketName: string;
@@ -367,6 +379,8 @@ export type EngagementActivity =
  *  attending an event. */
 export interface EngagementRecord {
   id: string;
+  /** ISO timestamp set when the row is first created. */
+  createdAt?: string;
   graduateId: string;
   activity: EngagementActivity | "";
   /** ISO date the activity happened. */

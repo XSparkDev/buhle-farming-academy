@@ -186,6 +186,7 @@ export const DEFAULT_ALUMNI_CONFIG: AlumniConfig = {
 export function blankEmploymentRecord(): EmploymentRecord {
   return {
     id: "",
+    createdAt: new Date().toISOString(),
     graduateId: "",
     status: "",
     verified: false,
@@ -200,6 +201,7 @@ export function blankEmploymentRecord(): EmploymentRecord {
 export function blankBusinessRecord(): BusinessRecord {
   return {
     id: "",
+    createdAt: new Date().toISOString(),
     businessName: "",
     graduateId: "",
     sector: "",
@@ -215,6 +217,7 @@ export function blankBusinessRecord(): BusinessRecord {
 export function blankFarmRecord(): FarmRecord {
   return {
     id: "",
+    createdAt: new Date().toISOString(),
     graduateId: "",
     crop: "",
     areaHa: null,
@@ -230,6 +233,7 @@ export function blankFarmRecord(): FarmRecord {
 export function blankLoanRecord(): LoanRecord {
   return {
     id: "",
+    createdAt: new Date().toISOString(),
     loanReference: "",
     borrower: "",
     principal: null,
@@ -246,6 +250,7 @@ export function blankLoanRecord(): LoanRecord {
 export function blankReferralRecord(): ReferralRecord {
   return {
     id: "",
+    createdAt: new Date().toISOString(),
     referrerName: "",
     referredPersonName: "",
     programmeReferred: "",
@@ -260,6 +265,7 @@ export function blankReferralRecord(): ReferralRecord {
 export function blankMarketRecord(): MarketRecord {
   return {
     id: "",
+    createdAt: new Date().toISOString(),
     graduateId: "",
     marketName: "",
     marketType: "",
@@ -274,6 +280,7 @@ export function blankMarketRecord(): MarketRecord {
 export function blankEngagementRecord(): EngagementRecord {
   return {
     id: "",
+    createdAt: new Date().toISOString(),
     graduateId: "",
     activity: "",
     activityDate: "",

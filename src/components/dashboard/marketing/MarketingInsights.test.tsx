@@ -74,6 +74,15 @@ describe("enquiry insights", () => {
     expect(screen.getByText("3 days")).toBeTruthy();
   });
 
+  it("can be collapsed and opened again", async () => {
+    const user = userEvent.setup();
+    render(<EnquiryInsights records={records} />);
+    await user.click(screen.getByRole("button", { name: "Collapse Insights" }));
+    expect(screen.queryByRole("img")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Expand Insights" }));
+    expect(screen.getByRole("img", { name: /New: 4/ })).toBeTruthy();
+  });
+
   it("has an empty state", () => {
     render(<EnquiryInsights records={[]} />);
     expect(screen.getByText(/No enquiries yet/)).toBeTruthy();

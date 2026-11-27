@@ -137,6 +137,13 @@ describe("a valid submission", () => {
   });
 });
 
+/** A note is shown, and nothing about it stops the record or the submission. */
+function expectNote(report: ReturnType<typeof validReport>, section: string, message: RegExp) {
+  const result = validate(report);
+  expect(result.notes.some((n) => n.section === section && message.test(n.message))).toBe(true);
+  expect(result.issues.some((i) => message.test(i.message))).toBe(false);
+}
+
 describe("enquiries", () => {
   it("refuses a course of interest outside the approved course list", () => {
     const r = validReport();
@@ -144,11 +151,10 @@ describe("enquiries", () => {
     expect(validate(r).issues.some((i) => /Course of interest/i.test(i.field))).toBe(true);
   });
 
-  it("refuses a conversion recorded on an unverified contact", () => {
+  it("notes a conversion on an unverified contact", () => {
     const r = validReport();
     r.enquiries.records[0].contactVerified = false;
-    const issues = validate(r).issues;
-    expect(issues.some((i) => /Contact verified/i.test(i.field) && i.section === "enquiries")).toBe(true);
+    expectNote(r, "enquiries", /not ticked as verified/);
   });
 
   it("refuses an outcome with no date, because the period it belongs to is unknowable", () => {
@@ -157,11 +163,11 @@ describe("enquiries", () => {
     expect(validate(r).issues.some((i) => /Outcome date/i.test(i.field))).toBe(true);
   });
 
-  it("refuses a closed enquiry with no outcome, which would silently shrink the denominator", () => {
+  it("notes a closed enquiry with no outcome", () => {
     const r = validReport();
     r.enquiries.records[0].outcome = "";
     r.enquiries.records[0].outcomeDate = "";
-    expect(validate(r).issues.some((i) => /Outcome/i.test(i.field))).toBe(true);
+    expectNote(r, "enquiries", /Closed without an outcome/);
   });
 
   it("refuses an outcome recorded before the enquiry arrived", () => {
@@ -177,24 +183,24 @@ describe("enquiries", () => {
     expect(validate(r).issues.some((i) => /not an approved/i.test(i.message))).toBe(true);
   });
 
-  it("refuses an enquiry dated in the future", () => {
+  it("notes an enquiry dated in the future", () => {
     const r = validReport();
     r.enquiries.records[0].dateReceived = "2026-12-01";
-    expect(validate(r).issues.some((i) => /future/i.test(i.message))).toBe(true);
+    expectNote(r, "enquiries", /date received is in the future/);
   });
 });
 
 describe("campaigns", () => {
-  it("refuses a completed campaign with no end date", () => {
+  it("notes a completed campaign with no end date", () => {
     const r = validReport();
     r.campaigns.records[0].endDate = "";
-    expect(validate(r).issues.some((i) => i.section === "campaigns" && /End date/i.test(i.field))).toBe(true);
+    expectNote(r, "campaigns", /no end date/);
   });
 
-  it("refuses spend that exceeds the budget", () => {
+  it("notes spend over budget", () => {
     const r = validReport();
     r.campaigns.records[0].spend = 12000;
-    expect(validate(r).issues.some((i) => /exceeds the budget/i.test(i.message))).toBe(true);
+    expectNote(r, "campaigns", /over budget by/);
   });
 
   it("refuses negative engagement figures", () => {
@@ -203,10 +209,10 @@ describe("campaigns", () => {
     expect(validate(r).issues.some((i) => i.section === "campaigns" && /Likes/i.test(i.field))).toBe(true);
   });
 
-  it("refuses two campaigns with the same name, which makes attribution impossible", () => {
+  it("notes two campaigns with the same name", () => {
     const r = validReport();
     r.campaigns.records.push({ ...r.campaigns.records[0], id: "c2" });
-    expect(validate(r).issues.some((i) => /more than once/i.test(i.message))).toBe(true);
+    expectNote(r, "campaigns", /have this name/);
   });
 
   it("refuses a campaign whose end date precedes its start", () => {
@@ -217,38 +223,36 @@ describe("campaigns", () => {
 });
 
 describe("partnerships", () => {
-  it("refuses a partnership marked Active past its own end date", () => {
+  it("notes a partnership still Active after it ended", () => {
     const r = validReport();
     r.partnerships.records[0].endDate = "2026-06-30";
-    expect(validate(r).issues.some((i) => /the agreement ended/i.test(i.message))).toBe(true);
+    expectNote(r, "partnerships", /Still marked Active/);
   });
 
-  it("refuses a cash contribution with no value recorded", () => {
+  it("notes a cash contribution with no value", () => {
     const r = validReport();
     r.partnerships.records[0].value = null;
-    expect(validate(r).issues.some((i) => /Value/i.test(i.field))).toBe(true);
+    expectNote(r, "partnerships", /no value entered/);
   });
 
-  it("refuses an active partnership with no contact, which nobody can act on", () => {
+  it("notes an active partnership with no contact", () => {
     const r = validReport();
     r.partnerships.records[0].contactPerson = "";
-    expect(validate(r).issues.some((i) => /Contact person/i.test(i.field))).toBe(true);
+    expectNote(r, "partnerships", /no contact person/);
   });
 
-  it("refuses the same partner twice, which inflates the active count", () => {
+  it("notes the same partner listed twice", () => {
     const r = validReport();
     r.partnerships.records.push({ ...r.partnerships.records[0], id: "p2" });
-    expect(validate(r).issues.some((i) => /more than once/i.test(i.message))).toBe(true);
+    expectNote(r, "partnerships", /listed twice/);
   });
 });
 
 describe("website activity", () => {
-  it("refuses more unique visitors than sessions", () => {
+  it("notes more unique visitors than sessions", () => {
     const r = validReport();
     r.website.records[0].uniqueVisitors = 2000;
-    expect(validate(r).issues.some((i) => /unique visitor generates at least one session/i.test(i.message))).toBe(
-      true
-    );
+    expectNote(r, "website", /at least one session/);
   });
 
   it("refuses sessions with no unit of measure left blank", () => {
@@ -257,30 +261,39 @@ describe("website activity", () => {
     expect(validate(r).issues.some((i) => /Sessions/i.test(i.field))).toBe(true);
   });
 
-  it("refuses two rows for the same analytics period", () => {
+  it("notes two rows for the same period", () => {
     const r = validReport();
     r.website.records.push({ ...r.website.records[0], id: "w2" });
-    expect(validate(r).issues.some((i) => /appears more than once/i.test(i.message))).toBe(true);
+    expectNote(r, "website", /listed twice/);
   });
 });
 
 describe("cross-section", () => {
-  it("refuses an enquiry dated outside the reporting period, which would double-count it", () => {
+  it("notes an enquiry from another month", () => {
     const r = validReport();
     r.enquiries.records[0].dateReceived = "2026-08-15";
-    expect(validate(r).issues.some((i) => /outside this reporting period/i.test(i.message))).toBe(true);
+    expectNote(r, "enquiries", /outside September 2026\. Saved, but not counted/);
   });
 
-  it("names site enquiries the enquiry register does not contain", () => {
+  it("notes website enquiries missing from the register", () => {
     const r = validReport();
     r.website.records[0].enquiriesFromSite = 40;
-    expect(validate(r).issues.some((i) => /missing/i.test(i.message))).toBe(true);
+    expectNote(r, "enquiries", /marked Website form/);
   });
 
-  it("names a campaign with spend and no enquiry attributed to it", () => {
+  it("notes a campaign no enquiry mentions", () => {
     const r = validReport();
     r.campaigns.records[0].name = "Untouched Campaign";
-    expect(validate(r).issues.some((i) => /no cost per enquiry can be derived/i.test(i.message))).toBe(true);
+    expectNote(r, "campaigns", /No enquiry mentions this campaign/);
+  });
+});
+
+describe("the reporting month", () => {
+  it("runs to the end of the month, not to the due date", () => {
+    const r = validReport();
+    r.enquiries.records[0].dateReceived = "2026-09-25";
+    r.enquiries.records[0].outcomeDate = "2026-09-26";
+    expect(validate(r).notes.some((n) => /outside September/.test(n.message))).toBe(false);
   });
 });
 

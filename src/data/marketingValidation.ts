@@ -1,3 +1,4 @@
+import { inPeriod } from "./marketingPeriod";
 import {
   MARKETING_SECTION_KEYS,
   MARKETING_SECTION_LABELS,
@@ -40,8 +41,10 @@ import {
  *  - A partnership marked Active with an end date already in the past, which
  *    reads as a live relationship when the paperwork says otherwise.
  *
- *  - A campaign with an end date before its start date, or an enquiry dated
- *    outside the reporting window, either of which double-counts a period.
+ *  - A campaign with an end date before its start date.
+ *
+ * Only missing figures, unusable cell numbers and the like stop a save. Checks
+ * that need judgement, including a row dated outside the month, are notes.
  *
  * Required fields are deliberately limited to what a calculation actually
  * consumes. Requiring a campaign reference that nothing reads would train
@@ -53,16 +56,20 @@ export interface MarketingValidationIssue {
   field: string;
   message: string;
   kind?: "missing" | "inconsistent";
+  /** Worth a look, but it never stops a record being saved or submitted. */
+  severity?: "note";
 }
 
 export interface MarketingSectionValidation {
   state: "complete" | "incomplete" | "not_applicable";
   issues: MarketingValidationIssue[];
+  notes: MarketingValidationIssue[];
 }
 
 export interface MarketingValidationResult {
   valid: boolean;
   issues: MarketingValidationIssue[];
+  notes: MarketingValidationIssue[];
   bySection: Record<MarketingSectionKey, MarketingSectionValidation>;
 }
 
@@ -86,6 +93,15 @@ function missing(section: MarketingSectionKey, field: string): MarketingValidati
 function inconsistent(section: MarketingSectionKey, field: string, message: string): MarketingValidationIssue {
   return { section, field, message, kind: "inconsistent" };
 }
+
+/** A gentle note, named after the record it is about. */
+function note(section: MarketingSectionKey, field: string, message: string): MarketingValidationIssue {
+  return { section, field, message, kind: "inconsistent", severity: "note" };
+}
+
+/** "25 November 2026". */
+const longDate = (date: string) =>
+  new Date(`${date}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
 /**
  * The approved vocabulary has drifted from the record. Named rather than
@@ -144,7 +160,7 @@ function validateEnquiries(report: MarketingReport, options: ValidateMarketingOp
       }
     }
     if (!isBlank(r.email ?? "") && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.email ?? "")) {
-      issues.push(inconsistent("enquiries", `Enquiry ${n} - Email`, "Email address is not valid"));
+      issues.push(note("enquiries", [r.firstName, r.surname].filter(Boolean).join(" ") || `Enquiry ${n}`, "The email address does not look right."));
     }
     if (isBlank(r.channel)) issues.push(missing("enquiries", `Enquiry ${n} - Channel`));
     else if (enquiryChannels.length > 0 && !enquiryChannels.includes(r.channel as EnquiryChannel)) {
@@ -153,7 +169,7 @@ function validateEnquiries(report: MarketingReport, options: ValidateMarketingOp
 
     if (isBlank(r.dateReceived)) issues.push(missing("enquiries", `Enquiry ${n} - Date received`));
     else if (new Date(r.dateReceived).getTime() > today.getTime()) {
-      issues.push(inconsistent("enquiries", `Enquiry ${n} - Date received`, "Date received is in the future"));
+      issues.push(note("enquiries", [r.firstName, r.surname].filter(Boolean).join(" ") || `Enquiry ${n}`, "The date received is in the future."));
     }
 
     if (isBlank(r.programmeInterest)) issues.push(missing("enquiries", `Enquiry ${n} - Programme interest`));
@@ -184,13 +200,7 @@ function validateEnquiries(report: MarketingReport, options: ValidateMarketingOp
     // An enquiry cannot become an enrolment if nobody ever confirmed how to reach
     // the person, so a conversion on an unverified contact is a contradiction.
     if (r.outcome === "Enrolled" && !r.contactVerified) {
-      issues.push(
-        inconsistent(
-          "enquiries",
-          `Enquiry ${n} - Contact verified`,
-          "Marked as enrolled, but the contact details were never verified. An unverified contact cannot be counted as a conversion."
-        )
-      );
+      issues.push(note("enquiries", [r.firstName, r.surname].filter(Boolean).join(" ") || `Enquiry ${n}`, "Enrolled, but the contact details are not ticked as verified."));
     }
 
     // A recorded outcome with no date cannot be placed in a period.
@@ -198,7 +208,7 @@ function validateEnquiries(report: MarketingReport, options: ValidateMarketingOp
       issues.push(missing("enquiries", `Enquiry ${n} - Outcome date`));
     }
     if (!isBlank(r.outcomeDate) && new Date(r.outcomeDate).getTime() > today.getTime()) {
-      issues.push(inconsistent("enquiries", `Enquiry ${n} - Outcome date`, "Outcome date is in the future"));
+      issues.push(note("enquiries", [r.firstName, r.surname].filter(Boolean).join(" ") || `Enquiry ${n}`, "The outcome date is in the future."));
     }
     if (
       r.dateReceived &&
@@ -213,13 +223,7 @@ function validateEnquiries(report: MarketingReport, options: ValidateMarketingOp
     // A closed enquiry with no outcome means the case was dropped rather than
     // resolved. Worth catching: it silently shrinks the denominator.
     if (r.status === "Closed" && isBlank(r.outcome)) {
-      issues.push(
-        inconsistent(
-          "enquiries",
-          `Enquiry ${n} - Outcome`,
-          "The enquiry is marked Closed with no outcome recorded. A closed enquiry needs an outcome, otherwise it vanishes from the conversion rate."
-        )
-      );
+      issues.push(note("enquiries", [r.firstName, r.surname].filter(Boolean).join(" ") || `Enquiry ${n}`, "Closed without an outcome."));
     }
   });
 
@@ -271,33 +275,21 @@ function validateCampaigns(report: MarketingReport, options: ValidateMarketingOp
       issues.push(inconsistent("campaigns", `Campaign ${n} - End date`, "End date is before the start date"));
     }
     if (r.startDate && new Date(r.startDate).getTime() > today.getTime()) {
-      issues.push(inconsistent("campaigns", `Campaign ${n} - Start date`, "Start date is in the future"));
+      issues.push(note("campaigns", r.name || `Campaign ${n}`, "The start date is in the future."));
     }
 
     // "Completed" without an end date cannot be counted as delivered: there is
     // no date to say it was delivered by.
     if (r.status === "Completed" && isBlank(r.endDate)) {
-      issues.push(missing("campaigns", `Campaign ${n} - End date`));
+      issues.push(note("campaigns", r.name || `Campaign ${n}`, "Completed, but there is no end date."));
     }
     // An active campaign has not finished, so recording its spend is a
     // commitment rather than an actual, and the two must not be confused.
     if (r.status === "Active" && isBlank(r.endDate)) {
-      issues.push(
-        inconsistent(
-          "campaigns",
-          `Campaign ${n} - Spend`,
-          "An active campaign with no end date has spend recorded against it. Confirm whether that is actual spend or committed budget, because it changes the cost per enquiry."
-        )
-      );
+      issues.push(note("campaigns", r.name || `Campaign ${n}`, "Active with no end date."));
     }
     if (r.budget !== null && r.spend !== null && r.spend > r.budget) {
-      issues.push(
-        inconsistent(
-          "campaigns",
-          `Campaign ${n} - Spend`,
-          `Spend of ${r.spend.toLocaleString("en-ZA")} exceeds the budget of ${r.budget.toLocaleString("en-ZA")}`
-        )
-      );
+      issues.push(note("campaigns", r.name || `Campaign ${n}`, `Spend is over budget by ${(r.spend - r.budget).toLocaleString("en-ZA")}.`));
     }
   });
 
@@ -308,16 +300,10 @@ function validateCampaigns(report: MarketingReport, options: ValidateMarketingOp
     if (!key) continue;
     names.set(key, (names.get(key) ?? 0) + 1);
   }
-  report.campaigns.records.forEach((r, i) => {
+  report.campaigns.records.forEach((r) => {
     const key = r.name.trim().toLowerCase();
     if (key && (names.get(key) ?? 0) > 1) {
-      issues.push(
-        inconsistent(
-          "campaigns",
-          `Campaign ${i + 1} - Name`,
-          `"${r.name}" appears more than once. Campaigns must be uniquely named, because the enquiry register attributes enquiries to a campaign by name.`
-        )
-      );
+      issues.push(note("campaigns", r.name, "Two campaigns have this name."));
     }
   });
 
@@ -361,31 +347,19 @@ function validatePartnerships(report: MarketingReport, options: ValidateMarketin
     // relationship when the paperwork says otherwise. This is the single most
     // misleading thing a partnership register can contain.
     if (r.status === "Active" && r.endDate && new Date(r.endDate).getTime() < today.getTime()) {
-      issues.push(
-        inconsistent(
-          "partnerships",
-          `Partnership ${n} - Status`,
-          `Marked Active, but the agreement ended on ${r.endDate}. Change the status to Lapsed or renew the end date.`
-        )
-      );
+      issues.push(note("partnerships", r.partner || `Partnership ${n}`, `Still marked Active, but it ended on ${longDate(r.endDate)}.`));
     }
 
     // A cash contribution with no value recorded leaves the partnership value
     // figure quietly understated.
     if ((r.contribution === "Cash" || r.contribution === "Both") && r.value === null) {
-      issues.push(
-        inconsistent(
-          "partnerships",
-          `Partnership ${n} - Value`,
-          "A cash contribution is recorded with no value, so the partnership value total understates what came in."
-        )
-      );
+      issues.push(note("partnerships", r.partner || `Partnership ${n}`, "Cash contribution with no value entered."));
     }
 
     // A live partnership nobody has a contact for is not a partnership anyone
     // can act on.
     if (r.status === "Active" && isBlank(r.contactPerson)) {
-      issues.push(missing("partnerships", `Partnership ${n} - Contact person`));
+      issues.push(note("partnerships", r.partner || `Partnership ${n}`, "Active, with no contact person."));
     }
   });
 
@@ -395,16 +369,10 @@ function validatePartnerships(report: MarketingReport, options: ValidateMarketin
     if (!key) continue;
     partners.set(key, (partners.get(key) ?? 0) + 1);
   }
-  report.partnerships.records.forEach((r, i) => {
+  report.partnerships.records.forEach((r) => {
     const key = r.partner.trim().toLowerCase();
     if (key && (partners.get(key) ?? 0) > 1) {
-      issues.push(
-        inconsistent(
-          "partnerships",
-          `Partnership ${i + 1} - Partner`,
-          `"${r.partner}" appears more than once. One row per partner relationship, otherwise the active count is inflated.`
-        )
-      );
+      issues.push(note("partnerships", r.partner, "This partner is listed twice."));
     }
   });
 
@@ -441,7 +409,7 @@ export function validateWebsite(report: MarketingReport, options: ValidateMarket
       issues.push(inconsistent("website", `Website ${n} - End date`, "End date is before the start date"));
     }
     if (r.endDate && new Date(r.endDate).getTime() > today.getTime()) {
-      issues.push(inconsistent("website", `Website ${n} - End date`, "End date is in the future"));
+      issues.push(note("website", r.period || `Website ${n}`, "The end date is in the future."));
     }
 
     // More unique visitors than sessions is impossible: every unique visitor
@@ -451,13 +419,7 @@ export function validateWebsite(report: MarketingReport, options: ValidateMarket
       typeof r.uniqueVisitors === "number" &&
       r.uniqueVisitors > r.sessions
     ) {
-      issues.push(
-        inconsistent(
-          "website",
-          `Website ${n} - Unique visitors`,
-          `${r.uniqueVisitors} unique visitors from ${r.sessions} sessions. Every unique visitor generates at least one session.`
-        )
-      );
+      issues.push(note("website", r.period || `Website ${n}`, "There are more unique visitors than sessions, and every visitor needs at least one session."));
     }
 
     // More enquiries than conversions is possible and normal, but more site
@@ -469,13 +431,7 @@ export function validateWebsite(report: MarketingReport, options: ValidateMarket
       r.sessions > 0 &&
       r.enquiriesFromSite > r.sessions
     ) {
-      issues.push(
-        inconsistent(
-          "website",
-          `Website ${n} - Enquiries from site`,
-          `${r.enquiriesFromSite} enquiries from ${r.sessions} sessions. More than one enquiry per session is possible, but this is more likely a mismatch between the analytics tool and the enquiry register.`
-        )
-      );
+      issues.push(note("website", r.period || `Website ${n}`, "There are more website enquiries than sessions."));
     }
   });
 
@@ -485,12 +441,10 @@ export function validateWebsite(report: MarketingReport, options: ValidateMarket
     if (!key) continue;
     periods.set(key, (periods.get(key) ?? 0) + 1);
   }
-  report.website.records.forEach((r, i) => {
+  report.website.records.forEach((r) => {
     const key = r.period.trim().toLowerCase();
     if (key && (periods.get(key) ?? 0) > 1) {
-      issues.push(
-        inconsistent("website", `Website ${i + 1} - Period`, `${r.period} appears more than once. One row per analytics period.`)
-      );
+      issues.push(note("website", r.period, "This period is listed twice."));
     }
   });
 
@@ -503,75 +457,43 @@ export function validateWebsite(report: MarketingReport, options: ValidateMarket
 
 function validateCrossSection(report: MarketingReport): MarketingValidationIssue[] {
   const issues: MarketingValidationIssue[] = [];
-  const start = new Date(report.startDate).getTime();
-  const due = new Date(report.dueDate).getTime();
+  const month = report.reportingPeriod;
 
-  /** A date outside the reporting window belongs to another period. Adding it
-   *  here would double-count that month in both. */
-  const outOfWindow = (label: string, section: MarketingSectionKey, field: string, date: string) => {
-    const t = new Date(date).getTime();
-    if (!Number.isFinite(t)) return;
-    if (t < start || t > due) {
-      issues.push(
-        inconsistent(
-          section,
-          `${label} - ${field}`,
-          `${date} falls outside this reporting period (${report.startDate} to ${report.dueDate}). Move it to the period it belongs to, or this period's totals will double-count it.`
-        )
-      );
-    }
+  /** A row from another month is kept, and left out of this month's KPIs. */
+  const outside = (section: MarketingSectionKey, name: string, date: string) => {
+    if (inPeriod(report, date)) return;
+    issues.push(note(section, name, `Dated ${longDate(date)}, outside ${month}. Saved, but not counted in ${month}'s KPIs.`));
   };
 
-  report.enquiries.records.forEach((r, i) => {
-    if (r.dateReceived) outOfWindow(`Enquiry ${i + 1}`, "enquiries", "Date received", r.dateReceived);
-  });
-  report.campaigns.records.forEach((r, i) => {
-    if (r.startDate) outOfWindow(`Campaign ${i + 1}`, "campaigns", "Start date", r.startDate);
-  });
-  report.website.records.forEach((r, i) => {
-    if (r.startDate) outOfWindow(`Website ${i + 1}`, "website", "Start date", r.startDate);
-  });
-  // Partnerships are deliberately NOT window-checked. Enquiries, campaigns,
-  // leads and website periods are flows: a date outside this month belongs to
-  // another month's figures. A partnership is a standing position, so one that
-  // started in January is still correctly reported as active in September, and
-  // rejecting it would push a real, long-running agreement out of the register
-  // it is supposed to appear in. Only the end date is checked, and only for
-  // consistency and for a status that disagrees with it.
+  report.enquiries.records.forEach((r, i) =>
+    outside("enquiries", [r.firstName, r.surname].filter(Boolean).join(" ") || `Enquiry ${i + 1}`, r.dateReceived)
+  );
+  report.campaigns.records.forEach((r, i) => outside("campaigns", r.name || `Campaign ${i + 1}`, r.startDate));
+  report.website.records.forEach((r, i) => outside("website", r.period || `Website ${i + 1}`, r.startDate));
+  // Partnerships are not checked: one that started months ago is still a
+  // current relationship.
 
-  // The website register and the enquiry register describe the same month. If
-  // analytics says the site produced more enquiries than the enquiry register
-  // holds, one of them is wrong and neither figure can be trusted yet.
+  // The website register and the enquiry register describe the same month.
   const siteClaimed = report.website.records.reduce((s, r) => s + (r.enquiriesFromSite ?? 0), 0);
   const registerHolds = report.enquiries.records.filter((r) => r.channel === "Website form").length;
-  if (siteClaimed > 0 && siteClaimed > registerHolds) {
+  if (siteClaimed > registerHolds) {
     issues.push(
-      inconsistent(
+      note(
         "enquiries",
-        "Channel",
-        `The website register records ${siteClaimed} site-raised enquiries, but the enquiry register holds ${registerHolds} with a channel of Website form. ${siteClaimed - registerHolds} of them are missing.`
+        "Website form",
+        `The website figures show ${siteClaimed} enquiries, but this list has ${registerHolds} marked Website form.`
       )
     );
   }
 
-  // Campaign spend with no enquiry attributed to it is not an error, but it is
-  // the thing a marketing review exists to find, so it is surfaced rather than
-  // left to a total nobody interrogates.
   const enquiryText = report.enquiries.records.map((r) => `${r.notes} ${r.programmeInterest}`.toLowerCase());
-  report.campaigns.records.forEach((r, i) => {
+  report.campaigns.records.forEach((r) => {
     if (r.spend === null || r.spend <= 0) return;
     const needle = r.name.trim().toLowerCase();
-    if (!needle) return;
-    const attributed = enquiryText.filter((t) => t.includes(needle)).length;
-    if (attributed === 0 && enquiryText.length > 0) {
-      issues.push(
-        inconsistent(
-          "campaigns",
-          `Campaign ${i + 1} - Name`,
-          `Spend of ${r.spend.toLocaleString("en-ZA")} is recorded against "${r.name}", but no enquiry names it, so no cost per enquiry can be derived. Reference the campaign in the enquiry notes, or record the reason it produced no enquiries.`
-        )
-      );
-    }
+    if (!needle || enquiryText.length === 0 || enquiryText.some((t) => t.includes(needle))) return;
+    issues.push(
+      note("campaigns", r.name, "No enquiry mentions this campaign yet, so it has no cost per enquiry. Add its name to an enquiry's notes.")
+    );
   });
 
   return issues;
@@ -608,25 +530,24 @@ export function validateMarketingReport(
   report: MarketingReport,
   options: ValidateMarketingOptions
 ): MarketingValidationResult {
-  const bySection = {} as Record<MarketingSectionKey, MarketingSectionValidation>;
+  const found = [
+    ...MARKETING_SECTION_KEYS.flatMap((key) => SECTION_VALIDATORS[key](report, options)),
+    ...validateCrossSection(report),
+  ];
 
-  MARKETING_SECTION_KEYS.forEach((key) => {
-    const issues = SECTION_VALIDATORS[key](report, options);
+  const bySection = {} as Record<MarketingSectionKey, MarketingSectionValidation>;
+  for (const key of MARKETING_SECTION_KEYS) {
+    const mine = found.filter((issue) => issue.section === key);
+    const issues = mine.filter((issue) => issue.severity !== "note");
     bySection[key] = {
       state: issues.length > 0 ? "incomplete" : isNotApplicable(report, key) ? "not_applicable" : "complete",
       issues,
+      notes: mine.filter((issue) => issue.severity === "note"),
     };
-  });
-
-  // Cross-section issues are attributed to the section they concern, so the
-  // progress strip reflects them too.
-  for (const issue of validateCrossSection(report)) {
-    bySection[issue.section].issues.push(issue);
-    if (bySection[issue.section].state === "complete") bySection[issue.section].state = "incomplete";
   }
 
   const issues = Object.values(bySection).flatMap((s) => s.issues);
-  return { valid: issues.length === 0, issues, bySection };
+  return { valid: issues.length === 0, issues, notes: Object.values(bySection).flatMap((s) => s.notes), bySection };
 }
 
 /** Issues grouped by section, for the refusal panel. */

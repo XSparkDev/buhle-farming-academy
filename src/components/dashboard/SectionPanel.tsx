@@ -13,7 +13,7 @@ export interface PanelItem {
 
 /**
  * The top of a submission section: the figures calculated from the working
- * draft, the written summary, then the department's Early Warning preview.
+ * draft, the department's Early Warning preview, then the written summary.
  *
  * It returns siblings rather than one wrapper on purpose: a floating preview
  * sticks only within its parent, so its parent has to be the whole section.
@@ -27,7 +27,7 @@ export function SectionPanel({
 }: {
   /** Graphics that belong straight under the figures. */
   insights?: ReactNode;
-  /** The section's written summary, below the figures and any insights. */
+  /** The section's written summary, below the Early Warning preview. */
   summary?: ReactNode;
   /** The section's derived readouts. */
   figures?: ReactNode;
@@ -58,8 +58,8 @@ export function SectionPanel({
         </div>
       ) : null}
       {insights}
-      {summary}
       {preview && items.some((item) => item.kpi) ? <FloatablePreview>{preview(items)}</FloatablePreview> : null}
+      {summary}
       {controls}
     </>
   );

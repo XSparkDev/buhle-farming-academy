@@ -2,6 +2,7 @@ import { Suspense, lazy } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "./auth/AuthContext";
 import { DataStoreProvider } from "./data/DataStoreContext";
+import { createDemoMarketingDraft } from "./data/marketingDemo";
 import { ToastProvider } from "./components/common/ToastContext";
 import { userCanAccess, userHomePath } from "./auth/permissions";
 import { AppShell } from "./components/layout/AppShell";
@@ -94,10 +95,12 @@ function AppRoutes() {
   );
 }
 
+const SAMPLE_MARKETING = [createDemoMarketingDraft()];
+
 export default function App() {
   return (
     <ToastProvider>
-      <DataStoreProvider>
+      <DataStoreProvider initialMarketingReports={SAMPLE_MARKETING}>
         <AuthProvider>
           <AppRoutes />
         </AuthProvider>

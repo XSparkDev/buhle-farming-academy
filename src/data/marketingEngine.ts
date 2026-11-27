@@ -1,3 +1,4 @@
+import { withinPeriod } from "./marketingPeriod";
 import { getStatusForValue } from "./kpiEngine";
 import {
   MARKETING_KPI_IDS,
@@ -445,10 +446,12 @@ export function computeMarketingKpis(
   kpis: { id: string; name: string }[],
   _config: MarketingConfig
 ): MarketingComputation {
-  const enquiries = summariseEnquiries(report);
-  const campaigns = summariseCampaigns(report);
-  const partnerships = summarisePartnerships(report);
-  const website = summariseWebsite(report);
+  // Rows from another month stay in the register but are not counted here.
+  const month = withinPeriod(report);
+  const enquiries = summariseEnquiries(month);
+  const campaigns = summariseCampaigns(month);
+  const partnerships = summarisePartnerships(month);
+  const website = summariseWebsite(month);
 
   const values: Record<string, number | null> = {
     [MARKETING_KPI_IDS.enquiries]: enquiries?.totalExcludingDuplicates ?? null,

@@ -1,3 +1,4 @@
+import { createBlankMarketingReport } from "../../data/marketingSeed";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
@@ -73,11 +74,17 @@ describe("small data source tag", () => {
 });
 
 function renderWebsite(records: ReturnType<typeof blankWebsiteActivityRecord>[] = []) {
-  const report = {
-    website: { records, notApplicable: false, commentary: "" },
-    enquiries: { records: [] },
-    dataSource: { kind: "Analytics Import" },
+  const blank = createBlankMarketingReport({
+    cycleId: "c",
     reportingPeriod: "2026-09",
+    frequency: DEFAULT_MARKETING_CONFIG.reportingFrequency,
+    startDate: "2026-09-01",
+    dueDate: "2026-09-20",
+  });
+  const report = {
+    ...blank,
+    website: { records, notApplicable: false, commentary: "" },
+    dataSource: { kind: "Analytics Import" as const },
   };
   return renderWithProviders(
     <WebsiteSection

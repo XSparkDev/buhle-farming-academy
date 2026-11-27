@@ -65,7 +65,13 @@ export function useRegisterEditor<T extends { id: string }>({
   validate,
   commit,
   dropRow,
+  tidy,
+  onFixed,
 }: {
+  /** Corrects obvious slips before the draft is checked and saved. */
+  tidy?: (draft: T) => { record: T; fixes: string[] };
+  /** Told what tidy changed, once the record has saved. */
+  onFixed?: (fixes: string[]) => void;
   /** The register's key in the submission's draft store, when it uses one. */
   draftKey?: string;
   edit: RecordEditState<T> | null;
@@ -124,12 +130,16 @@ export function useRegisterEditor<T extends { id: string }>({
 
   function saveEdit(): boolean {
     if (!edit) return false;
-    const issues = validate(edit.draft);
+    const { record, fixes } = tidy ? tidy(edit.draft) : { record: edit.draft, fixes: [] };
+    // The form shows any correction even when something else is still missing.
+    if (fixes.length > 0) setEdit({ ...edit, draft: record });
+    const issues = validate(record);
     if (issues.length > 0) {
       setErrors(issues);
       return false;
     }
-    commit(edit.id, { ...edit.draft, updatedAt: new Date().toISOString() } as T);
+    commit(edit.id, { ...record, updatedAt: new Date().toISOString() } as T);
+    if (fixes.length > 0) onFixed?.(fixes);
     setExpanded((prev) => prev.filter((id) => id !== edit.id));
     setEdit(null);
     setErrors([]);

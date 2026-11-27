@@ -65,13 +65,13 @@ describe("submission section panel", () => {
     cleanup();
   });
 
-  it("orders each section: figures, summary, preview, then the record list last", () => {
+  it("orders each section: figures, preview, summary, then the record list last", () => {
     renderModal(BdSubmitDataModal);
 
     const order = [
       screen.getByTestId("section-panel"),
-      screen.getByTestId("editable-summary"),
       screen.getByTestId("early-warning"),
+      screen.getByTestId("editable-summary"),
       screen.getByText("Lead register"),
     ];
     const follows = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
@@ -148,15 +148,15 @@ describe("a new block", () => {
 });
 
 describe("Early Warning preview", () => {
-  it("sits below the figures and summary, and floats only when switched on", async () => {
+  it("sits below the figures, above the summary, and floats only when switched on", async () => {
     const user = userEvent.setup();
     renderModal(BdSubmitDataModal);
 
     const figures = screen.getByTestId("section-panel");
     const preview = screen.getByTestId("early-warning");
     const summary = screen.getByTestId("editable-summary");
-    expect(figures.nextElementSibling).toBe(summary);
-    expect(summary.nextElementSibling).toBe(preview);
+    expect(figures.nextElementSibling).toBe(preview);
+    expect(preview.nextElementSibling).toBe(summary);
     expect(preview.textContent).toMatch(/Early Warning preview/);
     expect(preview.className).not.toMatch(/sticky/);
 

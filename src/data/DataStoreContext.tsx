@@ -526,7 +526,14 @@ function bdStatusAudit(prev: AuditEntry[], report: BdReport, actor: string): Aud
   return next;
 }
 
-export function DataStoreProvider({ children }: { children: ReactNode }) {
+export function DataStoreProvider({
+  children,
+  initialMarketingReports = [],
+}: {
+  children: ReactNode;
+  /** Sample drafts the app opens with. Tests start with none. */
+  initialMarketingReports?: MarketingReport[];
+}) {
   const [trackedProjects, setTrackedProjects] = useState<TrackedProject[]>(DEFAULT_TRACKED_PROJECTS);
   const [hrConfig, setHrConfig] = useState<HrConfig>(DEFAULT_HR_CONFIG);
   const [financeConfig, setFinanceConfig] = useState<FinanceConfig>(DEFAULT_FINANCE_CONFIG);
@@ -590,7 +597,7 @@ export function DataStoreProvider({ children }: { children: ReactNode }) {
   const [financeReports, setFinanceReports] = useState<FinanceReport[]>([]);
   const [operationsReports, setOperationsReports] = useState<OperationsReport[]>([]);
   const [farmingReports, setFarmingReports] = useState<FarmingReport[]>([]);
-  const [marketingReports, setMarketingReports] = useState<MarketingReport[]>([]);
+  const [marketingReports, setMarketingReports] = useState<MarketingReport[]>(initialMarketingReports);
   const [alumniReports, setAlumniReports] = useState<AlumniReport[]>([]);
   // Seeded with a demo draft for the open Academy cycle, so the submission
   // opens with sample rows. A draft never counts towards the KPIs.

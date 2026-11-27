@@ -1,3 +1,6 @@
+import { useToast } from "../../common/ToastContext";
+import { SectionNotes } from "./SectionNotes";
+import { tidyCampaign, tidyEnquiry, tidyPartnership } from "../../../data/marketingTidy";
 import { EditableSummary } from "../EditableSummary";
 import { useSectionChange } from "../useSectionChange";
 import { FilteredTable } from "../FilteredTable";
@@ -275,7 +278,10 @@ export function EnquirySection({
     fields: filterFields,
   });
 
+  const toast = useToast();
   const editor = useRegisterEditor<EnquiryRecord>({
+    tidy: tidyEnquiry,
+    onFixed: (fixes) => toast.success(`Fixed for you: ${fixes.join(" ")}`),
     edit,
     setEdit,
     editRef,
@@ -392,6 +398,8 @@ export function EnquirySection({
 />
 
 {sectionControls}
+
+<SectionNotes notes={validateMarketingReport(report, { config }).bySection.enquiries.notes} />
 
 {summary && summary.outcomesRecorded === 0 && (
             <NoDataNote
@@ -562,7 +570,10 @@ export function CampaignSection({
     dateKey: "startDate",
     fields: filterFields,
   });
+  const toast = useToast();
   const editor = useRegisterEditor<CampaignRecord>({
+    tidy: tidyCampaign,
+    onFixed: (fixes) => toast.success(`Fixed for you: ${fixes.join(" ")}`),
     edit,
     setEdit,
     editRef,
@@ -705,6 +716,8 @@ export function CampaignSection({
 />
 
 {sectionControls}
+
+<SectionNotes notes={validateMarketingReport(report, { config }).bySection.campaigns.notes} />
 
 <Fieldset
             title="Campaign register (typed)"
@@ -874,7 +887,10 @@ export function PartnershipSection({
     dateKey: "startDate",
   });
 
+  const toast = useToast();
   const editor = useRegisterEditor<PartnershipRecord>({
+    tidy: tidyPartnership,
+    onFixed: (fixes) => toast.success(`Fixed for you: ${fixes.join(" ")}`),
     edit,
     setEdit,
     editRef,
@@ -967,6 +983,8 @@ export function PartnershipSection({
 />
 
 {sectionControls}
+
+<SectionNotes notes={validateMarketingReport(report, { config }).bySection.partnerships.notes} />
 
 {summary && summary.expired.length > 0 && (
             <div className="rounded-xl bg-amber-50 px-3 py-2">
@@ -1177,6 +1195,8 @@ export function WebsiteSection({
 />
 
 {sectionControls}
+
+<SectionNotes notes={validateMarketingReport(report, { config }).bySection.website.notes} />
 
 {summary && (summary.unmatchedSiteEnquiries ?? 0) > 0 && (
             <NoDataNote

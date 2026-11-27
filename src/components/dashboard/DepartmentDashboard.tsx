@@ -12,6 +12,9 @@ import { TipRow, Tooltip } from "../common/Tooltip";
 import type { ReactNode } from "react";
 import { MiniBarTrend } from "../kpi/MiniBarTrend";
 import { DataFreshnessTag } from "../common/DataFreshnessTag";
+import { AccordionGroup } from "../common/Accordion";
+import { ReadoutStrip } from "./ReadoutStrip";
+import { BarList, ProgressBar } from "../kpi/Infographics";
 import { formatTarget, formatValue, getStatus } from "../../data/kpiEngine";
 import { SubmitDataModal } from "./SubmitDataModal";
 import { HrSubmitDataModal } from "./HrSubmitDataModal";
@@ -179,6 +182,111 @@ export function DepartmentDashboard({
 
       {total > 0 && (
         <>
+          {department === "Marketing" && (
+            <AccordionGroup
+              defaultOpen="kpi"
+              items={[
+                {
+                  id: "kpi",
+                  title: "KPI status",
+                  summary: `${counts.red} critical · ${counts.amber} emerging · ${counts.green} on target`,
+                  detail: (
+                    <div className="flex flex-col gap-3">
+                      <ReadoutStrip
+                        chips={[
+                          { label: "Reporting", value: `${reportingTotal}/${total}` },
+                          { label: "Not submitted", value: counts.no_data },
+                          { label: "No threshold", value: counts.threshold_unset },
+                          { label: "Active risks", value: criticalRisks.length + emergingRisks.length },
+                        ]}
+                      />
+                      <div className="flex flex-col gap-1 text-xs text-ink-soft/70">
+                        <TipRow label="Critical" value={counts.red} />
+                        <TipRow label="Emerging" value={counts.amber} />
+                        <TipRow label="On target" value={counts.green} />
+                      </div>
+                    </div>
+                  ),
+                },
+                {
+                  id: "health",
+                  title: "Department Health",
+                  summary: `${score} / 100`,
+                  detail: (
+                    <div className="flex flex-col gap-3">
+                      <ProgressBar value={score} target={100} label="Health score" />
+                      <div className="flex flex-col gap-1 text-xs text-ink-soft/70">
+                        <TipRow label="Scored KPIs" value={reportingTotal} />
+                        <TipRow label="On target / Emerging / Critical" value={`${counts.green} / ${counts.amber} / ${counts.red}`} />
+                        <span className="mt-1 opacity-70">Weighted 100 / 55 / 10 over KPIs that carry a verdict.</span>
+                      </div>
+                    </div>
+                  ),
+                },
+                {
+                  id: "headline",
+                  title: spotlightKpi?.name ?? "Headline KPI",
+                  summary: spotlightKpi ? formatValue(spotlightKpi) : "-",
+                  detail: spotlightKpi ? (
+                    <div className="flex flex-col gap-3">
+                      <ReadoutStrip
+                        chips={[
+                          { label: "Exact", value: formatValue(spotlightKpi) },
+                          {
+                            label: "Previous",
+                            value: formatValue({ ...spotlightKpi, currentValue: spotlightKpi.previousValue }),
+                          },
+                          { label: "Target", value: formatTarget(spotlightKpi) },
+                        ]}
+                      />
+                      <table className="w-full text-left text-xs">
+                        <thead className="border-b border-ink/10 text-ink-soft/50">
+                          <tr><th className="py-1">Period</th><th className="py-1">Value</th></tr>
+                        </thead>
+                        <tbody>
+                          {spotlightKpi.history.map((h) => (
+                            <tr key={h.period} className="border-b border-ink/5">
+                              <td className="py-1">{h.period}</td><td className="py-1">{formatValue({ ...spotlightKpi, currentValue: h.value })}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : <p className="text-xs text-ink-soft/50">No headline KPI available.</p>,
+                },
+                {
+                  id: "risks",
+                  title: "Risk Pulse",
+                  summary: `${criticalRisks.length} critical · ${emergingRisks.length} emerging`,
+                  detail: (
+                    <BarList
+                      title="Open risks and on-target KPIs"
+                      items={[
+                        { label: "Critical", value: criticalRisks.length },
+                        { label: "Emerging", value: emergingRisks.length },
+                        { label: "On target", value: counts.green },
+                      ]}
+                    />
+                  ),
+                },
+                {
+                  id: "actions",
+                  title: "Corrective Actions",
+                  summary: `${completedActions} / ${deptActions.length} completed`,
+                  detail: (
+                    <div className="flex flex-col gap-2 text-xs text-ink-soft/70">
+                      <TipRow label="Completed" value={completedActions} />
+                      <TipRow label="Overdue" value={deptActions.filter((a) => a.status === "Overdue").length} />
+                      <TipRow label="Total" value={deptActions.length} />
+                      <Link to="/actions" className="font-semibold text-ink hover:underline">Open Corrective Actions →</Link>
+                    </div>
+                  ),
+                },
+              ]}
+            />
+          )}
+          {department !== "Marketing" && (
+          <>
           <h2 className="-mb-2 text-xs font-semibold uppercase tracking-wide text-ink-soft/50">
             Business Performance <span className="normal-case text-ink-soft/40">- is what was submitted actually on target?</span>
           </h2>
@@ -369,6 +477,8 @@ export function DepartmentDashboard({
               </Link>
             </div>
           </div>
+          </>
+          )}
         </>
       )}
 

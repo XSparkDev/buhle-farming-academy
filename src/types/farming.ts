@@ -92,6 +92,8 @@ export interface FarmingSectionEnvelope {
  */
 export interface ProductionRecord {
   id: string;
+  /** ISO timestamp set when the row is first created. */
+  createdAt?: string;
   /** Configured crop or enterprise. */
   crop: string;
   /** Configured production area/plot reference. */
@@ -134,6 +136,8 @@ export type LivestockCategory = "Cattle" | "Chickens" | "Goats" | "Sheep" | "Pig
  */
 export interface LivestockRecord {
   id: string;
+  /** ISO timestamp set when the row is first created. */
+  createdAt?: string;
   /** Configured species group. */
   category: LivestockCategory | "";
   /** Breed within the category. */
@@ -181,6 +185,8 @@ export type MortalityCause =
  */
 export interface MortalityRecord {
   id: string;
+  /** ISO timestamp set when the row is first created. */
+  createdAt?: string;
   category: LivestockCategory | "";
   /** ISO date the death was found or confirmed. */
   date: string;
@@ -209,6 +215,8 @@ export interface FarmingMortalityData extends FarmingSectionEnvelope {
 
 export interface DiseaseRecord {
   id: string;
+  /** ISO timestamp set when the row is first created. */
+  createdAt?: string;
   category: LivestockCategory | "";
   /** ISO date the case was first seen. */
   onsetDate: string;
@@ -251,6 +259,8 @@ export type WaterSource = "Borehole" | "Dam / reservoir" | "River" | "Municipal"
  */
 export interface WaterRecord {
   id: string;
+  /** ISO timestamp set when the row is first created. */
+  createdAt?: string;
   source: WaterSource | "";
   /** ISO reading date. */
   readingDate: string;
@@ -287,6 +297,8 @@ export interface FarmingWaterData extends FarmingSectionEnvelope {
  */
 export interface SalesRecord {
   id: string;
+  /** ISO timestamp set when the row is first created. */
+  createdAt?: string;
   /** ISO sale date. */
   saleDate: string;
   /** What was sold: a crop, eggs, livestock, produce. */
@@ -333,6 +345,8 @@ export type FarmingCostCategory =
  */
 export interface CostRecord {
   id: string;
+  /** ISO timestamp set when the row is first created. */
+  createdAt?: string;
   /** ISO date the cost was incurred. */
   date: string;
   category: FarmingCostCategory | "";

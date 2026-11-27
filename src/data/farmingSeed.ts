@@ -116,6 +116,7 @@ export const DEFAULT_FARMING_CONFIG: FarmingConfig = {
 export function blankProductionRecord(): ProductionRecord {
   return {
     id: newId("prd"),
+    createdAt: new Date().toISOString(),
     crop: "",
     plot: "",
     areaHa: null,
@@ -132,6 +133,7 @@ export function blankProductionRecord(): ProductionRecord {
 export function blankLivestockRecord(): LivestockRecord {
   return {
     id: newId("lsv"),
+    createdAt: new Date().toISOString(),
     category: "",
     breed: "",
     countDate: "",
@@ -147,6 +149,7 @@ export function blankLivestockRecord(): LivestockRecord {
 export function blankMortalityRecord(): MortalityRecord {
   return {
     id: newId("mrt"),
+    createdAt: new Date().toISOString(),
     category: "",
     date: "",
     headCount: null,
@@ -163,6 +166,7 @@ export function blankMortalityRecord(): MortalityRecord {
 export function blankDiseaseRecord(): DiseaseRecord {
   return {
     id: newId("dsz"),
+    createdAt: new Date().toISOString(),
     category: "",
     onsetDate: "",
     disease: "",
@@ -180,6 +184,7 @@ export function blankDiseaseRecord(): DiseaseRecord {
 export function blankWaterRecord(): WaterRecord {
   return {
     id: newId("wtr"),
+    createdAt: new Date().toISOString(),
     source: "",
     readingDate: "",
     volumeUsed: null,
@@ -195,6 +200,7 @@ export function blankWaterRecord(): WaterRecord {
 export function blankSalesRecord(): SalesRecord {
   return {
     id: newId("sal"),
+    createdAt: new Date().toISOString(),
     saleDate: "",
     product: "",
     channel: "",
@@ -210,6 +216,7 @@ export function blankSalesRecord(): SalesRecord {
 export function blankCostRecord(): CostRecord {
   return {
     id: newId("cst"),
+    createdAt: new Date().toISOString(),
     date: "",
     category: "",
     costCentre: "",

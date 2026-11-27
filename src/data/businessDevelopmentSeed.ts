@@ -84,6 +84,13 @@ export const DEFAULT_CONTACT_CHANNELS = ["Email", "Phone call", "WhatsApp", "Mee
 
 export const DEFAULT_REPORT_FREQUENCIES = ["Monthly", "Quarterly", "Six-monthly", "Annually"] as const;
 
+export const DEFAULT_REPORT_TYPES = [
+  "Progress report",
+  "Financial report",
+  "Narrative report",
+  "Close-out report",
+] as const;
+
 export const DEFAULT_MIN_CONTACTS_PER_QUARTER = 4;
 
 export const DEFAULT_AWAITING_FUNDING_MAX_DAYS = 180;
@@ -103,6 +110,7 @@ export const DEFAULT_BD_CONFIG: BdConfig = {
   nextActions: [...DEFAULT_NEXT_ACTIONS],
   contactChannels: [...DEFAULT_CONTACT_CHANNELS],
   reportFrequencies: [...DEFAULT_REPORT_FREQUENCIES],
+  reportTypes: [...DEFAULT_REPORT_TYPES],
   minContactsPerQuarter: DEFAULT_MIN_CONTACTS_PER_QUARTER,
   awaitingFundingMaxDays: DEFAULT_AWAITING_FUNDING_MAX_DAYS,
 };

@@ -1443,6 +1443,16 @@ export function Administration() {
             onAdd={() => updateBdConfig({ reportFrequencies: [...bdConfig.reportFrequencies, "New frequency"] })}
             onRemove={(index) => updateBdConfig({ reportFrequencies: bdConfig.reportFrequencies.filter((_, i) => i !== index) })}
           />
+          <CategoryList
+            title="Report types"
+            description="Report types available when generating a project's reporting schedule."
+            items={bdConfig.reportTypes.map((label) => ({ label }))}
+            onRename={(index, label) =>
+              updateBdConfig({ reportTypes: bdConfig.reportTypes.map((c, i) => (i === index ? label : c)) })
+            }
+            onAdd={() => updateBdConfig({ reportTypes: [...bdConfig.reportTypes, "New report type"] })}
+            onRemove={(index) => updateBdConfig({ reportTypes: bdConfig.reportTypes.filter((_, i) => i !== index) })}
+          />
         </div>
       </section>
 

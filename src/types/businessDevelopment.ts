@@ -72,6 +72,14 @@ export interface Lead {
   notes?: string;
 }
 
+export interface ProjectReportRowData {
+  id: string;
+  reportType: string;
+  dueDate: string;
+  submittedDate?: string;
+  onTime?: boolean;
+}
+
 export interface Opportunity {
   id: string;
   createdAt?: string;
@@ -106,11 +114,15 @@ export interface Opportunity {
   sourceLeadId?: string;
   /** Set when this project was carried forward from a won proposal. */
   proposalId?: string;
-  /** Reporting schedule for this project. Submissions are nested under due dates. */
+  /** Reporting schedule for this project. Old drafts keep dueDates/submissions;
+   *  new drafts use one report row per report, including its type and state. */
   reporting?: {
     frequency: string;
     dueDates: string[];
     submissions: { dueDate: string; submittedDate?: string; onTime?: boolean }[];
+    rows?: ProjectReportRowData[];
+    firstDueDate?: string;
+    endDate?: string;
   };
   /** Contact log for this project, used to measure whether it is being worked. */
   contacts?: { date: string; channel: string; note?: string }[];
@@ -230,6 +242,8 @@ export interface BdConfig {
   contactChannels: string[];
   /** Reporting cadences available on a project's reporting schedule. */
   reportFrequencies: string[];
+  /** Types of report that can be scheduled for a project. */
+  reportTypes: string[];
   /** Minimum contacts in the last 90 days before a project counts as below contact. */
   minContactsPerQuarter: number;
   /** Days in Awaiting funding before a project raises an Early Warning. */

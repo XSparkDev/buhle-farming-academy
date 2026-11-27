@@ -690,6 +690,8 @@ export function OpportunitySection({
                             source.reporting ?? { frequency: config.reportFrequencies[0] ?? "Monthly", dueDates: [], submissions: [] }
                           }
                           frequencies={config.reportFrequencies}
+                          reportTypes={config.reportTypes}
+                          closeOutDate={source.closeOutDate}
                           onChange={(reporting) => patchDraft({ reporting })}
                         />
                       </div>

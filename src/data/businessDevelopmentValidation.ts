@@ -162,6 +162,14 @@ function validateOpportunities(report: BdReport, options: ValidateBdOptions): Bd
           issues.push(missing("opportunities", `${n} - Report submission ${i + 1} due date`));
         }
       });
+      (r.reporting.rows ?? []).forEach((row, i) => {
+        if (isBlank(row.reportType)) issues.push(missing("opportunities", `${n} - Report ${i + 1} type`));
+        else if (!config.reportTypes.includes(row.reportType)) {
+          issues.push(
+            notApproved("opportunities", `${n} - Report ${i + 1} type`, row.reportType, "report type")
+          );
+        }
+      });
     }
 
     (r.contacts ?? []).forEach((contact, i) => {

@@ -162,6 +162,26 @@ const REPORTS_PER_YEAR: Record<string, number> = {
   Annually: 1,
 };
 
+/** Old drafts store dueDates plus submissions; newer drafts store one row per
+ *  report. Both shapes read through this helper so nothing has to be migrated
+ *  on load and old demo drafts keep working. */
+export function reportRowsFor(
+  reporting: Opportunity["reporting"]
+): { id: string; reportType: string; dueDate: string; submittedDate?: string; onTime?: boolean }[] {
+  if (!reporting) return [];
+  if (reporting.rows?.length) return reporting.rows;
+  return reporting.dueDates.map((dueDate, index) => {
+    const submission = reporting.submissions.find((s) => s.dueDate === dueDate && Boolean(s.submittedDate));
+    return {
+      id: `legacy-${index}`,
+      reportType: "Progress report",
+      dueDate,
+      submittedDate: submission?.submittedDate,
+      onTime: submission?.onTime,
+    };
+  });
+}
+
 /** Due dates in the past with no actual submission date recorded. */
 export interface ProjectReportRow {
   project: string;
@@ -181,10 +201,10 @@ export function projectReportRows(projects: Opportunity[], today: Date = new Dat
   for (const project of projects) {
     const reporting = project.reporting;
     if (!reporting) continue;
-    for (const dueDate of reporting.dueDates) {
+    for (const row of reportRowsFor(reporting)) {
+      const dueDate = row.dueDate;
       if (!dueDate) continue;
-      const submission = reporting.submissions.find((s) => s.dueDate === dueDate && Boolean(s.submittedDate));
-      const submittedDate = submission?.submittedDate ?? null;
+      const submittedDate = row.submittedDate ?? null;
       const status: ProjectReportRow["status"] = submittedDate
         ? submittedDate <= dueDate
           ? "On time"
@@ -206,11 +226,9 @@ export function projectReportRows(projects: Opportunity[], today: Date = new Dat
 }
 
 export function overdueReports(project: Opportunity, today: Date = new Date()): number {
-  const dueDates = project.reporting?.dueDates ?? [];
-  const submissions = project.reporting?.submissions ?? [];
-  return dueDates.filter((due) => {
-    if (new Date(due).getTime() >= today.getTime()) return false;
-    return !submissions.some((s) => s.dueDate === due && Boolean(s.submittedDate));
+  return reportRowsFor(project.reporting).filter((row) => {
+    if (!row.dueDate || new Date(row.dueDate).getTime() >= today.getTime()) return false;
+    return !row.submittedDate;
   }).length;
 }
 
@@ -228,8 +246,8 @@ export function expectedReports(project: Opportunity, today: Date): number {
 /** A submission is on time when its written flag says so, or when the actual
  *  date is on or before the due date. */
 function onTimeSubmissions(project: Opportunity): number {
-  return (project.reporting?.submissions ?? []).filter((s) =>
-    s.onTime ?? Boolean(s.submittedDate && s.submittedDate <= s.dueDate)
+  return reportRowsFor(project.reporting).filter((row) =>
+    row.onTime ?? Boolean(row.submittedDate && row.submittedDate <= row.dueDate)
   ).length;
 }
 
@@ -269,21 +287,20 @@ export interface ProjectReportProgress {
  *  them - on time is submitted on or before the due date, overdue is a past
  *  due date with no submission at all. */
 export function projectReportProgress(project: Opportunity, today: Date = new Date()): ProjectReportProgress {
-  const dueDates = project.reporting?.dueDates.filter(Boolean) ?? [];
-  const submissions = project.reporting?.submissions ?? [];
+  const rows = reportRowsFor(project.reporting).filter((row) => row.dueDate);
   let onTime = 0;
   let late = 0;
   let overdue = 0;
   let upcoming = 0;
-  for (const dueDate of dueDates) {
-    const submission = submissions.find((s) => s.dueDate === dueDate && Boolean(s.submittedDate));
-    if (submission?.submittedDate) {
-      if (submission.onTime ?? submission.submittedDate <= dueDate) onTime += 1;
+  for (const row of rows) {
+    const dueDate = row.dueDate;
+    if (row.submittedDate) {
+      if (row.onTime ?? row.submittedDate <= dueDate) onTime += 1;
       else late += 1;
     } else if (new Date(dueDate).getTime() < today.getTime()) overdue += 1;
     else upcoming += 1;
   }
-  return { total: dueDates.length, onTime, late, overdue, upcoming, submitted: onTime + late };
+  return { total: rows.length, onTime, late, overdue, upcoming, submitted: onTime + late };
 }
 
 /** The sentence that must accompany the bar, so the progress is never colour

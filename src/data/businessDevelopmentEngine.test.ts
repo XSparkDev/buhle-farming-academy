@@ -12,6 +12,7 @@ import {
   leadToProject,
   overdueReports,
   previewBdStatus,
+  reportRowsFor,
   projectReportRows,
   projectToLead,
   summariseOpportunities,
@@ -247,6 +248,21 @@ describe("Business Development cross-register actions", () => {
     expect(generateBdSectionCommentary({ ...draft, leads: { ...draft.leads, leads } }, "leads")).toMatch(
       /converted by stage reached/
     );
+  });
+
+  it("reads old due dates and new report rows through one helper", () => {
+    const old = reportRowsFor({
+      frequency: "Quarterly",
+      dueDates: ["2026-09-30", "2026-10-05"],
+      submissions: [{ dueDate: "2026-09-30", submittedDate: "2026-09-28" }],
+    });
+    expect(old).toHaveLength(2);
+    expect(old[0]).toMatchObject({ reportType: "Progress report", submittedDate: "2026-09-28" });
+
+    const rows = [
+      { id: "r1", reportType: "Financial report", dueDate: "2026-12-01", submittedDate: "2026-11-30" },
+    ];
+    expect(reportRowsFor({ frequency: "Monthly", dueDates: [], submissions: [], rows })).toEqual(rows);
   });
 
   it("builds a report register with on time, late, overdue and due rows", () => {

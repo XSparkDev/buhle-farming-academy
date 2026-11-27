@@ -1,3 +1,4 @@
+import { LEAD_STATUS_CONVERTED, LEAD_STATUS_PROPOSAL, REQUIRED_PROPOSAL_STAGES } from "../data/businessDevelopmentSeed";
 import { FilteredTable } from "../components/dashboard/FilteredTable";
 import { ConfirmDialog, ConfirmRemoveButton } from "../components/dashboard/ConfirmDialog";
 import { useRef, useState } from "react";
@@ -146,7 +147,10 @@ function CategoryList({
   onRename,
   onAdd,
   onRemove,
+  lockedLabels = [],
 }: {
+  /** Values the app depends on: shown, but not renamable or removable. */
+  lockedLabels?: readonly string[];
   title: string;
   description: string;
   items: readonly { label: string }[];
@@ -161,13 +165,15 @@ function CategoryList({
       <p className="mt-1 text-[11px] text-ink-soft/40">{description}</p>
       <div className="mt-2 grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((item, index) => (
-          <div key={`${item.label}-${index}`} className="flex items-center gap-1">
+          <div key={index} className="flex items-center gap-1">
             <input
-              className="min-w-0 flex-1 rounded-xl border border-ink/10 bg-white px-3 py-1.5 text-xs text-ink"
+              aria-label={`${title} ${index + 1}`}
+              readOnly={lockedLabels.includes(item.label)}
+              className="min-w-0 flex-1 rounded-xl border border-ink/10 bg-white px-3 py-1.5 text-xs text-ink read-only:bg-ink/[0.04] read-only:text-ink-soft/60"
               value={item.label}
               onChange={(e) => onRename(index, e.target.value)}
             />
-            {onRemove && (
+            {onRemove && !lockedLabels.includes(item.label) && (
               <ConfirmRemoveButton
                 label={`Remove ${item.label}`}
                 name={`"${item.label || "this entry"}"`}
@@ -219,6 +225,7 @@ export function Administration() {
     updateAlumniConfig,
     bdConfig,
     updateBdConfig,
+    bdReports,
     auditLog,
     addAudit,
     users,
@@ -228,6 +235,30 @@ export function Administration() {
     useDataStore();
   const [kpiDeptFilter, setKpiDeptFilter] = useState<Department | "all">("all");
   const toast = useToast();
+
+  function bdValueInUse(list: "leadStatuses" | "proposalStages", value: string) {
+    return bdReports.some((report) =>
+      report.leads.leads.some((lead) => (list === "leadStatuses" ? lead.status : lead.proposalStage) === value)
+    );
+  }
+
+  /** A value saved leads still use cannot be renamed away from under them. */
+  function renameBdValue(list: "leadStatuses" | "proposalStages", index: number, label: string) {
+    const current = bdConfig[list][index];
+    if (bdValueInUse(list, current)) {
+      toast.error(`${current} is used by saved leads. Edit those leads before renaming it.`);
+      return;
+    }
+    updateBdConfig({ [list]: bdConfig[list].map((c, i) => (i === index ? label : c)) });
+  }
+
+  function removeBdValue(list: "leadStatuses" | "proposalStages", value: string) {
+    if (bdValueInUse(list, value)) {
+      toast.error(`${value} is used by saved leads. Edit those leads before removing it.`);
+      return;
+    }
+    updateBdConfig({ [list]: bdConfig[list].filter((c) => c !== value) });
+  }
 
   /** Removes a Marketing list value only when no saved row still uses it.
    *  "Website form" is never removable because the website reconciliation in
@@ -1417,6 +1448,24 @@ export function Administration() {
             </label>
           </div>
 
+          <CategoryList
+            title="Lead statuses"
+            description="The Status dropdown on a lead, in this order. Proposal and Converted drive the proposal stage and project creation, so they cannot be renamed or removed."
+            items={bdConfig.leadStatuses.map((label) => ({ label }))}
+            lockedLabels={[LEAD_STATUS_PROPOSAL, LEAD_STATUS_CONVERTED]}
+            onRename={(index, label) => renameBdValue("leadStatuses", index, label)}
+            onAdd={() => updateBdConfig({ leadStatuses: [...bdConfig.leadStatuses, "New status"] })}
+            onRemove={(index) => removeBdValue("leadStatuses", bdConfig.leadStatuses[index])}
+          />
+          <CategoryList
+            title="Proposal stages"
+            description="The second dropdown, shown while a lead is at Proposal. The proposal figures use Not set, Drafted, Won and Lost, so those cannot be renamed or removed."
+            items={bdConfig.proposalStages.map((label) => ({ label }))}
+            lockedLabels={REQUIRED_PROPOSAL_STAGES}
+            onRename={(index, label) => renameBdValue("proposalStages", index, label)}
+            onAdd={() => updateBdConfig({ proposalStages: [...bdConfig.proposalStages, "New stage"] })}
+            onRemove={(index) => removeBdValue("proposalStages", bdConfig.proposalStages[index])}
+          />
           <CategoryList
             title="Lead next actions"
             description="Choices on the Next action dropdown for a lead."

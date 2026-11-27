@@ -17,9 +17,9 @@ import {
  * so nobody is trained to type junk to get past the gate.
  *
  * The contradictions this catches are the ones that would otherwise produce an
- * impossible rate or a false story: a proposal marked Won but flagged as not
- * won, a project closed out before it started, more probability than 100,
- * a stalled project whose "last activity" predates its creation.
+ * impossible rate or a false story: a lead at Proposal with no stage chosen,
+ * a project closed out before it started, or a next action dated before the
+ * lead arrived.
  *
  * The general issues (reporting period, due date) sit outside the sections:
  * they are about the submission, not about any register.
@@ -94,6 +94,18 @@ function validateLeads(report: BdReport, options: ValidateBdOptions): BdValidati
     if (isNegative(r.estimatedValue)) {
       issues.push(inconsistent("leads", `${n} - Estimated value`, "Estimated value cannot be negative"));
     }
+    if (r.status === "Proposal" && isBlank(r.proposalStage)) {
+      issues.push(missing("leads", `${n} - Proposal stage`));
+    }
+    if (!isBlank(r.proposalStage) && !config.proposalStages.includes(r.proposalStage as string)) {
+      issues.push(notApproved("leads", `${n} - Proposal stage`, r.proposalStage as string, "proposal stage"));
+    }
+    if (isNegative(r.proposalValue)) {
+      issues.push(inconsistent("leads", `${n} - Proposal value`, "Proposal value cannot be negative"));
+    }
+    if (isFuture(r.proposalDateSubmitted, today)) {
+      issues.push(inconsistent("leads", `${n} - Date submitted`, "Date submitted is in the future"));
+    }
     const nextAction = r.nextAction ?? "";
     if (!isBlank(nextAction) && !config.nextActions.includes(nextAction)) {
       issues.push(notApproved("leads", `${n} - Next action`, nextAction, "next action"));
@@ -126,6 +138,13 @@ function validateOpportunities(report: BdReport, options: ValidateBdOptions): Bd
     }
     if (!isBlank(r.projectStatus) && !config.projectStatuses.includes(r.projectStatus as string)) {
       issues.push(notApproved("opportunities", `${n} - Project status`, r.projectStatus as string, "project status"));
+    }
+
+    if (!isBlank(r.businessCategory) && !config.businessCategories.includes(r.businessCategory as string)) {
+      issues.push(notApproved("opportunities", `${n} - Category`, r.businessCategory as string, "category"));
+    }
+    if (isFuture(r.awardDate, today)) {
+      issues.push(inconsistent("opportunities", `${n} - Award date`, "Award date is in the future"));
     }
 
     const open = r.stage !== "Project close-out";
@@ -195,75 +214,12 @@ function validateOpportunities(report: BdReport, options: ValidateBdOptions): Bd
   return issues;
 }
 
-function validateProposals(report: BdReport, options: ValidateBdOptions): BdValidationIssue[] {
-  const issues: BdValidationIssue[] = [];
-  const { config } = options;
-  const today = options.today ?? new Date();
-
-  report.proposals.proposals.forEach((r, i) => {
-    const n = `Proposal ${i + 1}`;
-    if (isBlank(r.client)) issues.push(missing("proposals", `${n} - Client`));
-    if (isBlank(r.dateSubmitted)) issues.push(missing("proposals", `${n} - Date submitted`));
-    else if (isFuture(r.dateSubmitted, today)) {
-      issues.push(inconsistent("proposals", `${n} - Date submitted`, "Date submitted is in the future"));
-    }
-    if (isBlank(r.status)) issues.push(missing("proposals", `${n} - Status`));
-    else if (!config.proposalStatuses.includes(r.status)) {
-      issues.push(notApproved("proposals", `${n} - Status`, r.status, "status"));
-    }
-    if (r.proposalValue !== null && isNegative(r.proposalValue)) {
-      issues.push(inconsistent("proposals", `${n} - Proposal value`, "Proposal value cannot be negative"));
-    }
-
-    // The won flag and the status must tell the same story - the win rate is
-    // computed from the status, so a contradictory flag would silently
-    // disagree with it.
-    if (r.status === "Won" && r.won !== true) {
-      issues.push(inconsistent("proposals", `${n} - Won flag`, "Status is Won but the proposal is not marked as won"));
-    }
-    if (r.status === "Lost" && r.won !== false) {
-      issues.push(inconsistent("proposals", `${n} - Won flag`, "Status is Lost but the proposal is not marked as lost"));
-    }
-    if (r.won === true && r.status !== "Won") {
-      issues.push(inconsistent("proposals", `${n} - Status`, "Marked as won, so the status must be Won"));
-    }
-  });
-
-  return issues;
-}
-
-function validateNewBusiness(report: BdReport, options: ValidateBdOptions): BdValidationIssue[] {
-  const issues: BdValidationIssue[] = [];
-  const today = options.today ?? new Date();
-
-  report.newBusiness.newBusiness.forEach((r, i) => {
-    const n = `Win ${i + 1}`;
-    if (isBlank(r.client)) issues.push(missing("newBusiness", `${n} - Client`));
-    if (isBlank(r.awardDate)) issues.push(missing("newBusiness", `${n} - Award date`));
-    else if (isFuture(r.awardDate, today)) {
-      issues.push(inconsistent("newBusiness", `${n} - Award date`, "Award date is in the future"));
-    }
-    if (isBlank(r.owner)) issues.push(missing("newBusiness", `${n} - Owner`));
-    if (r.wonValue === null) issues.push(missing("newBusiness", `${n} - Won value`));
-    else if (isNegative(r.wonValue)) {
-      issues.push(inconsistent("newBusiness", `${n} - Won value`, "Won value cannot be negative"));
-    }
-    if (r.contractStartDate && r.awardDate && new Date(r.contractStartDate) < new Date(r.awardDate)) {
-      issues.push(inconsistent("newBusiness", `${n} - Contract start date`, "Contract starts before the award date"));
-    }
-  });
-
-  return issues;
-}
-
 const SECTION_VALIDATORS: Record<
   BdSectionKey,
   (report: BdReport, options: ValidateBdOptions) => BdValidationIssue[]
 > = {
   leads: validateLeads,
   opportunities: validateOpportunities,
-  proposals: validateProposals,
-  newBusiness: validateNewBusiness,
 };
 
 export function validateBdReport(report: BdReport, options: ValidateBdOptions): BdValidationResult {

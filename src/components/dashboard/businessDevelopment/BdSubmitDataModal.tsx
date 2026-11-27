@@ -12,10 +12,9 @@ import { createBlankBdReport } from "../../../data/businessDevelopmentSeed";
 import {
   BD_SECTION_KPIS,
   bdKpisNeedingExplanation,
-  carryProposalForward,
   combineBdCommentary,
   computeBdKpis,
-  leadToProject,
+  projectForConvertedLead,
   previewBdStatus,
   projectToLead,
   withGeneratedCommentary,
@@ -25,24 +24,21 @@ import {
   validateBdReport,
   type BdValidationIssue,
 } from "../../../data/businessDevelopmentValidation";
+import { migrateBdReport } from "../../../data/businessDevelopmentMigration";
 import {
   BD_SECTION_KEYS,
   BD_SECTION_LABELS,
   type BdReport,
   type BdSectionKey,
+  type Lead,
   type Opportunity,
-  type Proposal,
 } from "../../../types/businessDevelopment";
 import type { Kpi } from "../../../types";
 import {
   LeadSection,
-  NewBusinessSection,
   OpportunitySection,
-  ProposalSection,
   type LeadEditState,
-  type NewBusinessEditState,
   type OpportunityEditState,
-  type ProposalEditState,
 } from "./BdSections";
 import type { RegisterEditHandle } from "../useRegisterEditor";
 
@@ -69,11 +65,11 @@ const stateLabel: Record<string, string> = {
  * BUSINESS DEVELOPMENT DATA SUBMISSION - the BD side of the BD dashboard.
  * ============================================================================
  *
- * Shaped like the Marketing, Operations, Alumni and Academy submissions: four
+ * Shaped like the Marketing, Operations, Alumni and Academy submissions: two
  * registers, a progress strip, a live Early Warning preview per section, a
  * review page, and one submit that validates, derives every BD KPI, evaluates
  * Early Warning and opens the next cycle. Nothing derived - not the win rate,
- * not the weighted pipeline, not the stall count - is typeable.
+ * not the active project value, not the stall count - is typeable.
  */
 export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { cycles, kpis, bdConfig, bdReports, submitBdReport, saveBdDraft, recordBdStatusChanges } = useDataStore();
@@ -103,13 +99,9 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
   // offer to save or discard it when the user tries to close.
   const [leadEdit, setLeadEdit] = useState<LeadEditState | null>(null);
   const [projectEdit, setProjectEdit] = useState<OpportunityEditState | null>(null);
-  const [proposalEdit, setProposalEdit] = useState<ProposalEditState | null>(null);
-  const [winEdit, setWinEdit] = useState<NewBusinessEditState | null>(null);
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const leadEditRef = useRef<RegisterEditHandle | null>(null);
   const projectEditRef = useRef<RegisterEditHandle | null>(null);
-  const proposalEditRef = useRef<RegisterEditHandle | null>(null);
-  const winEditRef = useRef<RegisterEditHandle | null>(null);
 
   const working = useMemo(() => {
     if (!cycle) return null;
@@ -122,7 +114,7 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
             reportingPeriod: cycle.reportingPeriod,
             dueDate: cycle.dueDate,
           });
-    return withGeneratedCommentary(base, bdConfig);
+    return withGeneratedCommentary(migrateBdReport(base), bdConfig);
   }, [cycle, report, bdReports, bdConfig]);
 
   const validation = useMemo(
@@ -173,24 +165,46 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
     });
   }
 
-  function carryForwardProposal(proposal: Proposal) {
-    const alreadyCarried =
-      working?.newBusiness.newBusiness.some((n) => n.proposalId === proposal.id) ||
-      working?.opportunities.opportunities.some((o) => o.proposalId === proposal.id);
-    if (!working || alreadyCarried) return;
-    const carried = carryProposalForward(proposal);
-    update({
-      newBusiness: {
-        ...working.newBusiness,
-        newBusiness: [...working.newBusiness.newBusiness, carried.newBusiness],
-      },
-      opportunities: {
-        ...working.opportunities,
-        opportunities: [...working.opportunities.opportunities, carried.project],
-      },
+  /** Builds on the latest draft, so it holds when several saves happen at once. */
+  function revise(change: (current: BdReport) => BdReport) {
+    setReport((prev) => {
+      const current = prev && working && prev.cycleId === working.cycleId ? prev : working;
+      return current ? change(current) : prev;
     });
-    toast.success("Added to New Business and Active Projects");
-    openProject(`bd-project-from-${proposal.id}`);
+  }
+
+  function convertLead(lead: Lead) {
+    const project = working && projectForConvertedLead(working, lead);
+    if (!project) return;
+    revise((current) =>
+      current.opportunities.opportunities.some((o) => o.sourceLeadId === lead.id)
+        ? current
+        : {
+            ...current,
+            opportunities: {
+              ...current.opportunities,
+              notApplicable: false,
+              opportunities: [project, ...current.opportunities.opportunities],
+            },
+          }
+    );
+    toast.success("Active Project created from the converted lead");
+    openProject(project.id);
+  }
+
+  function removeLead(lead: Lead, alsoProject: boolean) {
+    revise((current) => ({
+      ...current,
+      leads: { ...current.leads, leads: current.leads.leads.filter((l) => l.id !== lead.id) },
+      opportunities: {
+        ...current.opportunities,
+        opportunities: alsoProject
+          ? current.opportunities.opportunities.filter((o) => o.sourceLeadId !== lead.id)
+          : current.opportunities.opportunities.map((o) =>
+              o.sourceLeadId === lead.id ? { ...o, sourceLeadId: undefined } : o
+            ),
+      },
+    }));
   }
 
   function openProject(id: string) {
@@ -201,10 +215,26 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
 
   function returnProjectToLeads(project: Opportunity) {
     if (!working) return;
-    const lead = projectToLead(project, bdConfig);
-    if (working.leads.leads.some((l) => l.id === lead.id)) return;
+    const source = working.leads.leads.find((l) => l.id === project.sourceLeadId);
+    const fresh = projectToLead(project, bdConfig);
+    // A project that came from a lead reopens that lead instead of copying it.
+    const reopened: Lead | undefined = source && {
+      ...source,
+      status: "Qualified",
+      statusChanges: [
+        ...(source.statusChanges ?? []),
+        { from: source.status, to: "Qualified", at: new Date().toISOString(), by: actorName },
+      ],
+      notes: [source.notes, fresh.notes].filter(Boolean).join(" "),
+    };
+    if (!reopened && working.leads.leads.some((l) => l.id === fresh.id)) return;
     update({
-      leads: { ...working.leads, leads: [...working.leads.leads, lead] },
+      leads: {
+        ...working.leads,
+        leads: reopened
+          ? working.leads.leads.map((l) => (l.id === reopened.id ? reopened : l))
+          : [...working.leads.leads, fresh],
+      },
       opportunities: {
         ...working.opportunities,
         opportunities: working.opportunities.opportunities.filter((o) => o.id !== project.id),
@@ -256,12 +286,8 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
     setDone(null);
     setLeadEdit(null);
     setProjectEdit(null);
-    setProposalEdit(null);
-    setWinEdit(null);
     leadEditRef.current = null;
     projectEditRef.current = null;
-    proposalEditRef.current = null;
-    winEditRef.current = null;
     onClose();
   }
 
@@ -284,10 +310,8 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
     <>
     <SubmissionModal
       alsoOpen={[
-        ...(leadEdit ? [{ label: BD_SECTION_LABELS.leads, handle: () => leadEditRef.current }] : []),
         ...(projectEdit ? [{ label: BD_SECTION_LABELS.opportunities, handle: () => projectEditRef.current }] : []),
-        ...(proposalEdit ? [{ label: BD_SECTION_LABELS.proposals, handle: () => proposalEditRef.current }] : []),
-        ...(winEdit ? [{ label: BD_SECTION_LABELS.newBusiness, handle: () => winEditRef.current }] : []),
+        ...(leadEdit ? [{ label: BD_SECTION_LABELS.leads, handle: () => leadEditRef.current }] : []),
       ]}
       open={open}
       onClose={requestClose}
@@ -376,22 +400,8 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
                   edit={leadEdit}
                   setEdit={setLeadEdit}
                   editRef={leadEditRef}
-                  onMoveToProject={(lead) => {
-                    if (working.opportunities.opportunities.some((o) => o.sourceLeadId === lead.id)) return;
-                    update({
-                      leads: {
-                        ...working.leads,
-                        leads: working.leads.leads.map((l) =>
-                          l.id === lead.id ? { ...l, status: "Converted" } : l
-                        ),
-                      },
-                      opportunities: {
-                        ...working.opportunities,
-                        opportunities: [...working.opportunities.opportunities, leadToProject(lead)],
-                      },
-                    });
-                    openProject(`bd-project-from-${lead.id}`);
-                  }}
+                  onConverted={convertLead}
+                  onRemoveLead={removeLead}
                   onJumpToProject={openProject}
                 />
               )}
@@ -413,46 +423,6 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
                     setShowReview(false);
                     setStep("leads");
                   }}
-                />
-              )}
-              {step === "proposals" && (
-                <ProposalSection
-                  report={working}
-                  data={working.proposals}
-                  onChange={(proposals) => update({ proposals })}
-                  kpis={kpis}
-                  config={bdConfig}
-                  actor={user?.name ?? "Unknown"}
-                  edit={proposalEdit}
-                  setEdit={setProposalEdit}
-                  editRef={proposalEditRef}
-                  onCarryForward={carryForwardProposal}
-                  onAutoCarry={carryForwardProposal}
-                  onRemoveLinked={(proposal) =>
-                    update({
-                      newBusiness: {
-                        ...working.newBusiness,
-                        newBusiness: working.newBusiness.newBusiness.filter((n) => n.proposalId !== proposal.id),
-                      },
-                      opportunities: {
-                        ...working.opportunities,
-                        opportunities: working.opportunities.opportunities.filter((o) => o.proposalId !== proposal.id),
-                      },
-                    })
-                  }
-                />
-              )}
-              {step === "newBusiness" && (
-                <NewBusinessSection
-                  report={working}
-                  data={working.newBusiness}
-                  onChange={(newBusiness) => update({ newBusiness })}
-                  kpis={kpis}
-                  config={bdConfig}
-                  actor={user?.name ?? "Unknown"}
-                  edit={winEdit}
-                  setEdit={setWinEdit}
-                  editRef={winEditRef}
                 />
               )}
             </div>
@@ -693,7 +663,7 @@ function SuccessPanel({
       <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">✓</div>
       <h3 className="text-lg font-semibold text-ink">Business Development data submitted</h3>
       <p className="max-w-md text-xs leading-relaxed text-ink-soft/60">
-        {period} has been submitted. The BD KPIs were calculated from the Leads, Active Projects, Proposals and New Business registers, the Early Warning System has been evaluated, and the next cycle is open.
+        {period} has been submitted. The BD KPIs were calculated from the Leads and Active Projects registers, the Early Warning System has been evaluated, and the next cycle is open.
       </p>
       {done.warnings > 0 && (
         <p className="rounded-xl bg-butter/20 px-3 py-2 text-xs text-ink-soft/70">

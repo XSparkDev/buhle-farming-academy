@@ -129,7 +129,7 @@ export interface DataStoreValue {
   /** Academy submissions (programmes, intakes, assessments, certification),
    *  one per reporting cycle. Owned by the same manager as Alumni. */
   academyReports: AcademyReport[];
-  /** Business Development submissions (leads, opportunities, proposals, new
+  /** Business Development submissions (leads and active projects,
    *  business, clients, partnerships), one per reporting cycle. */
   bdReports: BdReport[];
   /** Employee registry - the single source for employee identity (Section 26). */
@@ -176,7 +176,7 @@ export interface DataStoreValue {
   /** Academy: the approved accreditation, programme, assessment-result and
    *  certification vocabularies, plus the reporting cadence. */
   academyConfig: AcademyConfig;
-  /** BD: approved lead sources and statuses, stages, proposal statuses, the
+  /** BD: approved lead sources and statuses, stages, proposal stages, the
    *  reporting cadence and the stall threshold the engine measures against. */
   bdConfig: BdConfig;
   /**
@@ -505,7 +505,7 @@ function marketingStatusAudit(prev: AuditEntry[], report: MarketingReport, actor
   );
 }
 
-/** All BD status/stage changes across the four registers, mapped to audit actions. */
+/** All BD status and stage changes across both registers, mapped to audit actions. */
 function bdStatusAudit(prev: AuditEntry[], report: BdReport, actor: string): AuditEntry[] {
   let next = appendStatusAudit(
     prev,
@@ -531,8 +531,8 @@ function bdStatusAudit(prev: AuditEntry[], report: BdReport, actor: string): Aud
     next,
     report.reportId,
     "Business Development",
-    "bd_proposal_status_changed",
-    report.proposals.proposals.map((r) => ({ key: r.id, reference: r.client || r.id, changes: r.statusChanges ?? [] })),
+    "bd_proposal_stage_changed",
+    report.leads.leads.map((r) => ({ key: r.id, reference: r.organisation || r.id, changes: r.proposalStageChanges ?? [] })),
     actor
   );
   return next;

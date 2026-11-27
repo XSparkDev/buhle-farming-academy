@@ -12,7 +12,7 @@ const BD_POINTS = [
   DATA_SOURCE_POINT,
   "Complete means the section has enough rows and no warning. Attention required means a figure in that section is red or amber and will raise a warning when you submit.",
   "Section commentary is written from the rows you enter. You can edit it, or use Regenerate summary to write it again.",
-  "Move to Active Projects turns a Converted lead into a project. Carry forward copies a Won proposal into New Business and Active Projects. Return to Leads is planned for projects stuck in Awaiting funding.",
+  "Set a lead to Proposal to record its proposal stage. Saving a lead as Converted creates its Active Project and takes you to it. Return to Leads is offered for projects stuck in Awaiting funding.",
   "This is a demo. Data and history reset when you refresh the page.",
 ];
 

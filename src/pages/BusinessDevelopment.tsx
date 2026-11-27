@@ -4,7 +4,7 @@ export function BusinessDevelopment() {
   return (
     <DepartmentDashboard
       department="Business Development"
-      description="Leads, pipeline, proposals, wins and new clients."
+      description="Leads and their proposals, active projects and clients."
     />
   );
 }

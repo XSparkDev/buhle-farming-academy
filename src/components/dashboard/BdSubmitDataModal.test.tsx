@@ -13,7 +13,7 @@ import { BD_KPI_IDS, BD_SECTION_KEYS } from "../../types/businessDevelopment";
 /**
  * End-to-end coverage of the Business Development dashboard: the page opens
  * with KPIs and a health block, the submission loads the demo draft across its
- * four registers, and submitting recalculates every BD KPI from the rows.
+ * two registers, and submitting recalculates every BD KPI from the rows.
  */
 
 let currentStore: DataStoreValue;
@@ -94,7 +94,7 @@ describe("Business Development dashboard", () => {
     expect(summary.closest("details")?.hasAttribute("open")).toBe(false);
     await user.click(summary);
     expect(screen.getByText(/Complete means the section has enough rows/)).toBeTruthy();
-    expect(screen.getByText(/Move to Active Projects turns a Converted lead/)).toBeTruthy();
+    expect(screen.getByText(/Saving a lead as Converted creates its Active Project/)).toBeTruthy();
   });
 
   it("shows the BD KPIs and the health block, not an empty page", () => {
@@ -170,17 +170,12 @@ describe("Business Development dashboard", () => {
     expect(screen.getAllByRole("textbox", { name: /Organisation/ }).length).toBeGreaterThan(0);
   });
 
-  it("asks before removing a proposal and keeps the linked choices", async () => {
+  it("has only the Leads and Active Projects steps", async () => {
     renderPage();
     await user.click(screen.getByRole("button", { name: "Submit BD Data" }));
-    await user.click(await screen.findByRole("button", { name: /^Proposals/ }));
-    await user.click(recordButton("Expand", 1));
-    await user.click(screen.getByRole("button", { name: "Remove" }));
-    const dialog = await screen.findByRole("alertdialog");
-    expect(dialog.textContent).toContain("will be removed");
-    expect(within(dialog).getByRole("button", { name: "Cancel" })).toBeTruthy();
-    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
-    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(screen.getByRole("button", { name: /^Leads/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Active Projects/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^(Proposals|New Business)/ })).toBeNull();
   });
 
   it("no longer shows the parked Probability field on Active Projects", async () => {
@@ -214,103 +209,61 @@ describe("Business Development dashboard", () => {
     expect(screen.getAllByText(/Kept for this demo session only/).length).toBeGreaterThan(0);
   });
 
-  it("moves a converted lead into Active Projects once", async () => {
+  const projectCount = () => document.querySelectorAll("[data-record-id]").length;
+  const openLeadRecord = () => screen.getByRole("button", { name: "Save" }).closest("article") as HTMLElement;
+
+  async function convertFirstLead() {
+    await user.click(recordButton("Edit", 1));
+    await user.selectOptions(within(openLeadRecord()).getByLabelText(/^Status/), "Converted");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+  }
+
+  it("creates a project when a lead is saved as Converted, jumps to it, and only once", async () => {
+    renderPage();
+    await user.click(screen.getByRole("button", { name: "Submit BD Data" }));
+    await user.click(await screen.findByRole("button", { name: /^Active Projects/ }));
+    const before = projectCount();
+    await user.click(screen.getByRole("button", { name: /^Leads/ }));
+    await convertFirstLead();
+
+    // The window is now on Active Projects, with the new one open.
+    expect(await screen.findByRole("button", { name: "From lead: Kgatelopele Co-op" })).toBeTruthy();
+    expect(projectCount()).toBe(before + 1);
+
+    await user.click(screen.getByRole("button", { name: /^Leads/ }));
+    await user.click(recordButton("Edit", 1));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(screen.getByRole("button", { name: /^Active Projects/ }));
+    expect(projectCount()).toBe(before + 1);
+  });
+
+  it("still creates the project when the lead is saved on the way out", async () => {
+    renderPage();
+    await user.click(screen.getByRole("button", { name: "Submit BD Data" }));
+    await user.click(await screen.findByRole("button", { name: /^Leads/ }));
+    await user.click(recordButton("Edit", 1));
+    await user.selectOptions(within(openLeadRecord()).getByLabelText(/^Status/), "Converted");
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      const draft = currentStore.bdReports.find((r) => r.status !== "Submitted")!;
+      const converted = draft.leads.leads.find((l) => l.organisation === "Kgatelopele Co-op")!;
+      expect(draft.opportunities.opportunities.filter((o) => o.sourceLeadId === converted.id)).toHaveLength(1);
+    });
+  });
+
+  it("removes a linked lead on its own or together with its project", async () => {
     renderPage();
     await user.click(screen.getByRole("button", { name: "Submit BD Data" }));
     await user.click(await screen.findByRole("button", { name: /^Leads/ }));
 
-    let convertible = 0;
-    await eachRecord(async (article) => {
-      if (within(article).queryByRole("button", { name: "Move to Active Projects" })) convertible += 1;
-    });
-    expect(convertible).toBe(2); // two demo leads are Converted
-    for (let index = 1; index <= 12; index += 1) {
-      const button = queryRecordButton("Expand", index);
-      if (!button) continue;
-      await user.click(button);
-      const article = button.closest("article") as HTMLElement;
-      const move = within(article).queryByRole("button", { name: "Move to Active Projects" });
-      if (move) {
-        await user.click(move);
-        break;
-      }
-    }
-    // The modal jumps to the new project; return to Leads to check the link.
-    await user.click(await screen.findByRole("button", { name: /^Leads/ }));
-    let moved = 0;
-    let movable = 0;
-    await eachRecord(async (article) => {
-      if (within(article).queryByText(/Moved to Active Projects/)) moved += 1;
-      if (within(article).queryByRole("button", { name: "Move to Active Projects" })) movable += 1;
-    });
-    expect(moved).toBe(1);
-    expect(movable).toBe(1);
-  });
-
-  it("carries a won proposal forward once", async () => {
-    renderPage();
-    await user.click(screen.getByRole("button", { name: "Submit BD Data" }));
-    await user.click(await screen.findByRole("button", { name: /^Proposals/ }));
-
-    await user.click(recordButton("Expand", 1));
-    const carries = screen.getAllByRole("button", { name: "Carry forward" });
-    expect(carries.length).toBe(1);
-    await user.click(carries[0]);
-    await user.click(await screen.findByRole("button", { name: /^Proposals/ }));
-    let carried = 0;
-    let available = 0;
-    await eachRecord(async (article) => {
-      if (within(article).queryByText("Carried forward")) carried += 1;
-      if (within(article).queryByRole("button", { name: "Carry forward" })) available += 1;
-    });
-    expect(carried).toBe(1);
-    expect(available).toBe(0);
-  });
-
-  it("adds a Won proposal automatically once What was won is filled, without duplicating", async () => {
-    renderPage();
-    await user.click(screen.getByRole("button", { name: "Submit BD Data" }));
-    await user.click(await screen.findByRole("button", { name: /^Proposals/ }));
-
-    await user.click(recordButton("Edit", 1));
-    const block = recordButton("Edit", 1).closest("article") as HTMLElement;
-    const status = within(block).getByLabelText(/^Status/) as HTMLSelectElement;
-    await user.selectOptions(status, "Under Review");
-    await user.selectOptions(status, "Won");
-    await user.click(screen.getByRole("button", { name: "Save" }));
-    // Saving a Won proposal jumps to the new project; come back to Proposals.
-    await user.click(await screen.findByRole("button", { name: /^Proposals/ }));
-    await user.click(recordButton("Expand", 1));
-
-    expect(screen.getAllByText("Added to New Business and Active Projects.").length).toBe(1);
-    await user.click(recordButton("Edit", 1));
-    const reopenedBlock = recordButton("Edit", 1).closest("article") as HTMLElement;
-    const reopened = within(reopenedBlock).getByLabelText(/^Status/) as HTMLSelectElement;
-    await user.selectOptions(reopened, "Under Review");
-    await user.selectOptions(reopened, "Won");
-    await user.click(screen.getByRole("button", { name: "Save" }));
-    // Saving a Won proposal jumps to the new project; come back to Proposals.
-    await user.click(await screen.findByRole("button", { name: /^Proposals/ }));
-    await user.click(recordButton("Expand", 1));
-    expect(screen.getAllByText("Added to New Business and Active Projects.").length).toBe(1);
-  });
-
-  it("keeps carried rows when a proposal moves away from Won", async () => {
-    renderPage();
-    await user.click(screen.getByRole("button", { name: "Submit BD Data" }));
-    await user.click(await screen.findByRole("button", { name: /^Proposals/ }));
-
-    await user.click(recordButton("Expand", 1));
-    await user.click(screen.getByRole("button", { name: "Carry forward" }));
-    await user.click(await screen.findByRole("button", { name: /^Proposals/ }));
-    await user.click(recordButton("Edit", 1));
-    const block = recordButton("Edit", 1).closest("article") as HTMLElement;
-    await user.selectOptions(within(block).getByLabelText(/^Status/) as HTMLSelectElement, "Under Review");
-    await user.click(screen.getByRole("button", { name: "Save" }));
-    // Saving a Won proposal jumps to the new project; come back to Proposals.
-    await user.click(await screen.findByRole("button", { name: /^Proposals/ }));
-    await user.click(recordButton("Expand", 1));
-    expect(screen.getByText(/Already added to New Business and Active Projects; those rows were kept/)).toBeTruthy();
+    await user.click(recordButton("Expand", 2)); // Mahlathi, which has a project
+    await user.click(screen.getByRole("button", { name: "Remove" }));
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Remove lead and project" }));
+    expect(screen.queryByText("Mahlathi Trading")).toBeNull();
+    await user.click(screen.getByRole("button", { name: /^Active Projects/ }));
+    expect(screen.queryByText("Mahlathi poultry unit")).toBeNull();
   });
 
   it("returns an overdue Awaiting funding project to Leads after confirmation", async () => {
@@ -366,9 +319,9 @@ describe("Business Development dashboard", () => {
     await screen.findByText("Business Development data submitted");
     await waitFor(() => {
       const pipeline = currentStore.kpis.find((k) => k.id === BD_KPI_IDS.pipelineValue)!;
-      expect(pipeline.currentValue).toBe(3800000);
+      expect(pipeline.currentValue).toBe(4750000);
       const active = currentStore.kpis.find((k) => k.id === BD_KPI_IDS.activeOpportunities)!;
-      expect(active.currentValue).toBe(7);
+      expect(active.currentValue).toBe(9);
       const winRate = currentStore.kpis.find((k) => k.id === BD_KPI_IDS.proposalWinRate)!;
       expect(winRate.currentValue).toBe(50);
       const won = currentStore.kpis.find((k) => k.id === BD_KPI_IDS.newBusinessWon)!;

@@ -60,7 +60,7 @@ describe("status-change audit trail", () => {
     expect(currentStore.auditLog.filter((e) => e.action === "marketing_status_changed").length).toBe(1);
   });
 
-  it("records BD lead, project stage and proposal status changes", () => {
+  it("records BD lead, project stage and proposal stage changes", () => {
     renderStore();
     const report = createBlankBdReport({
       cycleId: "cyc-bd-audit",
@@ -85,26 +85,15 @@ describe("status-change audit trail", () => {
         statusChanges: [{ from: "Awaiting funding", to: "Implementation", at: change.at, by: change.by }],
       },
     ];
-    report.proposals.proposals = [
-      {
-        id: "pr1",
-        client: "Audit proposal",
-        dateSubmitted: "2026-10-01",
-        proposalValue: 1000,
-        owner: "Zamo Shongwe",
-        status: "Won",
-        won: true,
-        statusChanges: [{ from: "Submitted", to: "Won", at: change.at, by: change.by }],
-      },
-    ];
+    report.leads.leads[0].proposalStageChanges = [{ from: "Submitted", to: "Won", at: change.at, by: change.by }];
 
     act(() => currentStore.saveBdDraft(report, "Zamo Shongwe"));
-    for (const action of ["bd_lead_status_changed", "bd_project_stage_changed", "bd_proposal_status_changed"]) {
+    for (const action of ["bd_lead_status_changed", "bd_project_stage_changed", "bd_proposal_stage_changed"]) {
       expect(currentStore.auditLog.filter((e) => e.action === action).length).toBe(1);
     }
 
     act(() => currentStore.saveBdDraft(report, "Zamo Shongwe"));
-    for (const action of ["bd_lead_status_changed", "bd_project_stage_changed", "bd_proposal_status_changed"]) {
+    for (const action of ["bd_lead_status_changed", "bd_project_stage_changed", "bd_proposal_stage_changed"]) {
       expect(currentStore.auditLog.filter((e) => e.action === action).length).toBe(1);
     }
   });

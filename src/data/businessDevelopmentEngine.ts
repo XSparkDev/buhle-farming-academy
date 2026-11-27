@@ -1,5 +1,5 @@
 import { getStatusForValue } from "./kpiEngine";
-import { blankLead, blankNewBusiness, blankOpportunity, DEFAULT_BD_CONFIG } from "./businessDevelopmentSeed";
+import { blankLead, blankOpportunity, DEFAULT_BD_CONFIG, LEAD_STATUS_CONVERTED } from "./businessDevelopmentSeed";
 import {
   BD_KPI_IDS,
   BD_SECTION_KEYS,
@@ -9,15 +9,13 @@ import {
   type BdSectionEnvelope,
   type BdSectionKey,
   type Lead,
-  type NewBusiness,
   type Opportunity,
-  type Proposal,
 } from "../types/businessDevelopment";
 import type { Kpi } from "../types";
 
 /**
  * ============================================================================
- * Business Development engine - derives every BD KPI from the four registers.
+ * Business Development engine - derives every BD KPI from the two registers.
  * ============================================================================
  *
  * The governing rule every other register department applies, and the one the
@@ -112,7 +110,9 @@ export interface BDOpportunitySummary {
   byStage: { stage: string; count: number; value: number }[];
 }
 
+/** Counted from the proposal stage on each lead. */
 export interface BDProposalSummary {
+  /** Proposals sent: any stage other than Not set and Drafted. */
   total: number;
   decided: number;
   won: number;
@@ -358,51 +358,85 @@ export function summariseOpportunities(
   };
 }
 
+const NOT_YET_SENT = ["Not set", "Drafted"];
+
+/** Null when no lead carries a proposal stage at all. */
 export function summariseProposals(report: BdReport): BDProposalSummary | null {
-  const rows = report.proposals.proposals;
-  if (rows.length === 0) return null;
-  const decided = rows.filter((p) => p.status === "Won" || p.status === "Lost");
-  const won = rows.filter((p) => p.status === "Won");
+  const staged = report.leads.leads.filter((lead) => lead.proposalStage);
+  if (staged.length === 0) return null;
+  const rows = staged.filter((lead) => !NOT_YET_SENT.includes(lead.proposalStage as string));
+  const won = rows.filter((lead) => lead.proposalStage === "Won").length;
+  const lost = rows.filter((lead) => lead.proposalStage === "Lost").length;
   return {
     total: rows.length,
-    decided: decided.length,
-    won: won.length,
-    lost: rows.filter((p) => p.status === "Lost").length,
-    undecided: rows.length - decided.length,
-    submittedValue: sumOf(rows.map((p) => p.proposalValue)),
-    winRatePct: pct(won.length, decided.length),
-    conversionRatePct: pct(won.length, rows.length),
+    decided: won + lost,
+    won,
+    lost,
+    undecided: rows.length - won - lost,
+    submittedValue: sumOf(rows.map((lead) => lead.proposalValue)),
+    winRatePct: pct(won, won + lost),
+    conversionRatePct: pct(won, rows.length),
   };
 }
 
+/** The first day of a "October 2026" style period, or null for any other label. */
+function periodStart(label: string): string | null {
+  const match = /^([A-Za-z]+) (\d{4})$/.exec(label.trim());
+  if (!match) return null;
+  const month = new Date(`${match[1]} 1, ${match[2]}`).getMonth();
+  return Number.isNaN(month) ? null : `${match[2]}-${String(month + 1).padStart(2, "0")}-01`;
+}
+
+/** Projects created from converted leads and awarded from the start of the
+ *  reporting month. Wins from earlier months were reported then. */
+export function newBusinessProjects(report: BdReport): Opportunity[] {
+  const from = periodStart(report.reportingPeriod);
+  return report.opportunities.opportunities.filter(
+    (project) => project.sourceLeadId && (!from || (project.awardDate || project.dateCreated) >= from)
+  );
+}
+
 export function summariseNewBusiness(report: BdReport): BDNewBusinessSummary | null {
-  const rows = report.newBusiness.newBusiness;
+  const rows = newBusinessProjects(report);
   if (rows.length === 0) return null;
-  return { total: rows.length, totalValue: rows.reduce((sum, r) => sum + (r.wonValue ?? 0), 0) };
+  return { total: rows.length, totalValue: rows.reduce((sum, r) => sum + (r.estimatedValue ?? 0), 0) };
 }
 
 // ---------------------------------------------------------------------------
 // KPI computation
 // ---------------------------------------------------------------------------
 
-/** Turns a Converted lead into an Active Project row. The link id lets the UI
- *  disable the action once the move has been made, so a lead cannot create two
- *  projects for the same enquiry. */
+/** Turns a Converted lead into an Active Project row. The source lead id is
+ *  the guard that stops one lead creating two projects. */
 export function leadToProject(lead: Lead, today: Date = new Date()): Opportunity {
   const date = today.toISOString().slice(0, 10);
+  const value = lead.proposalValue ?? lead.estimatedValue ?? null;
   return {
     ...blankOpportunity(),
     id: `bd-project-from-${lead.id}`,
-    opportunityName: lead.organisation,
+    opportunityName: lead.whatWasWon?.trim() && lead.whatWasWon !== "Contract awarded" ? lead.whatWasWon.trim() : lead.organisation,
     client: lead.organisation,
+    contact: lead.contact,
     source: lead.source,
-    estimatedValue: lead.estimatedValue ?? null,
-    valueHistory: lead.estimatedValue != null ? [{ date, value: lead.estimatedValue, changedBy: lead.owner }] : [],
+    estimatedValue: value,
+    valueHistory: value === null ? [] : [{ date, value, changedBy: lead.owner }],
     stage: "Awaiting funding",
     dateCreated: date,
+    awardDate: date,
     owner: lead.owner,
     sourceLeadId: lead.id,
   };
+}
+
+/** Adds the project for a Converted lead, once. */
+export function projectForConvertedLead(report: BdReport, lead: Lead, today: Date = new Date()): Opportunity | null {
+  if (lead.status !== LEAD_STATUS_CONVERTED) return null;
+  if (report.opportunities.opportunities.some((p) => p.sourceLeadId === lead.id)) return null;
+  const project = leadToProject(lead, today);
+  // A lead can be converted again after its project was removed or returned.
+  return report.opportunities.opportunities.some((p) => p.id === project.id)
+    ? { ...project, id: `${project.id}-${today.getTime().toString(36)}` }
+    : project;
 }
 
 /** Returns an over-funding project to the Leads register. The new lead keeps
@@ -421,41 +455,6 @@ export function projectToLead(project: Opportunity, config: BdConfig, today: Dat
     status: config.leadStatuses[0] ?? "New",
     nextAction: "",
     notes: `Returned from project ${project.opportunityName}.`,
-  };
-}
-
-/** A won proposal carries into both New Business and Active Projects. Both
- *  rows keep the proposal id so the action can be guarded against duplicates. */
-export function carryProposalForward(
-  proposal: Proposal,
-  today: Date = new Date()
-): { newBusiness: NewBusiness; project: Opportunity } {
-  const date = today.toISOString().slice(0, 10);
-  const whatWasWon = proposal.whatWasWon || proposal.client;
-  return {
-    newBusiness: {
-      ...blankNewBusiness(),
-      id: `bd-win-from-${proposal.id}`,
-      proposalId: proposal.id,
-      opportunityId: proposal.opportunityId ?? "",
-      client: proposal.client,
-      businessService: whatWasWon,
-      awardDate: proposal.expectedDecisionDate || date,
-      wonValue: proposal.proposalValue ?? null,
-      owner: proposal.owner,
-    },
-    project: {
-      ...blankOpportunity(),
-      id: `bd-project-from-${proposal.id}`,
-      proposalId: proposal.id,
-      opportunityName: whatWasWon,
-      client: proposal.client,
-      estimatedValue: proposal.proposalValue ?? null,
-      valueHistory: proposal.proposalValue != null ? [{ date, value: proposal.proposalValue, changedBy: proposal.owner }] : [],
-      stage: "Awaiting funding",
-      dateCreated: date,
-      owner: proposal.owner,
-    },
   };
 }
 
@@ -541,22 +540,19 @@ export function buildClientHistory(
     for (const change of lead.statusChanges ?? []) {
       push(atFrom(change.at), "lead", `Lead status ${change.from || "not set"} -> ${change.to}`, record, change.by);
     }
-  }
-
-  for (const proposal of report.proposals.proposals) {
-    if (!sameClient(proposal.client, name)) continue;
-    const record = proposal.client;
-    push(
-      atFrom(proposal.createdAt ?? proposal.dateSubmitted),
-      "proposal",
-      proposal.proposalValue === null
-        ? "Proposal created"
-        : `Proposal created at ${currency(proposal.proposalValue)}`,
-      record,
-      proposal.owner
-    );
-    for (const change of proposal.statusChanges ?? []) {
-      push(atFrom(change.at), "proposal", `Proposal status ${change.from || "not set"} -> ${change.to}`, record, change.by);
+    if (lead.proposalStage) {
+      push(
+        atFrom(lead.proposalDateSubmitted || lead.createdAt || lead.dateReceived),
+        "proposal",
+        lead.proposalValue === null || lead.proposalValue === undefined
+          ? `Proposal: ${lead.proposalStage}`
+          : `Proposal at ${currency(lead.proposalValue)}: ${lead.proposalStage}`,
+        record,
+        lead.owner
+      );
+    }
+    for (const change of lead.proposalStageChanges ?? []) {
+      push(atFrom(change.at), "proposal", `Proposal stage ${change.from || "not set"} -> ${change.to}`, record, change.by);
     }
   }
 
@@ -572,6 +568,17 @@ export function buildClientHistory(
       record,
       project.owner
     );
+    if (project.sourceLeadId && project.awardDate) {
+      push(
+        atFrom(project.awardDate),
+        "proposal",
+        project.estimatedValue === null
+          ? `Business won: ${record}`
+          : `Business won: ${record} at ${currency(project.estimatedValue)}`,
+        record,
+        project.owner
+      );
+    }
     for (const change of project.statusChanges ?? []) {
       push(atFrom(change.at), "project", `Stage ${change.from || "not set"} -> ${change.to}`, record, change.by);
     }
@@ -614,19 +621,6 @@ export function buildClientHistory(
     }
   }
 
-  for (const win of report.newBusiness.newBusiness) {
-    if (!sameClient(win.client, name)) continue;
-    push(
-      atFrom(win.createdAt ?? win.awardDate),
-      "proposal",
-      win.wonValue === null
-        ? `Business won: ${win.businessService || "contract"}`
-        : `Business won: ${win.businessService || "contract"} at ${currency(win.wonValue)}`,
-      win.client,
-      win.owner
-    );
-  }
-
   return events.sort((a, b) => b.at.localeCompare(a.at));
 }
 
@@ -660,34 +654,27 @@ export function generateBdSectionCommentary(
     const byStageText = Object.entries(byStage)
       .map(([stage, count]) => `${stage} ${count}`)
       .join(", ");
-    return `${rows.length} leads recorded (${sources}). Next actions: ${actions}. ${converted} converted by stage reached: ${byStageText}.${warning}`;
+    const proposals = summariseProposals(report);
+    const proposalText = proposals
+      ? ` ${proposals.total} proposal${proposals.total === 1 ? "" : "s"} sent worth R${(proposals.submittedValue ?? 0).toLocaleString("en-ZA")}: ${proposals.won} won, ${proposals.lost} lost, ${proposals.undecided} awaiting a decision.`
+      : "";
+    return `${rows.length} leads recorded (${sources}). Next actions: ${actions}. ${converted} converted by stage reached: ${byStageText}.${proposalText}${warning}`;
   }
-  if (section === "opportunities") {
-    const rows = report.opportunities.opportunities;
-    if (rows.length === 0) return "";
-    const byStage = new Map<string, number>();
-    rows.forEach((r) => byStage.set(r.stage, (byStage.get(r.stage) ?? 0) + 1));
-    const stages = [...byStage.entries()].map(([k, v]) => `${k} ${v}`).join(", ");
-    const totalValue = rows.reduce((sum, r) => sum + (r.estimatedValue ?? 0), 0);
-    const active = rows.filter((r) => r.stage !== "Project close-out");
-    const belowContact = active.filter((r) => projectBelowContact(r, config, today)).length;
-    const awaiting = active.filter((r) => projectAwaitingFundingOverdue(r, config, today)).length;
-    const overdue = active.reduce((sum, r) => sum + overdueReports(r, today), 0);
-    return `${rows.length} projects (${stages}) worth R${totalValue.toLocaleString("en-ZA")}. ${belowContact} below minimum funder contact; ${awaiting} awaiting funding too long; ${overdue} project reports overdue.`;
-  }
-  if (section === "proposals") {
-    const rows = report.proposals.proposals;
-    if (rows.length === 0) return "";
-    const byStatus = new Map<string, number>();
-    rows.forEach((r) => byStatus.set(r.status, (byStatus.get(r.status) ?? 0) + 1));
-    const statuses = [...byStatus.entries()].map(([k, v]) => `${k} ${v}`).join(", ");
-    const value = rows.reduce((sum, r) => sum + (r.proposalValue ?? 0), 0);
-    return `${rows.length} proposals sent (${statuses}) worth R${value.toLocaleString("en-ZA")}.`;
-  }
-  const rows = report.newBusiness.newBusiness;
+  const rows = report.opportunities.opportunities;
   if (rows.length === 0) return "";
-  const total = rows.reduce((sum, r) => sum + (r.wonValue ?? 0), 0);
-  return `${rows.length} contracts won this period worth R${total.toLocaleString("en-ZA")}.`;
+  const byStage = new Map<string, number>();
+  rows.forEach((r) => byStage.set(r.stage, (byStage.get(r.stage) ?? 0) + 1));
+  const stages = [...byStage.entries()].map(([k, v]) => `${k} ${v}`).join(", ");
+  const totalValue = rows.reduce((sum, r) => sum + (r.estimatedValue ?? 0), 0);
+  const active = rows.filter((r) => r.stage !== "Project close-out");
+  const belowContact = active.filter((r) => projectBelowContact(r, config, today)).length;
+  const awaiting = active.filter((r) => projectAwaitingFundingOverdue(r, config, today)).length;
+  const overdue = active.reduce((sum, r) => sum + overdueReports(r, today), 0);
+  const won = summariseNewBusiness(report);
+  const wonText = won
+    ? ` ${won.total} won from converted leads this period worth R${won.totalValue.toLocaleString("en-ZA")}.`
+    : "";
+  return `${rows.length} projects (${stages}) worth R${totalValue.toLocaleString("en-ZA")}. ${belowContact} below minimum funder contact; ${awaiting} awaiting funding too long; ${overdue} project reports overdue.${wonText}`;
 }
 
 /** Fills empty commentary on registers that hold rows. A manager's edit is
@@ -737,16 +724,21 @@ export interface BdComputation {
 /** Which section each KPI is derived from. Used by the submission modal to
  *  tell the manager which register a figure on the review page came from. */
 export const BD_SECTION_KPIS: Record<BdSectionKey, string[]> = {
-  leads: [BD_KPI_IDS.newLeads, BD_KPI_IDS.leadToOpportunityConversion],
+  leads: [
+    BD_KPI_IDS.newLeads,
+    BD_KPI_IDS.leadToOpportunityConversion,
+    BD_KPI_IDS.proposalsSubmitted,
+    BD_KPI_IDS.proposalWinRate,
+    BD_KPI_IDS.proposalConversionRate,
+  ],
   opportunities: [
     BD_KPI_IDS.activeOpportunities,
     BD_KPI_IDS.pipelineValue,
     BD_KPI_IDS.opportunitiesStalled,
     BD_KPI_IDS.awaitingFundingOverdue,
     BD_KPI_IDS.projectReportsOverdue,
+    BD_KPI_IDS.newBusinessWon,
   ],
-  proposals: [BD_KPI_IDS.proposalsSubmitted, BD_KPI_IDS.proposalWinRate, BD_KPI_IDS.proposalConversionRate],
-  newBusiness: [BD_KPI_IDS.newBusinessWon, BD_KPI_IDS.newBusinessWonCount],
 };
 
 export function computeBdKpis(
@@ -758,8 +750,8 @@ export function computeBdKpis(
   const summaries: BdSummaries = {
     leads: report.leads.notApplicable ? null : summariseLeads(report),
     opportunities: report.opportunities.notApplicable ? null : summariseOpportunities(report, config, today),
-    proposals: report.proposals.notApplicable ? null : summariseProposals(report),
-    newBusiness: report.newBusiness.notApplicable ? null : summariseNewBusiness(report),
+    proposals: report.leads.notApplicable ? null : summariseProposals(report),
+    newBusiness: report.opportunities.notApplicable ? null : summariseNewBusiness(report),
   };
 
   const { leads, opportunities, proposals, newBusiness } = summaries;
@@ -776,7 +768,6 @@ export function computeBdKpis(
     [BD_KPI_IDS.proposalWinRate]: proposals?.winRatePct ?? null,
     [BD_KPI_IDS.proposalConversionRate]: proposals?.conversionRatePct ?? null,
     [BD_KPI_IDS.newBusinessWon]: newBusiness?.totalValue ?? null,
-    [BD_KPI_IDS.newBusinessWonCount]: newBusiness?.total ?? null,
   };
 
   const detailFor = (kpiId: string): string => {
@@ -791,9 +782,13 @@ export function computeBdKpis(
       case BD_KPI_IDS.proposalWinRate:
         return proposals && proposals.decided === 0
           ? "No proposal has been decided yet, so a win rate would divide by zero."
-          : "No proposals were recorded in the proposal register.";
+          : "No lead carries a proposal stage.";
+      case BD_KPI_IDS.proposalsSubmitted:
+        return "No lead carries a proposal stage.";
       case BD_KPI_IDS.proposalConversionRate:
-        return "No proposals were recorded in the proposal register.";
+        return "No proposal has been sent yet.";
+      case BD_KPI_IDS.newBusinessWon:
+        return "No project was created from a converted lead in this period.";
       default: {
         const name = kpis.find((k) => k.id === kpiId)?.name ?? kpiId;
         return `${name} cannot be derived from this submission.`;

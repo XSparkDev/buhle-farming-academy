@@ -64,13 +64,13 @@ export function ClientHistoryList({ report, client }: { report: BdReport; client
         ))}
       </ol>
       <p className="text-[10px] text-ink-soft/40">
-        Built from the lead, proposal, project and new business registers in this submission.
+        Built from the lead and project registers in this submission.
       </p>
     </div>
   );
 }
 
-/** Collapsible "Client history" panel shown inside a lead, proposal or
+/** Collapsible "Client history" panel shown inside a lead or
  *  project record. Collapsed by default: a record is read first, its history
  *  second. */
 export function ClientHistoryPanel({

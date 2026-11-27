@@ -151,3 +151,40 @@ describe("Users and access", () => {
     expect(currentStore.users.find((u) => u.id === "u2")?.active).toBe(false);
   });
 });
+
+describe("Business Development lead vocabularies", () => {
+  function list(title: string): HTMLElement {
+    return screen.getByText(title).parentElement as HTMLElement;
+  }
+
+  it("edits lead statuses and proposal stages but protects the ones the app relies on", () => {
+    renderAdmin();
+    const statuses = list("Lead statuses");
+    for (const locked of ["Proposal", "Converted"]) {
+      expect(within(statuses).queryByRole("button", { name: `Remove ${locked}` })).toBeNull();
+      expect((within(statuses).getByDisplayValue(locked) as HTMLInputElement).readOnly).toBe(true);
+    }
+    expect(within(statuses).getByRole("button", { name: "Remove Contacted" })).toBeTruthy();
+
+    const stages = list("Proposal stages");
+    expect(within(stages).queryByRole("button", { name: "Remove Won" })).toBeNull();
+    expect(within(stages).getByRole("button", { name: "Remove Negotiation" })).toBeTruthy();
+  });
+
+  it("keeps a status or stage that saved leads still use", async () => {
+    const user = userEvent.setup();
+    renderAdmin();
+    await user.click(within(list("Proposal stages")).getByRole("button", { name: "Remove Under review" }));
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Remove" }));
+
+    expect(await screen.findByText(/Under review is used by saved leads/)).toBeTruthy();
+    expect(currentStore.bdConfig.proposalStages).toContain("Under review");
+  });
+
+  it("adds a new proposal stage", async () => {
+    const user = userEvent.setup();
+    renderAdmin();
+    await user.click(within(list("Proposal stages")).getByRole("button", { name: "+ Add" }));
+    expect(currentStore.bdConfig.proposalStages).toContain("New stage");
+  });
+});

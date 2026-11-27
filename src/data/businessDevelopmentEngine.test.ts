@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   bdKpisNeedingExplanation,
-  carryProposalForward,
   combineBdCommentary,
   computeBdKpis,
   convertedByNextAction,
@@ -10,6 +9,8 @@ import {
   generateBdSectionCommentary,
   leadAttention,
   leadToProject,
+  newBusinessProjects,
+  projectForConvertedLead,
   overdueReports,
   previewBdStatus,
   reportRowsFor,
@@ -24,6 +25,7 @@ import { DEMO_RISKS } from "./demoData";
 import {
   BD_SUBMISSION_KPIS,
   DEFAULT_BD_CONFIG,
+  blankLead,
   blankOpportunity,
   createBlankBdReport,
   createDemoBdDraft,
@@ -52,29 +54,28 @@ describe("Business Development demo draft", () => {
     expect(result.valid).toBe(true);
   });
 
-  it("derives every BD KPI from the four registers", () => {
+  it("derives every BD KPI from the two registers", () => {
     const draft = createDemoBdDraft();
     const computation = compute(draft);
     expect(computation.skipped).toEqual([]);
-    expect(valueOf(draft, BD_KPI_IDS.newLeads)).toBe(6);
-    expect(valueOf(draft, BD_KPI_IDS.leadToOpportunityConversion)).toBe(33.3); // 2 converted of 6
-    expect(valueOf(draft, BD_KPI_IDS.activeOpportunities)).toBe(7); // 9 rows, 1 Won + 1 Lost
-    expect(valueOf(draft, BD_KPI_IDS.pipelineValue)).toBe(3800000);
+    expect(valueOf(draft, BD_KPI_IDS.newLeads)).toBe(11);
+    expect(valueOf(draft, BD_KPI_IDS.leadToOpportunityConversion)).toBe(45.5); // 5 converted of 11
+    expect(valueOf(draft, BD_KPI_IDS.activeOpportunities)).toBe(9); // 11 rows, 2 closed out
+    expect(valueOf(draft, BD_KPI_IDS.pipelineValue)).toBe(4750000);
     expect(valueOf(draft, BD_KPI_IDS.opportunitiesStalled)).toBe(1); // below minimum contact
     expect(valueOf(draft, BD_KPI_IDS.awaitingFundingOverdue)).toBe(0); // 180-day limit
-    expect(valueOf(draft, BD_KPI_IDS.proposalsSubmitted)).toBe(5);
+    expect(valueOf(draft, BD_KPI_IDS.proposalsSubmitted)).toBe(4); // the Drafted one is not sent
     expect(valueOf(draft, BD_KPI_IDS.proposalWinRate)).toBe(50); // 1 of 2 decided
-    expect(valueOf(draft, BD_KPI_IDS.proposalConversionRate)).toBe(20); // 1 of 5 sent
-    expect(valueOf(draft, BD_KPI_IDS.newBusinessWon)).toBe(950000);
-    expect(valueOf(draft, BD_KPI_IDS.newBusinessWonCount)).toBe(2);
+    expect(valueOf(draft, BD_KPI_IDS.proposalConversionRate)).toBe(25); // 1 of 4 sent
+    expect(valueOf(draft, BD_KPI_IDS.newBusinessWon)).toBe(950000); // the two awarded in October
   });
 
   it("flags the figures that will raise an Early Warning on submit", () => {
     const needsExplanation = bdKpisNeedingExplanation(compute(createDemoBdDraft()), BD_SUBMISSION_KPIS);
     const ids = needsExplanation.map((n) => n.kpiId);
-    // 7 active opportunities sits below the amber threshold of 8.
+    // 9 active projects sits between the amber 8 and the green 12.
     expect(ids).toContain(BD_KPI_IDS.activeOpportunities);
-    expect(needsExplanation.find((n) => n.kpiId === BD_KPI_IDS.activeOpportunities)?.status).toBe("red");
+    expect(needsExplanation.find((n) => n.kpiId === BD_KPI_IDS.activeOpportunities)?.status).toBe("amber");
   });
 });
 
@@ -88,17 +89,8 @@ describe("Business Development engine rules", () => {
 
   it("does not divide by zero when no proposal has been decided", () => {
     const report = blank();
-    report.proposals.proposals = [
-      {
-        id: "p1",
-        client: "Kgatelopele Co-op",
-        dateSubmitted: "2026-10-02",
-        proposalValue: 100000,
-        owner: "Zamo Shongwe",
-        status: "Under Review",
-        won: null,
-        notes: "",
-      },
+    report.leads.leads = [
+      { ...blankLead(), id: "p1", organisation: "Kgatelopele Co-op", status: "Proposal", proposalStage: "Under review", proposalValue: 100000 },
     ];
     const computation = compute(report);
     expect(computation.entries.find((e) => e.kpiId === BD_KPI_IDS.proposalsSubmitted)?.value).toBe(1);
@@ -205,7 +197,7 @@ describe("Business Development engine rules", () => {
   });
 
   it("reports an unapproved threshold as threshold_unset, never as a colour", () => {
-    const kpi = BD_SUBMISSION_KPIS.find((k) => k.id === BD_KPI_IDS.newBusinessWonCount)!;
+    const kpi = BD_SUBMISSION_KPIS.find((k) => k.id === BD_KPI_IDS.proposalConversionRate)!;
     expect(previewBdStatus(kpi, 2).status).toBe("threshold_unset");
     const graded = BD_SUBMISSION_KPIS.find((k) => k.id === BD_KPI_IDS.pipelineValue)!;
     expect(previewBdStatus(graded, 3800000).status).toBe("green");
@@ -226,13 +218,28 @@ describe("Business Development cross-register actions", () => {
     expect(project.estimatedValue).toBe(lead.estimatedValue);
   });
 
-  it("carries a won proposal into both New Business and Active Projects", () => {
-    const proposal = createDemoBdDraft().proposals.proposals.find((p) => p.status === "Won")!;
-    const carried = carryProposalForward(proposal, TODAY_FIXED);
-    expect(carried.newBusiness.proposalId).toBe(proposal.id);
-    expect(carried.newBusiness.businessService).toBe(proposal.whatWasWon);
-    expect(carried.project.proposalId).toBe(proposal.id);
-    expect(carried.project.stage).toBe("Awaiting funding");
+  it("creates one project for a converted lead and never a second", () => {
+    const report = blank();
+    const lead = { ...blankLead(), id: "l1", organisation: "Green Farms", status: "Converted", owner: "Zamo Shongwe", estimatedValue: 5000, proposalValue: 9000 };
+    report.leads.leads = [lead];
+    const project = projectForConvertedLead(report, lead, TODAY_FIXED)!;
+
+    expect(project).toMatchObject({ sourceLeadId: "l1", estimatedValue: 9000, awardDate: "2026-10-07" });
+    report.opportunities.opportunities = [project];
+    expect(projectForConvertedLead(report, lead, TODAY_FIXED)).toBeNull();
+    expect(projectForConvertedLead(report, { ...lead, id: "l2", status: "Qualified" }, TODAY_FIXED)).toBeNull();
+  });
+
+  it("counts new business only from converted-lead projects awarded this period or later", () => {
+    const report = blank();
+    const project = (id: string, extra: object) => ({ ...blankOpportunity(), id, estimatedValue: 100, dateCreated: "2026-09-01", ...extra });
+    report.opportunities.opportunities = [
+      project("typed-in", { awardDate: "2026-10-02" }),
+      project("earlier", { sourceLeadId: "a", awardDate: "2026-09-30" }),
+      project("this-month", { sourceLeadId: "b", awardDate: "2026-10-01" }),
+    ];
+    expect(newBusinessProjects(report).map((p) => p.id)).toEqual(["this-month"]);
+    expect(valueOf(report, BD_KPI_IDS.newBusinessWon)).toBe(100);
   });
 
   it("groups converted leads by the stage reached", () => {
@@ -244,7 +251,7 @@ describe("Business Development cross-register actions", () => {
     }));
     const groups = convertedByNextAction(leads);
     expect(groups["Meeting 2"]).toBe(1);
-    expect(groups.Proposal).toBe(5);
+    expect(groups.Proposal).toBe(10);
     expect(generateBdSectionCommentary({ ...draft, leads: { ...draft.leads, leads } }, "leads")).toMatch(
       /converted by stage reached/
     );
@@ -301,8 +308,8 @@ describe("Business Development cross-register actions", () => {
     draft.leads.leads[0] = { ...draft.leads.leads[0], source: "Referral", nextAction: "Meeting 1" };
     draft.leads.leads[1] = { ...draft.leads.leads[1], nextAction: "Meeting 3", status: "Contacted" };
     const generated = generateBdSectionCommentary(draft, "leads", DEFAULT_BD_CONFIG, TODAY_FIXED);
-    expect(generated).toMatch(/6 leads recorded/);
-    expect(generated).toMatch(/1 from Referral/);
+    expect(generated).toMatch(/11 leads recorded/);
+    expect(generated).toMatch(/\d from Referral/);
     expect(generated).toMatch(/1 x Meeting 1/);
     expect(generated).toMatch(/1 lead needs a change of approach/);
   });
@@ -321,8 +328,9 @@ describe("Business Development cross-register actions", () => {
   it("generates commentary from rows but respects a manager's edit", () => {
     const draft = createDemoBdDraft();
     const generated = generateBdSectionCommentary(draft, "leads", DEFAULT_BD_CONFIG, TODAY_FIXED);
-    expect(generated).toMatch(/6 leads recorded/);
+    expect(generated).toMatch(/11 leads recorded/);
     expect(generated).toMatch(/converted/);
+    expect(generated).toMatch(/4 proposals sent/);
 
     const filled = withGeneratedCommentary(draft, DEFAULT_BD_CONFIG, TODAY_FIXED);
     expect(filled.leads.commentary).toBe(generated);
@@ -355,12 +363,10 @@ describe("Business Development cross-register actions", () => {
 
   it("combines section commentaries under their names and tolerates empty sections", () => {
     const draft = withGeneratedCommentary(createDemoBdDraft(), DEFAULT_BD_CONFIG, TODAY_FIXED);
-    draft.proposals.commentary = "";
     const combined = combineBdCommentary(draft);
     expect(combined).toMatch(/^Leads:/);
     expect(combined).toMatch(/Active Projects:/);
-    expect(combined).not.toMatch(/Proposals:/);
-    expect(combined).toMatch(/New Business:/);
+    expect(combined).not.toMatch(/Proposals:|New Business:/);
   });
 });
 
@@ -379,7 +385,7 @@ describe("Business Development validation", () => {
 
   it("accepts an empty section only when it is marked Not Applicable", () => {
     const report = blank();
-    for (const key of ["leads", "opportunities", "proposals", "newBusiness"] as const) {
+    for (const key of ["leads", "opportunities"] as const) {
       report[key].notApplicable = true;
     }
     report.reportingPeriod = "October 2026";
@@ -387,12 +393,15 @@ describe("Business Development validation", () => {
     expect(validateBdReport(report, { config: DEFAULT_BD_CONFIG, today: TODAY }).valid).toBe(true);
   });
 
-  it("refuses a proposal whose status and won flag disagree", () => {
+  it("refuses a lead at Proposal until a stage is chosen, and Not set counts", () => {
     const report = createDemoBdDraft();
-    report.proposals.proposals[0] = { ...report.proposals.proposals[0], won: false };
-    const result = validateBdReport(report, { config: DEFAULT_BD_CONFIG, today: TODAY });
-    expect(result.bySection.proposals.state).toBe("incomplete");
-    expect(result.issues.some((i) => i.message.includes("Status is Won"))).toBe(true);
+    const check = (proposalStage: string) => {
+      report.leads.leads[0] = { ...report.leads.leads[0], status: "Proposal", proposalStage };
+      return validateBdReport(report, { config: DEFAULT_BD_CONFIG, today: TODAY });
+    };
+    expect(check("").issues.map((i) => i.message)).toContain("Lead 1 - Proposal stage is required");
+    expect(check("Not set").valid).toBe(true);
+    expect(check("Maybe").issues.some((i) => i.message.includes("not an approved proposal stage"))).toBe(true);
   });
 
   it("ignores the deprecated probability field on older drafts", () => {
@@ -414,7 +423,7 @@ describe("Business Development validation", () => {
 
   it("accepts a Lost proposal with no lost reason", () => {
     const report = createDemoBdDraft();
-    report.proposals.proposals[0] = { ...report.proposals.proposals[0], status: "Lost", won: false, lostReason: undefined };
+    report.leads.leads[0] = { ...report.leads.leads[0], status: "Proposal", proposalStage: "Lost", lostReason: "" };
     const result = validateBdReport(report, { config: DEFAULT_BD_CONFIG, today: TODAY });
     expect(result.valid).toBe(true);
   });

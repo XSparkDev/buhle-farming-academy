@@ -4,25 +4,22 @@ import type { ReportingFrequency } from "./index";
 
 export const BUSINESS_DEVELOPMENT_DEPARTMENT = "Business Development" as const;
 
-export const BD_SECTION_KEYS = ["leads", "opportunities", "proposals", "newBusiness"] as const;
+export const BD_SECTION_KEYS = ["leads", "opportunities"] as const;
 
 export type BdSectionKey = (typeof BD_SECTION_KEYS)[number];
 
 export const BD_SECTION_LABELS: Record<BdSectionKey, string> = {
   leads: "Leads",
   opportunities: "Active Projects",
-  proposals: "Proposals",
-  newBusiness: "New Business",
 };
 
 /** One-line explanation shown on each section, so a manager knows what the
  *  register is for before opening it. */
 export const BD_SECTION_PURPOSE: Record<BdSectionKey, string> = {
-  leads: "Who asked about Buhle this period, where they came from, and what happened next.",
+  leads:
+    "Who asked about Buhle, where they came from, and how far each has got, including any proposal. A lead saved as Converted becomes an Active Project.",
   opportunities:
     "Live projects, their value and how long since anyone touched them. One row per project; a client can have several projects.",
-  proposals: "Proposals actually sent, and which of the decided ones were won.",
-  newBusiness: "Contracts won, what they are worth, and when they started.",
 };
 
 export type BdSectionState = "complete" | "incomplete" | "attention" | "not_available" | "not_applicable";
@@ -46,8 +43,6 @@ export interface BdSectionEnvelope {
 
 export type OpportunityStage = "Awaiting funding" | "Implementation" | "Maintenance" | "Project close-out";
 
-export type ProposalStatus = "Draft" | "Submitted" | "Under Review" | "Negotiation" | "Won" | "Lost" | "Withdrawn";
-
 export type LeadSource = "Website" | "Referral" | "Partnership" | "Existing client" | "Tender" | "Direct enquiry" | "Event" | "Other";
 
 export type PartnershipStatus = "Identified" | "Contacted" | "Discussion" | "Proposal" | "Active" | "Closed" | "Not Proceeding";
@@ -66,6 +61,16 @@ export interface Lead {
   status: string;
   /** Status changes made in this demo session, newest last. */
   statusChanges?: { from: string; to: string; at: string; by: string }[];
+  /** How far the proposal has got. Chosen while the lead's status is
+   *  Proposal, and kept afterwards so a won or lost proposal still counts. */
+  proposalStage?: string;
+  /** Proposal stage changes made in this demo session, newest last. */
+  proposalStageChanges?: { from: string; to: string; at: string; by: string }[];
+  proposalValue?: number | null;
+  proposalDateSubmitted?: string;
+  expectedDecisionDate?: string;
+  whatWasWon?: string;
+  lostReason?: string;
   nextAction?: string;
   nextActionDate?: string;
   /** Optional note, used when a project is returned to Leads. */
@@ -111,10 +116,12 @@ export interface Opportunity {
   expectedCloseDate?: string;
   owner: string;
   status?: string;
-  /** Set when this project was moved from a Converted lead. */
+  /** Set when this project was created from a Converted lead. While it is
+   *  set, saving that lead again does not create a second project. */
   sourceLeadId?: string;
-  /** Set when this project was carried forward from a won proposal. */
-  proposalId?: string;
+  /** When the work was won. */
+  awardDate?: string;
+  businessCategory?: string;
   /** Reporting schedule for this project. Old drafts keep dueDates/submissions;
    *  new drafts use one report row per report, including its type and state. */
   reporting?: {
@@ -134,57 +141,12 @@ export interface Opportunity {
   closeOutDate?: string;
 }
 
-export interface Proposal {
-  id: string;
-  createdAt?: string;
-  updatedAt?: string;
-  client: string;
-  opportunityId?: string;
-  dateSubmitted: string;
-  proposalValue: number | null;
-  expectedDecisionDate?: string;
-  owner: string;
-  status: ProposalStatus;
-  /** Status changes made in this demo session, newest last. */
-  statusChanges?: { from: string; to: string; at: string; by: string }[];
-  won: boolean | null;
-  /** What the client actually awarded, used when carrying a win forward. */
-  whatWasWon?: string;
-  lostReason?: string;
-  notes?: string;
-}
-
-export interface NewBusiness {
-  id: string;
-  createdAt?: string;
-  updatedAt?: string;
-  client: string;
-  opportunityId?: string;
-  /** Set when this win was carried forward from a won proposal. */
-  proposalId?: string;
-  businessService?: string;
-  awardDate: string;
-  contractStartDate?: string;
-  wonValue: number | null;
-  owner: string;
-  businessCategory?: string;
-  notes?: string;
-}
-
 export interface BdLeadsData extends BdSectionEnvelope {
   leads: Lead[];
 }
 
 export interface BdOpportunitiesData extends BdSectionEnvelope {
   opportunities: Opportunity[];
-}
-
-export interface BdProposalsData extends BdSectionEnvelope {
-  proposals: Proposal[];
-}
-
-export interface BdNewBusinessData extends BdSectionEnvelope {
-  newBusiness: NewBusiness[];
 }
 
 export interface BdReport {
@@ -202,8 +164,6 @@ export interface BdReport {
   dataSource?: BdDataSource;
   leads: BdLeadsData;
   opportunities: BdOpportunitiesData;
-  proposals: BdProposalsData;
-  newBusiness: BdNewBusinessData;
   sectionStates?: Record<BdSectionKey, BdSectionState>;
 }
 
@@ -214,7 +174,6 @@ export const BD_KPI_IDS = {
   proposalsSubmitted: "bd-proposals-submitted",
   proposalWinRate: "bd-proposal-win-rate",
   newBusinessWon: "bd-new-business-won",
-  newBusinessWonCount: "bd-new-business-won-count",
   opportunitiesStalled: "bd-opportunities-stalled",
   awaitingFundingOverdue: "bd-awaiting-funding-overdue",
   projectReportsOverdue: "bd-project-reports-overdue",
@@ -232,7 +191,8 @@ export interface BdConfig {
   /** Where a project stands in its own right, shown as a badge on the record
    *  and kept apart from the funding stage. Editable in Administration. */
   projectStatuses: string[];
-  proposalStatuses: readonly ProposalStatus[] | string[];
+  /** How far a proposal has got, chosen on a lead with status Proposal. */
+  proposalStages: string[];
   partnershipStatuses: readonly PartnershipStatus[] | string[];
   opportunityTypes: string[];
   businessCategories: string[];

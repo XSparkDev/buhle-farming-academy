@@ -143,3 +143,22 @@ describe("a new block", () => {
     }
   });
 });
+
+describe("Early Warning preview", () => {
+  it("sits directly below Section figures and floats only when switched on", async () => {
+    const user = userEvent.setup();
+    renderModal(BdSubmitDataModal);
+
+    const figures = screen.getByTestId("section-panel");
+    const preview = screen.getByTestId("early-warning");
+    expect(figures.nextElementSibling).toBe(preview);
+    expect(preview.textContent).toMatch(/Early Warning preview/);
+    expect(preview.className).not.toMatch(/sticky/);
+
+    await user.click(screen.getByRole("button", { name: "Float the preview while scrolling" }));
+    expect(preview.className).toMatch(/sticky/);
+
+    await user.click(screen.getByRole("button", { name: "Stop floating the preview" }));
+    expect(preview.className).not.toMatch(/sticky/);
+  });
+});

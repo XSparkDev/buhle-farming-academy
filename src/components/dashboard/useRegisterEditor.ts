@@ -35,8 +35,10 @@ function revealBlock(id: string) {
   const room = node.closest<HTMLElement>(".overflow-y-auto")?.clientHeight || window.innerHeight;
   // A block that fits is centred. A taller one cannot be, without hiding its
   // first fields, so it starts a little way down the window instead.
-  const fits = node.offsetHeight <= room * 0.8;
-  node.style.scrollMarginTop = fits ? "" : `${Math.round(room * 0.2)}px`;
+  const floating = document.querySelector<HTMLElement>('[data-floating="true"]')?.offsetHeight ?? 0;
+  const fits = !floating && node.offsetHeight <= room * 0.8;
+  const offset = floating ? floating + 12 : Math.round(room * 0.2);
+  node.style.scrollMarginTop = fits ? "" : `${offset}px`;
   node.scrollIntoView({ block: fits ? "center" : "start", behavior: "smooth" });
 }
 

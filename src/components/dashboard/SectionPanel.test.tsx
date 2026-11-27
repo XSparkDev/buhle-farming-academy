@@ -124,3 +124,22 @@ describe("adding a record", () => {
     expect((screen.getByRole("searchbox", { name: search }) as HTMLInputElement).value).toBe("");
   });
 });
+
+describe("a new block", () => {
+  it("is scrolled into view as soon as it is added", async () => {
+    const scrolled: string[] = [];
+    const original = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+      scrolled.push(this.dataset.recordId ?? "");
+    };
+    try {
+      const user = userEvent.setup();
+      renderModal(OperationsSubmitDataModal);
+      await user.click(await screen.findByRole("button", { name: /Add registration/ }));
+      const added = (document.querySelector("[data-record-id]") as HTMLElement).dataset.recordId;
+      expect(scrolled).toContain(added);
+    } finally {
+      HTMLElement.prototype.scrollIntoView = original;
+    }
+  });
+});

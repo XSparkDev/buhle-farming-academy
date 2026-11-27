@@ -26,13 +26,13 @@ function unchanged<T extends { id: string }>(edit: RecordEditState<T>): boolean 
   return !edit.isNew && strip(edit.draft) === strip(edit.original);
 }
 
-function revealBlock(id: string) {
+function revealBlock(id: string, block: ScrollLogicalPosition = "center") {
   if (typeof document === "undefined") return;
   const blocks = Array.from(document.querySelectorAll<HTMLElement>("[data-record-id]"));
   const node = blocks.find((element) => element.dataset.recordId === id);
   // jsdom has no scrollIntoView; the guard keeps the behaviour testable.
   if (node && typeof node.scrollIntoView === "function") {
-    node.scrollIntoView({ block: "center", behavior: "smooth" });
+    node.scrollIntoView({ block, behavior: "smooth" });
   }
 }
 
@@ -71,6 +71,13 @@ export function useRegisterEditor<T extends { id: string }>({
   const [errors, setErrors] = useState<string[]>([]);
   const [blockedMessage, setBlockedMessage] = useState<string | null>(null);
   const [highlightId, setHighlightId] = useState<string | null>(null);
+  const [newId, setNewId] = useState<string | null>(null);
+
+  // Runs after the new block has rendered, so the whole form comes into view
+  // without the user having to scroll to it.
+  useEffect(() => {
+    if (newId) revealBlock(newId, "start");
+  }, [newId]);
 
   useEffect(() => {
     if (!highlightId) return;
@@ -95,6 +102,7 @@ export function useRegisterEditor<T extends { id: string }>({
   function startEdit(row: T, isNew = false) {
     if (!guard(row.id)) return;
     setEdit({ id: row.id, draft: { ...row }, original: { ...row }, isNew });
+    if (isNew) setNewId(row.id);
     setExpanded([row.id]);
     setErrors([]);
     setBlockedMessage(null);

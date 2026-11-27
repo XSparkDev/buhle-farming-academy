@@ -876,7 +876,7 @@ export function OpportunitySection({
         title="Return to Leads?"
         message={
           returning
-            ? `Are you sure you want to remove "${returning.opportunityName}" from Active Projects? This cannot be undone. A lead will be created for it.`
+            ? `"${returning.opportunityName}" will move out of Active Projects and back to Leads.`
             : ""
         }
         onClose={() => setReturning(null)}
@@ -894,15 +894,16 @@ export function OpportunitySection({
 
 <ConfirmDialog
         open={Boolean(removing)}
-        title="Remove this record?"
+        title="Remove from list?"
         message={
-          `Are you sure you want to remove "${removing?.opportunityName || "this project"}"? This cannot be undone.` +
+          `"${removing?.opportunityName || "This project"}" will be removed.` +
           (removing?.sourceLeadId || removing?.proposalId
             ? " The source lead or proposal stays in its register and will show as not moved."
             : "")
         }
         onClose={() => setRemoving(null)}
         actions={[
+          { label: "Cancel", tone: "quiet", onClick: () => setRemoving(null) },
           {
             label: "Remove project only",
             tone: "danger",
@@ -910,7 +911,6 @@ export function OpportunitySection({
               if (removing) onChange({ ...data, opportunities: data.opportunities.filter((r) => r.id !== removing.id) });
             },
           },
-          { label: "Cancel", tone: "quiet", onClick: () => setRemoving(null) },
         ]}
       />
 
@@ -1274,15 +1274,16 @@ export function ProposalSection({
 
 <ConfirmDialog
         open={Boolean(removing)}
-        title="Remove this proposal?"
+        title="Remove proposal?"
         message={
-          `Are you sure you want to remove the proposal for "${removing?.client || "this client"}"? This cannot be undone. ` +
+          `The proposal for "${removing?.client || "this client"}" will be removed. ` +
           (linkedCount > 0
             ? `It was carried forward into ${linkedLabels.join(" and ")}. Choose whether to remove only the proposal, or the proposal together with those linked rows.`
             : "No linked rows were carried forward.")
         }
         onClose={() => setRemoving(null)}
         actions={[
+          { label: "Cancel", tone: "quiet", onClick: () => setRemoving(null) },
           {
             label: "Remove proposal only",
             tone: "danger",
@@ -1300,7 +1301,6 @@ export function ProposalSection({
               onRemoveLinked?.(removing);
             },
           },
-          { label: "Cancel", tone: "quiet", onClick: () => setRemoving(null) },
         ]}
       />
 
@@ -1500,10 +1500,11 @@ export function NewBusinessSection({
 
 <ConfirmDialog
         open={Boolean(removing)}
-        title="Remove this record?"
-        message={`Are you sure you want to remove the win for "${removing?.client || "this client"}"? This cannot be undone.`}
+        title="Remove from list?"
+        message={`The win for "${removing?.client || "this client"}" will be removed.`}
         onClose={() => setRemoving(null)}
         actions={[
+          { label: "Cancel", tone: "quiet", onClick: () => setRemoving(null) },
           {
             label: "Remove",
             tone: "danger",
@@ -1511,7 +1512,6 @@ export function NewBusinessSection({
               if (removing) onChange({ ...data, newBusiness: data.newBusiness.filter((r) => r.id !== removing.id) });
             },
           },
-          { label: "Cancel", tone: "quiet", onClick: () => setRemoving(null) },
         ]}
       />
 

@@ -176,7 +176,7 @@ describe("Business Development dashboard", () => {
     await user.click(screen.getByRole("button", { name: "Expand record 1" }));
     await user.click(screen.getByRole("button", { name: "Remove" }));
     const dialog = await screen.findByRole("dialog");
-    expect(dialog.textContent).toContain("Are you sure you want to remove");
+    expect(dialog.textContent).toContain("will be removed");
     expect(within(dialog).getByRole("button", { name: "Cancel" })).toBeTruthy();
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -321,7 +321,7 @@ describe("Business Development dashboard", () => {
     await user.click(screen.getByRole("button", { name: "Expand record 5" }));
     await user.click(screen.getByRole("button", { name: "Return to Leads" }));
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText(/Are you sure you want to remove ".*" from Active Projects/)).toBeTruthy();
+    expect(within(dialog).getByText(/will move out of Active Projects and back to Leads/)).toBeTruthy();
     await user.click(within(dialog).getByRole("button", { name: "Return to Leads" }));
     await user.click(await screen.findByRole("button", { name: /^Leads/ }));
     // One demo lead already existed; the returned project adds a second.

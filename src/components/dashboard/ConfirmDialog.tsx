@@ -61,16 +61,16 @@ export function ConfirmDialog({
 
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-ink/40 backdrop-blur-sm" onClick={onClose} aria-hidden="true" />
+      <div className="absolute inset-0 bg-ink/20" onClick={onClose} aria-hidden="true" />
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="confirm-title"
         aria-describedby="confirm-message"
-        className="card-surface relative z-10 w-full max-w-md rounded-3xl border border-ink/10 bg-white p-6 shadow-xl"
+        className="card-surface relative z-10 w-full max-w-sm rounded-3xl border border-ink/10 bg-white p-6 shadow-lg"
       >
-        <h2 id="confirm-title" className="text-lg font-bold text-ink">
+        <h2 id="confirm-title" className="text-base font-semibold text-ink">
           {title}
         </h2>
         <p id="confirm-message" className="mt-2 text-sm leading-relaxed text-ink-soft/70">
@@ -89,7 +89,7 @@ export function ConfirmDialog({
               }}
               className={`rounded-full px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40 ${
                 action.tone === "danger"
-                  ? "bg-rose-600 text-white hover:bg-rose-700"
+                  ? "border border-ink/15 bg-white text-rose-600 hover:bg-rose-50"
                   : action.tone === "quiet"
                     ? "border border-ink/10 text-ink-soft/70 hover:bg-ink/5"
                     : "bg-ink text-butter hover:bg-ink-soft"
@@ -133,8 +133,8 @@ export function ConfirmRemoveButton({
       </button>
       <ConfirmDialog
         open={open}
-        title="Remove this record?"
-        message={`Are you sure you want to remove ${subject}? This cannot be undone.`}
+        title="Remove from list?"
+        message={`${subject.charAt(0).toUpperCase()}${subject.slice(1)} will be removed.`}
         actions={[
           { label: "Cancel", tone: "quiet", onClick: () => {} },
           { label: "Remove", tone: "danger", onClick: onConfirm },

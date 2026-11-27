@@ -1,3 +1,4 @@
+import { revealAddedRow } from "../revealAddedRow";
 import { ConfirmRemoveButton } from "../ConfirmDialog";
 import { SelectField, TextField } from "../RegisterFields";
 import { reportRowsFor } from "../../../data/businessDevelopmentEngine";
@@ -218,7 +219,7 @@ export function ProjectReportingEditor({
       )}
       <button
         type="button"
-        onClick={() =>
+        onClick={(event) => {
           commit([
             ...rows,
             {
@@ -226,8 +227,9 @@ export function ProjectReportingEditor({
               reportType: reportTypes[0] ?? "Progress report",
               dueDate: "",
             },
-          ])
-        }
+          ]);
+          revealAddedRow(event.currentTarget);
+        }}
         className="self-start rounded-xl border border-ink/15 px-3 py-1 text-[11px] font-semibold text-ink hover:bg-ink/5"
       >
         + Add report row

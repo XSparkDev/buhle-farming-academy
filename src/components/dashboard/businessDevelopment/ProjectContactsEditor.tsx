@@ -1,3 +1,4 @@
+import { revealAddedRow } from "../revealAddedRow";
 import { ConfirmRemoveButton } from "../ConfirmDialog";
 import { SelectField, TextArea, TextField } from "../RegisterFields";
 
@@ -77,7 +78,10 @@ export function ProjectContactsEditor({
       )}
       <button
         type="button"
-        onClick={() => onChange([...contacts, { date: "", channel: channels[0] ?? "" }])}
+        onClick={(event) => {
+          onChange([...contacts, { date: "", channel: channels[0] ?? "" }]);
+          revealAddedRow(event.currentTarget);
+        }}
         className="self-start rounded-xl border border-ink/15 px-3 py-1.5 text-[11px] font-semibold text-ink hover:bg-ink/5"
       >
         + Add contact

@@ -99,6 +99,8 @@ export type EnrolmentStatus = "Enrolled" | "In Progress" | "Waitlisted" | "Withd
 
 export interface EnrolmentRecord {
   id: string;
+  /** ISO timestamp set when the row is first created. */
+  createdAt?: string;
   /** Learner name or learner number. Free text: Buhle has no learner ID
    *  scheme confirmed yet, so this is whatever the register actually holds. */
   learner: string;
@@ -127,6 +129,8 @@ export interface OperationsEnrolmentData extends OperationsSectionEnvelope {
 
 export interface AttendanceRecord {
   id: string;
+  /** ISO timestamp set when the row is first created. */
+  createdAt?: string;
   course: string;
   cohort: string;
   /** ISO date the session was delivered. */
@@ -158,6 +162,8 @@ export type DeliveryMode = "Face to Face" | "Online" | "Blended" | "Workplace";
 
 export interface TrainingRecord {
   id: string;
+  /** ISO timestamp set when the row is first created. */
+  createdAt?: string;
   course: string;
   cohort: string;
   /** Delivery mode, from the configured vocabulary. */
@@ -187,6 +193,8 @@ export type CompletionOutcome = "Completed" | "Partially Completed" | "Not Compl
 
 export interface CompletionRecord {
   id: string;
+  /** ISO timestamp set when the row is first created. */
+  createdAt?: string;
   learner: string;
   course: string;
   cohort: string;
@@ -227,6 +235,8 @@ export type DropoutReasonCategory =
 
 export interface DropoutRecord {
   id: string;
+  /** ISO timestamp set when the row is first created. */
+  createdAt?: string;
   learner: string;
   course: string;
   cohort: string;
@@ -262,6 +272,8 @@ export type ProjectStatus = "Not Started" | "On Track" | "At Risk" | "Delayed" |
 
 export interface ProjectRecord {
   id: string;
+  /** ISO timestamp set when the row is first created. */
+  createdAt?: string;
   projectName: string;
   type: ProjectType | "";
   status: ProjectStatus | "";
@@ -292,6 +304,8 @@ export type AssetStatus = "In Use" | "Idle" | "Maintenance" | "Disposed" | "Not 
 
 export interface AssetRecord {
   id: string;
+  /** ISO timestamp set when the row is first created. */
+  createdAt?: string;
   assetName: string;
   /** Serial, tag or registration number. The thing that identifies the physical
    *  item on a Buhle register. */

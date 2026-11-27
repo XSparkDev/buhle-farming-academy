@@ -116,6 +116,7 @@ function newId(prefix: string): string {
 export function blankEnrolmentRecord(): EnrolmentRecord {
   return {
     id: newId("enr"),
+    createdAt: new Date().toISOString(),
     learner: "",
     course: "",
     cohort: "",
@@ -131,6 +132,7 @@ export function blankEnrolmentRecord(): EnrolmentRecord {
 export function blankAttendanceRecord(): AttendanceRecord {
   return {
     id: newId("att"),
+    createdAt: new Date().toISOString(),
     course: "",
     cohort: "",
     sessionDate: "",
@@ -146,6 +148,7 @@ export function blankAttendanceRecord(): AttendanceRecord {
 export function blankTrainingRecord(): TrainingRecord {
   return {
     id: newId("trn"),
+    createdAt: new Date().toISOString(),
     course: "",
     cohort: "",
     deliveryMode: "",
@@ -162,6 +165,7 @@ export function blankTrainingRecord(): TrainingRecord {
 export function blankCompletionRecord(): CompletionRecord {
   return {
     id: newId("cmp"),
+    createdAt: new Date().toISOString(),
     learner: "",
     course: "",
     cohort: "",
@@ -176,6 +180,7 @@ export function blankCompletionRecord(): CompletionRecord {
 export function blankDropoutRecord(): DropoutRecord {
   return {
     id: newId("dro"),
+    createdAt: new Date().toISOString(),
     learner: "",
     course: "",
     cohort: "",
@@ -192,6 +197,7 @@ export function blankDropoutRecord(): DropoutRecord {
 export function blankProjectRecord(): ProjectRecord {
   return {
     id: newId("prj"),
+    createdAt: new Date().toISOString(),
     projectName: "",
     type: "",
     status: "",
@@ -209,6 +215,7 @@ export function blankProjectRecord(): ProjectRecord {
 export function blankAssetRecord(): AssetRecord {
   return {
     id: newId("ast"),
+    createdAt: new Date().toISOString(),
     assetName: "",
     assetTag: "",
     category: "",

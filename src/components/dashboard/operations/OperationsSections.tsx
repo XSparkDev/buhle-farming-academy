@@ -1,3 +1,5 @@
+import { RegisterCsvBar } from "../../common/RegisterCsvBar";
+import { operationsCsvSpecs } from "../../../data/operationsCsv";
 import {
   OpsCheckbox,
   OpsFieldset,
@@ -135,6 +137,15 @@ export function EnrolmentSection({
           <OpsFieldset
             title="Register (typed)"
             description="One row per registration. Status is what decides whether a learner counts as active, so it is required rather than assumed."
+            aside={
+              <RegisterCsvBar
+                spec={operationsCsvSpecs(config).enrolments}
+                records={data.records}
+                onImport={(imported, mode) =>
+                  onChange({ ...data, records: mode === "replace" ? imported : [...data.records, ...imported] })
+                }
+              />
+            }
           >
             <OpsRecordTable<EnrolmentRecord>
               rows={data.records}
@@ -323,6 +334,15 @@ export function AttendanceSection({
           <OpsFieldset
             title="Session register (typed)"
             description="Counts only. There is no attendance percentage input: the rate is calculated from these rows, because a typed rate and the register behind it can disagree."
+            aside={
+              <RegisterCsvBar
+                spec={operationsCsvSpecs(config).attendance}
+                records={data.records}
+                onImport={(imported, mode) =>
+                  onChange({ ...data, records: mode === "replace" ? imported : [...data.records, ...imported] })
+                }
+              />
+            }
           >
             <OpsRecordTable<AttendanceRecord>
               rows={data.records}
@@ -502,6 +522,15 @@ export function TrainingSection({
           <OpsFieldset
             title="Delivery records (typed)"
             description="One row per delivery. Hours are contact hours, not sessions: a half-day and a full day are not the same amount of training."
+            aside={
+              <RegisterCsvBar
+                spec={operationsCsvSpecs(config).training}
+                records={data.records}
+                onImport={(imported, mode) =>
+                  onChange({ ...data, records: mode === "replace" ? imported : [...data.records, ...imported] })
+                }
+              />
+            }
           >
             <OpsRecordTable<TrainingRecord>
               rows={data.records}
@@ -666,6 +695,15 @@ export function CompletionSection({
           <OpsFieldset
             title="Outcomes (typed)"
             description="One row per recorded outcome. Withdrawn learners appear here too: a learner who left is a real outcome of the course."
+            aside={
+              <RegisterCsvBar
+                spec={operationsCsvSpecs(config).completion}
+                records={data.records}
+                onImport={(imported, mode) =>
+                  onChange({ ...data, records: mode === "replace" ? imported : [...data.records, ...imported] })
+                }
+              />
+            }
           >
             <OpsRecordTable<CompletionRecord>
               rows={data.records}
@@ -824,6 +862,15 @@ export function DropoutsSection({
           <OpsFieldset
             title="Dropout register (typed)"
             description="One row per learner who left. The reason is a configured category, because comparing reasons across terms is the only reason this register exists."
+            aside={
+              <RegisterCsvBar
+                spec={operationsCsvSpecs(config).dropouts}
+                records={data.records}
+                onImport={(imported, mode) =>
+                  onChange({ ...data, records: mode === "replace" ? imported : [...data.records, ...imported] })
+                }
+              />
+            }
           >
             <OpsRecordTable<DropoutRecord>
               rows={data.records}
@@ -1027,6 +1074,15 @@ export function ProjectsSection({
           <OpsFieldset
             title="Project register (typed)"
             description="A status nobody has refreshed is not a current status, so the review date is required."
+            aside={
+              <RegisterCsvBar
+                spec={operationsCsvSpecs(config).projects}
+                records={data.records}
+                onImport={(imported, mode) =>
+                  onChange({ ...data, records: mode === "replace" ? imported : [...data.records, ...imported] })
+                }
+              />
+            }
           >
             <OpsRecordTable<ProjectRecord>
               rows={data.records}
@@ -1229,6 +1285,15 @@ export function AssetsSection({
           <OpsFieldset
             title="Asset register (typed)"
             description="A tag is required: without one an asset cannot be located, de-duplicated or reconciled with an invoice."
+            aside={
+              <RegisterCsvBar
+                spec={operationsCsvSpecs(config).assets}
+                records={data.records}
+                onImport={(imported, mode) =>
+                  onChange({ ...data, records: mode === "replace" ? imported : [...data.records, ...imported] })
+                }
+              />
+            }
           >
             <OpsRecordTable<AssetRecord>
               rows={data.records}

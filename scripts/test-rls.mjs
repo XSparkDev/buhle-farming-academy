@@ -31,6 +31,7 @@ const fin = await as("pieter@buhle.demo");
 const board = await as("thabo@buhle.demo");
 const hr = await as("ayanda@buhle.demo");
 const admin = await as("admin@buhle.demo");
+const exec = await as("lindiwe@buhle.demo");
 const anon = mk();
 
 // --- finance user ---
@@ -82,8 +83,31 @@ check("board cannot delete kpi_thresholds", blocked(r), r.error?.message);
 r = await admin.from("kpi_thresholds").delete().eq("kpi_id", "rls-thr").select();
 check("admin CAN delete its test threshold", !r.error && r.data.length === 1, r.error?.message);
 
+// --- corrective_actions: status only; own department, or executive/admin ---
+r = await board.from("corrective_actions").select("id");
+check("board CAN read corrective_actions", !r.error && r.data.length >= 6, r.error?.message ?? `${r.data.length} rows`);
+r = await board.from("corrective_actions").update({ status: "Completed" }).eq("id", "act-1").select();
+check("board cannot update an action", blocked(r), r.error?.message);
+r = await hr.from("corrective_actions").update({ status: "Completed" }).eq("id", "act-1").select();
+check("hr cannot update a Finance action", blocked(r), r.error?.message);
+r = await fin.from("corrective_actions").update({ description: "hacked" }).eq("id", "act-1").select();
+check("finance cannot edit an action's description", blocked(r), r.error?.message);
+r = await fin.from("corrective_actions").insert({ id: "rls-a", risk_id: "risk-1", department_role: "finance", description: "x", owner: "x", due_date: "2026-01-01", status: "Open" }).select();
+check("finance cannot insert actions", blocked(r), r.error?.message);
+const orig = (await fin.from("corrective_actions").select("status").eq("id", "act-1").single()).data?.status;
+r = await fin.from("corrective_actions").update({ status: "Cancelled" }).eq("id", "act-1").select();
+check("finance CAN change its own action's status", !r.error && r.data.length === 1 && r.data[0].updated_by, r.error?.message);
+r = await exec.from("corrective_actions").update({ status: orig }).eq("id", "act-1").select();
+check("executive CAN change any action's status (restored)", !r.error && r.data.length === 1 && r.data[0].status === orig, r.error?.message);
+r = await exec.from("corrective_action_history").select("from_status,to_status").eq("action_id", "act-1").order("id", { ascending: false }).limit(2);
+check("status changes are recorded in history", !r.error && r.data.length === 2 && r.data[0].to_status === orig && r.data[1].to_status === "Cancelled", r.error?.message ?? JSON.stringify(r.data));
+r = await fin.from("corrective_action_history").select("id");
+check("finance reads 0 history rows", !r.error && r.data.length === 0, `${r.data?.length} rows`);
+r = await exec.from("corrective_action_history").insert({ action_id: "act-1", to_status: "Completed" }).select();
+check("nobody can forge history", blocked(r), r.error?.message);
+
 // --- not signed in ---
-for (const t of ["hr_employees", "finance_entries", "profiles", "kpi_snapshots", "kpi_thresholds"]) {
+for (const t of ["hr_employees", "finance_entries", "profiles", "kpi_snapshots", "kpi_thresholds", "corrective_actions", "corrective_action_history"]) {
   r = await anon.from(t).select("*");
   check(`anon reads 0 rows from ${t}`, !r.error ? r.data.length === 0 : true, r.error?.message ?? `${r.data.length} rows`);
 }

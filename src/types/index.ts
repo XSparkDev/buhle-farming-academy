@@ -73,6 +73,8 @@ export interface CorrectiveAction {
   dueDate: string; // ISO date
   status: ActionStatus;
   createdDate: string;
+  /** The department role that may update this action (executive/admin may update any). */
+  departmentRole?: Role;
 }
 
 export interface Risk {

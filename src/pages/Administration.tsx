@@ -4,12 +4,14 @@ import { useLiveKpis } from "../data/useLiveKpis";
 import { supabase } from "../lib/supabase";
 import type { Database } from "../lib/database.types";
 import type { Kpi } from "../types";
+import { useAuth } from "../auth/AuthContext";
 
 type Profile = Database["public"]["Tables"]["profiles"]["Row"];
 const ROLES = ["board", "executive", "department_manager", "finance", "operations", "farm", "hr", "marketing", "alumni", "admin"];
 
 export function Administration() {
   const kpis = useLiveKpis();
+  const { user } = useAuth();
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [profileError, setProfileError] = useState<string | null>(null);
 
@@ -40,7 +42,7 @@ export function Administration() {
       <section>
         <h2 className="mb-1 text-sm font-semibold uppercase tracking-wide text-ink-soft/50">KPI Thresholds</h2>
         <p className="mb-3 text-xs text-ink-soft/50">
-          Saved changes apply to every user immediately after their next page load. For KPIs where lower is better,
+          Saved changes apply to every signed-in user straight away. For KPIs where lower is better,
           “Green” and “Amber” are upper limits.
         </p>
         <div className="card-surface overflow-x-auto rounded-3xl border border-ink/10 shadow-sm">
@@ -86,8 +88,10 @@ export function Administration() {
                   <td className="px-4 py-2">
                     <select
                       aria-label={`Role for ${u.email}`}
-                      className="rounded-full border border-ink/10 bg-white px-3 py-1 capitalize text-ink-soft/80"
+                      className="rounded-full border border-ink/10 bg-white px-3 py-1 capitalize text-ink-soft/80 disabled:opacity-50"
                       value={u.role ?? ""}
+                      disabled={u.id === user?.id}
+                      title={u.id === user?.id ? "You cannot change your own role" : undefined}
                       onChange={(e) => changeRole(u.id, e.target.value)}
                     >
                       {!u.role && <option value="">No role</option>}

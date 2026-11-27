@@ -17,6 +17,20 @@ Nine demo users (`*@buhle.demo`) are real Supabase Auth accounts; their role is 
 and only an admin can change it (Administration → Users & Roles). New sign-ups get no role and cannot use the app
 until an admin assigns one. Passwords are kept out of git in `demo-passwords.local`.
 
+### Live updates
+
+Signed-in users receive other users' changes through Supabase Realtime. KPIs, thresholds and corrective
+actions update in place; on pages with data-entry forms a notice offers "Show latest" instead, so a half-typed
+form is never replaced without warning (and a save from an older view only sends the rows that user changed).
+
+HR and Finance KPIs shown to roles that can't read the raw records (e.g. Board) come from `kpi_snapshots`,
+which are republished by the browser of an HR, Finance or admin user after their data changes.
+
+### Corrective actions
+
+Status changes are saved for everyone and logged in `corrective_action_history` (who, from, to, when).
+A department role can update its own department's actions; executive and admin can update any.
+
 ### Checking access rules
 
 `node scripts/test-rls.mjs` signs in as several demo users and checks what each can and cannot read or write.

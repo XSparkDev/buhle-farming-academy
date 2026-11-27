@@ -10,7 +10,7 @@
 import { supabase } from "../lib/supabase";
 import type { Json } from "../lib/database.types";
 import { canReadFinanceData, canReadHrData } from "../auth/permissions";
-import type { Kpi, Role } from "../types";
+import type { ActionStatus, CorrectiveAction, Kpi, Role } from "../types";
 
 type Obj = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -98,6 +98,7 @@ export interface KpiThreshold {
   amberThreshold: number;
 }
 let thresholds = new Map<string, KpiThreshold>();
+let actions: CorrectiveAction[] = [];
 
 function emitChange() {
   window.dispatchEvent(new Event("buhle-data-changed"));
@@ -111,69 +112,169 @@ async function must<T>(p: PromiseLike<{ data: T | null; error: { message: string
   return (data ?? []) as T;
 }
 
-/** Loads everything the role may read into the cache. Throws on network/db error. */
-export async function hydrate(role: Role): Promise<void> {
-  cache.clear();
-  snapshots = [];
-  thresholds = new Map();
-  const readHr = canReadHrData(role);
-  const readFin = canReadFinanceData(role);
+// Tables behind the data-entry forms. Forms copy their data when they mount, so a
+// change from another user is NOT pushed into the cache behind them (a save from a
+// stale form would then delete the other user's rows). Instead it's flagged and the
+// user applies it with refreshRemoteChanges() ("Show latest").
+type FormTable = "hr_employees" | "hr_attendance" | "finance_entries" | "hr_records" | "hr_config";
+// Tables only shown read-only (KPIs, thresholds, actions): updated silently.
+type LiveTable = "kpi_snapshots" | "kpi_thresholds" | "corrective_actions";
 
-  const tasks: Promise<void>[] = [];
-  const loadList = (key: string, b: ListBinding) =>
-    must<Obj[]>(supabase.from(b.table).select("*").order("id"), b.table).then((rows) => {
-      cache.set(key, rows.map(b.fromRow));
-    });
-
-  for (const [key, b] of Object.entries(BINDINGS)) {
-    if (b.kind === "list") {
-      if ((b.group === "hr" && readHr) || (b.group === "finance" && readFin)) tasks.push(loadList(key, b));
-    }
+async function fetchFormTable(table: FormTable): Promise<[string, unknown][]> {
+  if (table === "hr_records") {
+    const rows = await must<Obj[]>(supabase.from("hr_records").select("store,id,data").order("id"), "hr_records");
+    return Object.entries(BINDINGS)
+      .filter(([, b]) => b.kind === "records")
+      .map(([key, b]) => [key, rows.filter((r) => r.store === (b as RecordsBinding).store).map((r) => r.data)]);
   }
-  if (readHr) {
-    tasks.push(
-      must<{ store: string; id: string; data: Obj }[]>(supabase.from("hr_records").select("store,id,data"), "hr_records").then((rows) => {
-        for (const [key, b] of Object.entries(BINDINGS)) {
-          if (b.kind === "records") cache.set(key, rows.filter((r) => r.store === b.store).map((r) => r.data));
-        }
-      }),
-    );
-    tasks.push(
-      must<Obj[]>(supabase.from("hr_config").select("*").eq("id", 1), "hr_config").then((rows) => {
-        // No row yet -> leave the key unset so the store seeds its default (locally, silently).
-        if (rows[0]) {
-          cache.set("buhle_hr_config_v1", {
-            hrTeamHeadcount: rows[0].hr_team_headcount,
-            slaTargetHours: rows[0].sla_target_hours,
-            underrepresentedGroupBasis: rows[0].underrepresented_group_basis,
-          });
-        }
-      }),
-    );
+  if (table === "hr_config") {
+    const rows = await must<Obj[]>(supabase.from("hr_config").select("*").eq("id", 1), "hr_config");
+    // No row yet -> leave the key unset so the store seeds its default (locally, silently).
+    if (!rows[0]) return [];
+    return [["buhle_hr_config_v1", {
+      hrTeamHeadcount: rows[0].hr_team_headcount,
+      slaTargetHours: rows[0].sla_target_hours,
+      underrepresentedGroupBasis: rows[0].underrepresented_group_basis,
+    }]];
   }
-  tasks.push(
-    must<{ kpi: Kpi }[]>(supabase.from("kpi_snapshots").select("kpi"), "kpi_snapshots").then((rows) => {
-      snapshots = rows.map((r) => r.kpi);
-    }),
-  );
-  tasks.push(
-    must<{ kpi_id: string; target: number; green_threshold: number; amber_threshold: number }[]>(
-      supabase.from("kpi_thresholds").select("kpi_id,target,green_threshold,amber_threshold"),
-      "kpi_thresholds",
-    ).then((rows) => {
-      thresholds = new Map(
-        rows.map((r) => [r.kpi_id, { target: r.target, greenThreshold: r.green_threshold, amberThreshold: r.amber_threshold }]),
-      );
-    }),
-  );
-  await Promise.all(tasks);
+  const [key, b] = Object.entries(BINDINGS).find(([, b]) => b.kind === "list" && b.table === table) as [string, ListBinding];
+  const rows = await must<Obj[]>(supabase.from(b.table).select("*").order("id"), b.table);
+  return [[key, rows.map(b.fromRow)]];
 }
 
-/** Clears all cached data (on sign-out). */
+const LIVE_LOADERS: Record<LiveTable, () => Promise<void>> = {
+  kpi_snapshots: async () => {
+    const rows = await must<{ kpi: Kpi }[]>(supabase.from("kpi_snapshots").select("kpi"), "kpi_snapshots");
+    snapshots = rows.map((r) => r.kpi);
+  },
+  kpi_thresholds: async () => {
+    const rows = await must<{ kpi_id: string; target: number; green_threshold: number; amber_threshold: number }[]>(
+      supabase.from("kpi_thresholds").select("kpi_id,target,green_threshold,amber_threshold"), "kpi_thresholds");
+    thresholds = new Map(
+      rows.map((r) => [r.kpi_id, { target: r.target, greenThreshold: r.green_threshold, amberThreshold: r.amber_threshold }]),
+    );
+  },
+  corrective_actions: async () => {
+    const rows = await must<Obj[]>(supabase.from("corrective_actions").select("*").order("id"), "corrective_actions");
+    actions = rows.map(actionFromRow);
+  },
+};
+
+function readableFormTables(role: Role): FormTable[] {
+  const t: FormTable[] = [];
+  if (canReadHrData(role)) t.push("hr_employees", "hr_attendance", "hr_records", "hr_config");
+  if (canReadFinanceData(role)) t.push("finance_entries");
+  return t;
+}
+
+/** Loads everything the role may read into the cache, then listens for changes made
+ * by other users. Throws on network/db error. */
+export async function hydrate(role: Role): Promise<void> {
+  clearCache();
+  const formTables = readableFormTables(role);
+  await Promise.all([
+    ...formTables.map((t) => fetchFormTable(t).then((entries) => entries.forEach(([k, v]) => cache.set(k, v)))),
+    ...Object.values(LIVE_LOADERS).map((load) => load()),
+  ]);
+  subscribe([...formTables, ...(Object.keys(LIVE_LOADERS) as LiveTable[])]);
+}
+
+/** Clears all cached data and stops listening (on sign-out). */
 export function clearCache(): void {
   cache.clear();
   snapshots = [];
   thresholds = new Map();
+  actions = [];
+  staleTables.clear();
+  remoteTimers.forEach(clearTimeout);
+  remoteTimers.clear();
+  if (channel) void supabase.removeChannel(channel);
+  channel = null;
+}
+
+// --- Live updates from other users (Supabase Realtime; RLS applies) ---------
+
+let channel: ReturnType<typeof supabase.channel> | null = null;
+const staleTables = new Set<FormTable>();
+const remoteTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+function subscribe(tables: (FormTable | LiveTable)[]) {
+  const ch = supabase.channel(`buhle-data-${Date.now()}`);
+  for (const table of tables) {
+    ch.on("postgres_changes", { event: "*", schema: "public", table }, () => {
+      clearTimeout(remoteTimers.get(table));
+      remoteTimers.set(table, setTimeout(() => void onRemoteChange(table), 400));
+    });
+  }
+  ch.subscribe();
+  channel = ch;
+}
+
+/** JSON with sorted keys, so equal data compares equal whatever the key order. */
+function stable(v: unknown): string {
+  return JSON.stringify(v, (_k, val) =>
+    val && typeof val === "object" && !Array.isArray(val)
+      ? Object.fromEntries(Object.keys(val).sort().map((k) => [k, (val as Obj)[k]]))
+      : val);
+}
+const byId = (v: unknown) => (Array.isArray(v) ? [...v].sort((a, b) => String(a.id).localeCompare(String(b.id))) : v);
+
+async function onRemoteChange(table: FormTable | LiveTable) {
+  await queue; // our own pending writes land first, so their echo compares equal
+  const ch = channel;
+  try {
+    if (table in LIVE_LOADERS) {
+      await LIVE_LOADERS[table as LiveTable]();
+      if (ch === channel) emitChange();
+      return;
+    }
+    const entries = await fetchFormTable(table as FormTable);
+    if (ch !== channel) return; // signed out meanwhile
+    const differs = entries.some(([k, v]) => stable(byId(cache.get(k))) !== stable(byId(v)));
+    if (differs) {
+      staleTables.add(table as FormTable);
+      window.dispatchEvent(new Event("buhle-remote-change"));
+    }
+  } catch {
+    // Network blip: the next change (or the next sign-in) catches up.
+  }
+}
+
+export function hasRemoteChanges(): boolean {
+  return staleTables.size > 0;
+}
+
+/** Applies other users' changes to the cache. Callers then remount the page so
+ * forms re-read it. */
+export async function refreshRemoteChanges(): Promise<void> {
+  await queue;
+  const tables = [...staleTables];
+  staleTables.clear();
+  const results = await Promise.all(tables.map((t) => fetchFormTable(t)));
+  results.flat().forEach(([k, v]) => cache.set(k, v));
+  emitChange();
+}
+
+function actionFromRow(r: Obj): CorrectiveAction {
+  return {
+    id: r.id, riskId: r.risk_id, description: r.description, owner: r.owner,
+    dueDate: r.due_date, status: r.status, createdDate: r.created_date, departmentRole: r.department_role,
+  };
+}
+
+export function getCorrectiveActions(): CorrectiveAction[] {
+  return actions;
+}
+
+/** Changes an action's status in the database (which also records it in the audit
+ * history), then updates the cache. Resolves to an error message or null. */
+export async function saveActionStatus(id: string, status: ActionStatus): Promise<string | null> {
+  const { data, error } = await supabase.from("corrective_actions").update({ status }).eq("id", id).select();
+  if (error) return error.message;
+  if (!data?.length) return "You do not have permission to update this action.";
+  actions = actions.map((a) => (a.id === id ? actionFromRow(data[0]) : a));
+  emitChange();
+  return null;
 }
 
 export function getKpiThresholds(): ReadonlyMap<string, KpiThreshold> {
@@ -252,6 +353,15 @@ async function persist(key: string, prev: unknown, next: unknown): Promise<void>
   }
 }
 
+/** Turns a database error into a sentence a user can act on. */
+function friendly(err: unknown): string {
+  const msg = err instanceof Error ? err.message : String(err);
+  if (/row-level security|permission denied/i.test(msg)) return "your account no longer has permission to change this data (ask an administrator, then sign in again)";
+  if (/fetch|network|Failed to/i.test(msg)) return "the database could not be reached (check your connection)";
+  if (/violates check constraint|invalid input/i.test(msg)) return `the value was not accepted (${msg})`;
+  return msg;
+}
+
 function enqueue(key: string, prev: unknown, next: unknown) {
   queue = queue.then(async () => {
     try {
@@ -265,7 +375,7 @@ function enqueue(key: string, prev: unknown, next: unknown) {
       emitChange();
       window.dispatchEvent(
         new CustomEvent("buhle-sync-error", {
-          detail: `Your change could not be saved (${err instanceof Error ? err.message : "unknown error"}). It has been reverted.`,
+          detail: `Your change could not be saved — ${friendly(err)}. It has been reverted.`,
         }),
       );
     }

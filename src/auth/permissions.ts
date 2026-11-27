@@ -74,3 +74,9 @@ export function canWriteHrData(role: Role): boolean {
 export function canWriteFinanceData(role: Role): boolean {
   return role === "finance" || role === "admin";
 }
+
+// Corrective action status (mirrors the corrective_actions update RLS policy):
+// executive/admin on any action, a department role on its own department's actions.
+export function canUpdateAction(role: Role, departmentRole: Role | undefined): boolean {
+  return role === "executive" || role === "admin" || (!!departmentRole && role === departmentRole);
+}

@@ -41,6 +41,25 @@ export type Database = {
         { kpi_id: string; kpi: Json; updated_at: string; updated_by: string | null },
         "kpi_id" | "kpi"
       >;
+      corrective_actions: Table<
+        {
+          id: string;
+          risk_id: string;
+          department_role: string;
+          description: string;
+          owner: string;
+          due_date: string;
+          status: string;
+          created_date: string;
+          updated_at: string;
+          updated_by: string | null;
+        },
+        "id" | "risk_id" | "department_role" | "description" | "owner" | "due_date" | "status"
+      >;
+      corrective_action_history: Table<
+        { id: number; action_id: string; from_status: string | null; to_status: string; changed_by: string | null; changed_at: string },
+        "action_id" | "to_status"
+      >;
       kpi_thresholds: Table<
         {
           kpi_id: string;

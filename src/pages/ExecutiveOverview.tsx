@@ -1,4 +1,4 @@
-import { DEMO_ACTIONS } from "../data/demoData";
+import { useCorrectiveActions } from "../data/useCorrectiveActions";
 import { useLiveKpis, useLiveRisks } from "../data/useLiveKpis";
 import { KpiCard } from "../components/kpi/KpiCard";
 import { StatusBadge } from "../components/kpi/StatusBadge";
@@ -38,18 +38,19 @@ export function ExecutiveOverview() {
   const score = Math.round(((counts.green * 100 + counts.amber * 55 + counts.red * 10) / (total * 100)) * 100);
 
   const liveRisks = useLiveRisks();
+  const actions = useCorrectiveActions();
   const criticalRisks = liveRisks.filter((r) => r.level === "red" && r.status !== "Resolved");
   const emergingRisks = liveRisks.filter((r) => r.level === "amber" && r.status !== "Resolved");
   const resolvedRisks = liveRisks.filter((r) => r.status === "Resolved").slice(0, 3);
 
   const today = new Date("2026-09-12");
-  const overdue = DEMO_ACTIONS.filter((a) => a.status === "Overdue");
-  const upcoming = DEMO_ACTIONS.filter((a) => {
+  const overdue = actions.filter((a) => a.status === "Overdue");
+  const upcoming = actions.filter((a) => {
     const due = new Date(a.dueDate);
     const days = (due.getTime() - today.getTime()) / 86400000;
     return a.status !== "Completed" && a.status !== "Overdue" && days >= 0 && days <= 14;
   });
-  const completedCount = DEMO_ACTIONS.filter((a) => a.status === "Completed").length;
+  const completedCount = actions.filter((a) => a.status === "Completed").length;
 
   const insights = generateExecutiveInsight(liveKpis);
   const revenueKpi = liveKpis.find((k) => k.id === "kpi-revenue")!;
@@ -132,10 +133,10 @@ export function ExecutiveOverview() {
           <p className="text-sm font-medium text-ink-soft/60">Corrective Actions</p>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="text-2xl font-bold text-ink">{completedCount}</span>
-            <span className="text-xs text-ink-soft/50">/ {DEMO_ACTIONS.length} completed</span>
+            <span className="text-xs text-ink-soft/50">/ {actions.length} completed</span>
           </div>
           <div className="mt-4 h-2 overflow-hidden rounded-full bg-ink/10">
-            <div className="h-full bg-butter" style={{ width: `${(completedCount / DEMO_ACTIONS.length) * 100}%` }} />
+            <div className="h-full bg-butter" style={{ width: `${(completedCount / actions.length) * 100}%` }} />
           </div>
           <Link to="/actions" className="mt-3 text-xs font-semibold text-ink-soft/50 hover:text-ink">
             Open Corrective Actions →

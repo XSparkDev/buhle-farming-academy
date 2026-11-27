@@ -49,6 +49,12 @@ function renderPage({ signedIn = false }: { signedIn?: boolean } = {}) {
   );
 }
 
+async function expandEveryRecord() {
+  for (const button of screen.getAllByRole("button", { name: /^Expand record \d+$/ })) {
+    await user.click(button);
+  }
+}
+
 let user: ReturnType<typeof userEvent.setup>;
 
 beforeEach(() => {
@@ -166,13 +172,13 @@ describe("Business Development dashboard", () => {
     await user.click(screen.getByRole("button", { name: "Submit BD Data" }));
     await user.click(await screen.findByRole("button", { name: /^Leads/ }));
 
-    await user.click(screen.getByRole("button", { name: "Expand all" }));
+    await expandEveryRecord();
     const moves = screen.getAllByRole("button", { name: "Move to Active Projects" });
     expect(moves.length).toBe(2); // two demo leads are Converted
     await user.click(moves[0]);
     // The modal jumps to the new project; return to Leads to check the link.
     await user.click(await screen.findByRole("button", { name: /^Leads/ }));
-    await user.click(screen.getByRole("button", { name: "Expand all" }));
+    await expandEveryRecord();
     expect(screen.getAllByText(/Moved to Active Projects/).length).toBe(1);
     expect(screen.getAllByRole("button", { name: "Move to Active Projects" }).length).toBe(1);
   });
@@ -187,7 +193,7 @@ describe("Business Development dashboard", () => {
     expect(carries.length).toBe(1);
     await user.click(carries[0]);
     await user.click(await screen.findByRole("button", { name: /^Proposals/ }));
-    await user.click(screen.getByRole("button", { name: "Expand all" }));
+    await expandEveryRecord();
     expect(screen.getByText("Carried forward")).not.toBeNull();
     expect(screen.queryByRole("button", { name: "Carry forward" })).toBeNull();
   });
@@ -248,7 +254,7 @@ describe("Business Development dashboard", () => {
     await user.click(screen.getByRole("button", { name: "Expand record 5" }));
     await user.click(screen.getByRole("button", { name: "Return to Leads" }));
     await user.click(await screen.findByRole("button", { name: /^Leads/ }));
-    await user.click(screen.getByRole("button", { name: "Expand all" }));
+    await expandEveryRecord();
     // One demo lead already existed; the returned project adds a second.
     // Each expanded block prints the name in its header and in the summary grid.
     expect(screen.getAllByText("Siyazisiza Co-operative").length).toBeGreaterThanOrEqual(2);

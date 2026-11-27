@@ -1,5 +1,3 @@
-import { RegisterCsvBar } from "../../common/RegisterCsvBar";
-import { revenueCsvSpec } from "../../../data/financeCsv";
 import {
   FinCheckbox,
   FinEmptyRow,
@@ -93,13 +91,7 @@ export function RevenueSection({
               })
             }
           >
-            <RegisterCsvBar
-              spec={revenueCsvSpec(config)}
-              records={data.lines}
-              onImport={(imported, mode) =>
-                onChange({ ...data, lines: mode === "replace" ? imported : [...data.lines, ...imported] })
-              }
-            />
+            
             {data.lines.length === 0 ? (
               <FinEmptyRow text="No revenue lines yet. Add one, or import the revenue sheet from the Budget Monitor workbook." />
             ) : (

@@ -24,7 +24,6 @@ import {
   type MarketingReport,
   type MarketingSectionKey,
   type PartnershipRecord,
-  type WebsiteActivityRecord,
 } from "../../types/marketing";
 import type { RecordEditState, RegisterEditHandle } from "./useRegisterEditor";
 import type { Kpi } from "../../types";
@@ -119,10 +118,8 @@ export function MarketingSubmitDataModal({ open, onClose }: { open: boolean; onC
   // move to another step.
   const [leadEdit, setLeadEdit] = useState<RecordEditState<LeadSourceRecord> | null>(null);
   const [partnershipEdit, setPartnershipEdit] = useState<RecordEditState<PartnershipRecord> | null>(null);
-  const [websiteEdit, setWebsiteEdit] = useState<RecordEditState<WebsiteActivityRecord> | null>(null);
   const leadEditRef = useRef<RegisterEditHandle | null>(null);
   const partnershipEditRef = useRef<RegisterEditHandle | null>(null);
-  const websiteEditRef = useRef<RegisterEditHandle | null>(null);
 
   const working = useMemo(() => {
     if (!cycle) return null;
@@ -396,9 +393,6 @@ export function MarketingSubmitDataModal({ open, onClose }: { open: boolean; onC
                   onChange={(website) => update({ website })}
                   kpis={kpis}
                   config={marketingConfig}
-                  edit={websiteEdit}
-                  setEdit={setWebsiteEdit}
-                  editRef={websiteEditRef}
                 />
               )}
             </div>
@@ -479,7 +473,6 @@ function countWarnings(computation: ReturnType<typeof computeMarketingKpis>, kpi
   }).length;
 }
 
-
 function IssuePanel({
   issues,
   onJump,
@@ -525,7 +518,7 @@ function IssuePanel({
 }
 
 function ReviewPanel({
-  report,
+  report: _report,
   computation,
   kpis,
   sectionStates,
@@ -557,10 +550,6 @@ function ReviewPanel({
       <div className="rounded-2xl border border-ink/10 bg-white/60 p-4">
         <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft/50">
           Review before submitting - nothing has been saved yet
-        </p>
-        <p className="mt-1 text-xs text-ink-soft/60">
-          {report.reportingPeriod} · source:{" "}
-          {report.dataSource.kind === "Manual Entry" ? "manual entry" : "nothing submitted yet"}
         </p>
       </div>
 

@@ -3,6 +3,7 @@ import type { Kpi } from "../../../types";
 import type { FinanceDataSource, WorkbookDependency } from "../../../types/finance";
 import { formatTarget } from "../../../data/kpiEngine";
 import { previewFinanceStatus } from "../../../data/financeEngine";
+import { SourceTag } from "../RegisterChrome";
 
 /**
  * The live Early Warning strip shown at the foot of each Finance section.
@@ -150,32 +151,24 @@ export function FinanceSourceTag({
 }) {
   const failed = Boolean(source.failureReason);
   const imported = source.kind === "Workbook Import";
-
+  const detail = failed
+    ? source.failureReason
+    : imported
+      ? `${source.fileName ?? "file unknown"}${source.sheetName ? ` / ${source.sheetName}` : ""}${
+          source.importedAt
+            ? ` - imported ${new Date(source.importedAt).toLocaleDateString("en-ZA")}${
+                source.importedBy ? ` by ${source.importedBy}` : ""
+              }`
+            : ""
+        }`
+      : undefined;
   return (
-    <div
-      className={`flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl px-3 py-2 text-[11px] ${
-        failed ? "bg-rose-50 text-rose-700" : "bg-ink/[0.04] text-ink-soft/60"
-      }`}
-    >
-      <span className="font-semibold uppercase tracking-wide">Data source</span>
-      <span>
-        {failed
-          ? `Import failed: ${source.failureReason}`
-          : imported
-            ? `Workbook import - ${source.fileName ?? "file unknown"}${source.sheetName ? ` / ${source.sheetName}` : ""}`
-            : source.kind === "Manual Entry"
-              ? "Manual entry"
-              : "Not submitted yet"}
-      </span>
-      <span>Reporting period: {reportingPeriod}</span>
-      {imported && source.importedAt && (
-        <span>
-          Imported {new Date(source.importedAt).toLocaleDateString("en-ZA")}
-          {source.importedBy ? ` by ${source.importedBy}` : ""}
-        </span>
-      )}
-      <span className="text-ink-soft/40">Not a live accounting feed</span>
-    </div>
+    <SourceTag
+      kind={failed ? "Import failed" : imported ? "Workbook import" : source.kind === "Manual Entry" ? "Manual entry" : "Not submitted"}
+      period={reportingPeriod}
+      detail={detail}
+      footnote="Not a live accounting feed"
+    />
   );
 }
 

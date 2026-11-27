@@ -582,7 +582,6 @@ function sectionHasRows(report: FinanceReport, key: FinanceSectionKey): boolean 
 // Sub-panels
 // ---------------------------------------------------------------------------
 
-
 /** Section 25: refuse the submission and say exactly what is missing. */
 function IssuePanel({
   issues,

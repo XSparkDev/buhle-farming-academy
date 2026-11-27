@@ -1,4 +1,4 @@
-import type { Dispatch, MutableRefObject, SetStateAction } from "react";
+import { useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import {
   Checkbox,
   Fieldset,
@@ -25,14 +25,12 @@ import type {
   MarketingSectionKey,
   MarketingWebsiteData,
   PartnershipRecord,
-  WebsiteActivityRecord,
 } from "../../../types/marketing";
 import {
   blankCampaignRecord,
   blankEnquiryRecord,
   blankLeadSourceRecord,
   blankPartnershipRecord,
-  blankWebsiteActivityRecord,
 } from "../../../data/marketingSeed";
 import {
   previewMarketingStatus,
@@ -51,14 +49,9 @@ import { StatusChip } from "../StatusChip";
 import { useRegisterFilter } from "../useRegisterFilter";
 import { useRegisterEditor, type RecordEditState, type RegisterEditHandle } from "../useRegisterEditor";
 import { validateMarketingReport } from "../../../data/marketingValidation";
-import { RegisterCsvBar } from "../../common/RegisterCsvBar";
-import {
-  campaignCsvSpec,
-  enquiryCsvSpec,
-  leadGenerationCsvSpec,
-  partnershipCsvSpec,
-  websiteCsvSpec,
-} from "../../../data/marketingCsv";
+import { websiteCsvSpec } from "../../../data/marketingCsv";
+import { CsvImportWizard } from "../../common/CsvImportWizard";
+import { Modal } from "../../common/Modal";
 
 /**
  * The five Marketing registers.
@@ -180,37 +173,19 @@ export interface MarketingRegisterEditProps<T> {
   editRef?: MutableRefObject<RegisterEditHandle | null>;
 }
 
-/** Expand all / Collapse all / + Add, with the one-open-record rule stated in
- *  words next to the disabled button rather than only implied by it. */
+/** Add button, with the one-open-record rule stated in words next to the
+ *  disabled button rather than only implied by it. */
 function RegisterControls({
-  onExpandAll,
-  onCollapseAll,
   onAdd,
   addLabel,
   blocked,
 }: {
-  onExpandAll: () => void;
-  onCollapseAll: () => void;
   onAdd: () => void;
   addLabel: string;
   blocked: boolean;
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <button
-        type="button"
-        onClick={onExpandAll}
-        className="rounded-full border border-ink/10 px-3 py-1 text-[11px] font-semibold text-ink-soft/60 hover:bg-ink/5"
-      >
-        Expand all
-      </button>
-      <button
-        type="button"
-        onClick={onCollapseAll}
-        className="rounded-full border border-ink/10 px-3 py-1 text-[11px] font-semibold text-ink-soft/60 hover:bg-ink/5"
-      >
-        Collapse all
-      </button>
       <button
         type="button"
         disabled={blocked}
@@ -305,15 +280,6 @@ export function EnquirySection({
           <Fieldset
             title="Enquiry register (typed)"
             description="One row per person who asked about a programme. The outcome is what makes the conversion rate derivable, so an open enquiry stays blank rather than being guessed at."
-            aside={
-              <RegisterCsvBar
-                spec={enquiryCsvSpec(config)}
-                records={data.records}
-                onImport={(records, mode) =>
-                  onChange({ ...data, records: mode === "replace" ? records : [...data.records, ...records] })
-                }
-              />
-            }
           >
             <RecordTable<EnquiryRecord>
               rows={data.records}
@@ -685,15 +651,6 @@ export function CampaignSection({
           <Fieldset
             title="Campaign register (typed)"
             description="One row per campaign. Spend is recorded here and the enquiries it produced are recorded on the enquiry register with the campaign named, which is what makes cost per enquiry derivable instead of typed."
-            aside={
-              <RegisterCsvBar
-                spec={campaignCsvSpec(config)}
-                records={data.records}
-                onImport={(records, mode) =>
-                  onChange({ ...data, records: mode === "replace" ? records : [...data.records, ...records] })
-                }
-              />
-            }
           >
             <RecordTable<CampaignRecord>
               rows={data.records}
@@ -1084,15 +1041,6 @@ export function LeadSection({
           <Fieldset
             title="Lead register"
             description="One compact row per source per period, with the three counts that make a funnel: generated, qualified, converted. The rates are calculated from these, and the ordering is checked, because a funnel where more leads convert than were generated is a typing mistake rather than a result."
-            aside={
-              <RegisterCsvBar
-                spec={leadGenerationCsvSpec(config)}
-                records={data.records}
-                onImport={(records, mode) =>
-                  onChange({ ...data, records: mode === "replace" ? records : [...data.records, ...records] })
-                }
-              />
-            }
           >
             <RegisterFilterBar
               filter={filter.filter}
@@ -1103,8 +1051,6 @@ export function LeadSection({
               searchLabel="Search source or period"
             />
             <RegisterControls
-              onExpandAll={() => editor.expandAll(filter.filtered.map((r) => r.id))}
-              onCollapseAll={editor.collapseAll}
               blocked={Boolean(edit)}
               addLabel="Add lead source"
               onAdd={() => {
@@ -1349,15 +1295,6 @@ export function PartnershipSection({
           <Fieldset
             title="Partnership register"
             description="One compact row per partner relationship. Lapsed partnerships stay in the register rather than being deleted, because one that ended is a fact worth reporting. A partnership running since January belongs in this month, not in January."
-            aside={
-              <RegisterCsvBar
-                spec={partnershipCsvSpec(config)}
-                records={data.records}
-                onImport={(records, mode) =>
-                  onChange({ ...data, records: mode === "replace" ? records : [...data.records, ...records] })
-                }
-              />
-            }
           >
             <RegisterFilterBar
               filter={filter.filter}
@@ -1369,8 +1306,6 @@ export function PartnershipSection({
               searchLabel="Search partner or contact"
             />
             <RegisterControls
-              onExpandAll={() => editor.expandAll(filter.filtered.map((r) => r.id))}
-              onCollapseAll={editor.collapseAll}
               blocked={Boolean(edit)}
               addLabel="Add partnership"
               onAdd={() => {
@@ -1502,45 +1437,19 @@ export function WebsiteSection({
   onChange,
   kpis,
   config,
-  edit,
-  setEdit,
-  editRef,
 }: {
   report: MarketingReport;
   data: MarketingWebsiteData;
   onChange: (data: MarketingWebsiteData) => void;
   kpis: Kpi[];
   config: MarketingConfig;
-} & MarketingRegisterEditProps<WebsiteActivityRecord>) {
+}) {
   const summary = summariseWebsite(report);
-  const update = (id: string, patch: Partial<WebsiteActivityRecord>) =>
-    onChange({ ...data, records: data.records.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
-
-  const filter = useRegisterFilter(data.records, {
-    searchKeys: ["period", "topLandingPage", "notes"],
-    dateKey: "startDate",
-  });
-
-  const editor = useRegisterEditor<WebsiteActivityRecord>({
-    edit,
-    setEdit,
-    editRef,
-    validate: (draft) => draftIssues(report, data, data.records, draft, "website", config),
-    commit: (id, draft) => update(id, draft),
-    dropRow: (id) => onChange({ ...data, records: data.records.filter((r) => r.id !== id) }),
-  });
-  const { patchDraft } = editor;
-
-  const summaryColumns: SummaryColumn<WebsiteActivityRecord>[] = [
-    { key: "period", label: "Period", render: (row) => row.period || "-" },
-    { key: "sessions", label: "Sessions", render: (row) => count(row.sessions) },
-    { key: "uniqueVisitors", label: "Unique visitors", render: (row) => count(row.uniqueVisitors) },
-    { key: "enquiries", label: "Enquiries from site", render: (row) => count(row.enquiriesFromSite) },
-    { key: "conversions", label: "Conversions", render: (row) => count(row.conversions) },
-  ];
+  const [importOpen, setImportOpen] = useState(false);
+  const spec = websiteCsvSpec();
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5">
       <MarketingSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
       <DataSourceHint />
       <ReadoutStrip
@@ -1551,16 +1460,13 @@ export function WebsiteSection({
           { label: "Site enquiry rate", value: pct(summary?.enquiryRatePct) },
         ]}
         details={
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <Readout
-              label="Returning visitor share"
-              value={pct(summary?.returningSharePct)}
-            />
+          <div className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3">
+            <Readout label="Returning visitor share" value={pct(summary?.returningSharePct)} />
             <Readout
               label="Site vs enquiry register"
               value={
                 !summary
-                  ? "Not derivable yet"
+                  ? "-"
                   : summary.unmatchedSiteEnquiries
                     ? `${summary.unmatchedSiteEnquiries} missing`
                     : "Reconciles"
@@ -1576,19 +1482,6 @@ export function WebsiteSection({
         what="Website activity reporting"
       />
 
-      <div className="rounded-2xl border border-ink/10 bg-white/60 p-4">
-        <p className="text-sm font-semibold text-ink">Bring in your analytics export</p>
-        <p className="mt-0.5 text-xs text-ink-soft/50">
-          Export the report from your analytics tool as CSV and upload it here. A live connection can be added later.
-        </p>
-        {report.dataSource.failedAt && (
-          <p className="mt-2 rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700">
-            Last import failed on {new Date(report.dataSource.failedAt).toLocaleString("en-ZA")}:{" "}
-            {report.dataSource.failureReason ?? "No reason recorded."}
-          </p>
-        )}
-      </div>
-
       {data.notApplicable ? (
         <NoDataNote
           what="Website activity"
@@ -1598,131 +1491,85 @@ export function WebsiteSection({
         <>
           <Fieldset
             title="Website register (imported from analytics)"
-            description="One compact row per analytics period. The site enquiry figure is checked against the enquiry register, because the two describe the same month and if they disagree neither can be reported yet."
-            aside={
-              <RegisterCsvBar
-                spec={websiteCsvSpec()}
-                records={data.records}
-                onImport={(records, mode) =>
-                  onChange({ ...data, records: mode === "replace" ? records : [...data.records, ...records] })
-                }
-              />
-            }
+            description="One read-only row per analytics period. The site enquiry figure is checked against the enquiry register, because the two describe the same month and if they disagree neither can be reported yet."
           >
-            <RegisterFilterBar
-              filter={filter.filter}
-              setFilter={filter.setFilter}
-              onClear={filter.clear}
-              showing={filter.filtered.length}
-              total={data.records.length}
-              searchLabel="Search period or landing page"
-            />
-            <RegisterControls
-              onExpandAll={() => editor.expandAll(filter.filtered.map((r) => r.id))}
-              onCollapseAll={editor.collapseAll}
-              blocked={Boolean(edit)}
-              addLabel="Add analytics period"
-              onAdd={() => {
-                const row = { ...blankWebsiteActivityRecord(), id: uid() };
-                onChange({ ...data, records: [...data.records, row] });
-                editor.startEdit(row, true);
-              }}
-            />
-            <div className="flex flex-col gap-2">
-              {filter.filtered.length === 0 ? (
-                <p className="rounded-xl bg-ink/[0.03] px-3 py-3 text-xs text-ink-soft/50">
-                  No website activity recorded yet. Adjust the filters, add a period, or import a CSV export.
+            <div className="flex flex-col gap-3 rounded-2xl border border-ink/10 bg-white/60 px-4 py-4">
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setImportOpen(true)}
+                  className="rounded-full bg-ink px-4 py-2 text-xs font-semibold text-butter hover:bg-ink-soft"
+                >
+                  Import CSV
+                </button>
+                <p className="text-[11px] leading-snug text-ink-soft/50">
+                  Expected columns: Period, Start date, End date, Sessions, Unique visitors, Enquiries from site,
+                  Conversions, Top landing page, Notes.
                 </p>
-              ) : (
-                filter.filtered.map((row, index) => {
-                  const isEditing = edit?.id === row.id;
-                  const source = isEditing ? edit.draft : row;
-                  return (
-                    <RecordBlock<WebsiteActivityRecord>
-                      key={row.id}
-                      row={source}
-                      index={index}
-                      summaryColumns={summaryColumns}
-                      badge={
-                        <span className="hidden text-[10px] text-ink-soft/50 sm:inline">
-                          {row.startDate} to {row.endDate}
-                        </span>
-                      }
-                      expanded={editor.expanded.includes(row.id) || isEditing}
-                      editing={isEditing}
-                      errors={isEditing ? editor.errors : []}
-                      onToggle={() => editor.toggle(row.id)}
-                      onEdit={() => (isEditing ? editor.discardEdit() : editor.startEdit(row))}
-                      onSave={editor.saveEdit}
-                      onCancel={editor.discardEdit}
-                      createdAt={row.createdAt}
-                      editFields={
-                        <>
-                          <TextField label="Period" value={source.period} required onChange={(v) => patchDraft({ period: v })} placeholder="2026-09" />
-                          <TextField label="Start date" type="date" value={source.startDate} required onChange={(v) => patchDraft({ startDate: v })} />
-                          <TextField label="End date" type="date" value={source.endDate} required onChange={(v) => patchDraft({ endDate: v })} />
-                          <NumberField label="Sessions" value={source.sessions} required onChange={(v) => patchDraft({ sessions: v })} />
-                          <NumberField label="Unique visitors" value={source.uniqueVisitors} onChange={(v) => patchDraft({ uniqueVisitors: v })} />
-                          <NumberField
-                            label="Enquiries from site"
-                            value={source.enquiriesFromSite}
-                            onChange={(v) => patchDraft({ enquiriesFromSite: v })}
-                          />
-                          <NumberField label="Conversions" value={source.conversions} onChange={(v) => patchDraft({ conversions: v })} />
-                          <TextField label="Top landing page" value={source.topLandingPage} onChange={(v) => patchDraft({ topLandingPage: v })} />
-                          <TextArea label="Notes" value={source.notes} rows={1} onChange={(v) => patchDraft({ notes: v })} />
-                        </>
-                      }
-                      readOnly={
-                        <>
-                          <ReadOnlyField label="Period" value={row.period || "-"} />
-                          <ReadOnlyField label="Sessions" value={count(row.sessions)} />
-                          <ReadOnlyField label="Unique visitors" value={count(row.uniqueVisitors)} />
-                          <ReadOnlyField label="Enquiries from site" value={count(row.enquiriesFromSite)} />
-                          <ReadOnlyField label="Conversions" value={count(row.conversions)} />
-                          <ReadOnlyField label="Top landing page" value={row.topLandingPage || "-"} />
-                          <ReadOnlyField label="Notes" value={row.notes || "-"} />
-                        </>
-                      }
-                    />
-                  );
-                })
+              </div>
+              {report.dataSource.failedAt && (
+                <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                  Last import failed on {new Date(report.dataSource.failedAt).toLocaleString("en-ZA")}:{" "}
+                  {report.dataSource.failureReason ?? "No reason recorded."}
+                </p>
               )}
             </div>
+
+            <Modal
+              open={importOpen}
+              onClose={() => setImportOpen(false)}
+              title="Website Activity - CSV import"
+              subtitle="Map the columns, check the preview, then choose replace or append."
+              size="lg"
+            >
+              <CsvImportWizard
+                spec={spec}
+                existingCount={data.records.length}
+                existing={data.records}
+                onCancel={() => setImportOpen(false)}
+                onCommit={(imported, mode) => {
+                  onChange({
+                    ...data,
+                    records: mode === "replace" ? imported : [...data.records, ...imported],
+                  });
+                  setImportOpen(false);
+                }}
+              />
+            </Modal>
+
+            {data.records.length === 0 ? (
+              <p className="rounded-xl bg-ink/[0.03] px-4 py-4 text-xs text-ink-soft/50">
+                No website activity imported yet.
+              </p>
+            ) : (
+              <div className="overflow-x-auto rounded-2xl border border-ink/10">
+                <table className="w-full min-w-[720px] text-left">
+                  <thead className="bg-ink/[0.03] text-[10px] uppercase tracking-wide text-ink-soft/50">
+                    <tr>
+                      <th className="px-4 py-3">Period</th>
+                      <th className="px-4 py-3">Sessions</th>
+                      <th className="px-4 py-3">Unique visitors</th>
+                      <th className="px-4 py-3">Enquiries from site</th>
+                      <th className="px-4 py-3">Conversions</th>
+                      <th className="px-4 py-3">Top landing page</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.records.map((row) => (
+                      <tr key={row.id} className="border-t border-ink/5 text-xs text-ink-soft/75">
+                        <td className="px-4 py-3 font-semibold text-ink">{row.period || "-"}</td>
+                        <td className="px-4 py-3">{count(row.sessions)}</td>
+                        <td className="px-4 py-3">{count(row.uniqueVisitors)}</td>
+                        <td className="px-4 py-3">{count(row.enquiriesFromSite)}</td>
+                        <td className="px-4 py-3">{count(row.conversions)}</td>
+                        <td className="px-4 py-3">{row.topLandingPage || "-"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </Fieldset>
-
-          <Commentary
-            value={data.commentary}
-            onChange={(v) => onChange({ ...data, commentary: v })}
-            hint="What the traffic did, and whether the numbers reconcile"
-          />
-
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Readout label="Sessions" value={count(summary?.sessions)} />
-            <Readout label="Unique visitors" value={count(summary?.uniqueVisitors)} />
-            <Readout label="Enquiries from site" value={count(summary?.enquiriesFromSite)} />
-            <Readout label="Conversions" value={count(summary?.conversions)} />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <Readout
-              label="Site enquiry rate"
-              value={pct(summary?.enquiryRatePct)}
-              hint="Site enquiries of sessions"
-            />
-            <Readout label="Returning visitor share" value={pct(summary?.returningSharePct)} />
-            <Readout
-              label="Site vs enquiry register"
-              value={
-                !summary
-                  ? "Not derivable yet"
-                  : summary.unmatchedSiteEnquiries
-                    ? `${summary.unmatchedSiteEnquiries} missing`
-                    : "Reconciles"
-              }
-              hint="Site-raised enquiries the enquiry register does not hold"
-            />
-          </div>
 
           {summary && (summary.unmatchedSiteEnquiries ?? 0) > 0 && (
             <NoDataNote
@@ -1747,6 +1594,12 @@ export function WebsiteSection({
                 label: "Website Enquiry Rate",
               },
             ]}
+          />
+
+          <Commentary
+            value={data.commentary}
+            onChange={(v) => onChange({ ...data, commentary: v })}
+            hint="What the traffic did, and whether the numbers reconcile"
           />
         </>
       )}

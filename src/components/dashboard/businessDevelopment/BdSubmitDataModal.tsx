@@ -561,7 +561,6 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
   );
 }
 
-
 function IssuePanel({
   issues,
   onJump,

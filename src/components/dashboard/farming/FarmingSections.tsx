@@ -1,5 +1,3 @@
-import { RegisterCsvBar } from "../../common/RegisterCsvBar";
-import { farmingCsvSpecs } from "../../../data/farmingCsv";
 import {
   Checkbox,
   Fieldset,
@@ -208,15 +206,6 @@ export function ProductionSection({
           <Fieldset
             title="Crop register (typed)"
             description="One row per planting. A yield needs its unit, and losses are recorded apart from yield so a good harvest that spoiled is not read as a bad harvest."
-            aside={
-              <RegisterCsvBar
-                spec={farmingCsvSpecs(config).production}
-                records={data.records}
-                onImport={(imported, mode) =>
-                  onChange({ ...data, records: mode === "replace" ? imported : [...data.records, ...imported] })
-                }
-              />
-            }
           >
             <RecordTable<ProductionRecord>
               rows={data.records}
@@ -456,15 +445,6 @@ export function LivestockSection({
           <Fieldset
             title="Livestock register (typed)"
             description="A count date is required on every row: this register is the denominator of both the mortality rate and the disease incidence rate, and a stock figure without a date cannot be used as one."
-            aside={
-              <RegisterCsvBar
-                spec={farmingCsvSpecs(config).livestock}
-                records={data.records}
-                onImport={(imported, mode) =>
-                  onChange({ ...data, records: mode === "replace" ? imported : [...data.records, ...imported] })
-                }
-              />
-            }
           >
             <RecordTable<LivestockRecord>
               rows={data.records}
@@ -667,15 +647,6 @@ export function MortalitySection({
           <Fieldset
             title="Mortality register (typed)"
             description="The rate is derived from these deaths and the Livestock register, never typed. Unconfirmed deaths can be recorded but left out of the rate."
-            aside={
-              <RegisterCsvBar
-                spec={farmingCsvSpecs(config).mortality}
-                records={data.records}
-                onImport={(imported, mode) =>
-                  onChange({ ...data, records: mode === "replace" ? imported : [...data.records, ...imported] })
-                }
-              />
-            }
           >
             <RecordTable<MortalityRecord>
               rows={data.records}
@@ -897,15 +868,6 @@ export function DiseaseSection({
           <Fieldset
             title="Disease register (typed)"
             description="A confirmed diagnosis and an unconfirmed suspicion are recorded differently, because they are different claims. Incidence is derived from these cases against the Livestock register."
-            aside={
-              <RegisterCsvBar
-                spec={farmingCsvSpecs(config).disease}
-                records={data.records}
-                onImport={(imported, mode) =>
-                  onChange({ ...data, records: mode === "replace" ? imported : [...data.records, ...imported] })
-                }
-              />
-            }
           >
             <RecordTable<DiseaseRecord>
               rows={data.records}
@@ -1134,15 +1096,6 @@ export function WaterSection({
           <Fieldset
             title="Water register (typed)"
             description="Meter readings, abstracted volumes and licence references. Licence expiry is captured because an expired abstraction permit is a compliance finding, not a filing detail."
-            aside={
-              <RegisterCsvBar
-                spec={farmingCsvSpecs(config).water}
-                records={data.records}
-                onImport={(imported, mode) =>
-                  onChange({ ...data, records: mode === "replace" ? imported : [...data.records, ...imported] })
-                }
-              />
-            }
           >
             <RecordTable<WaterRecord>
               rows={data.records}
@@ -1359,15 +1312,6 @@ export function SalesSection({
           <Fieldset
             title="Sales register (typed)"
             description="Quantity and unit price only. Revenue is quantity times price, calculated by the engine. A line with no price is a real sale of unknown value, so it is recorded and left out of the total rather than valued at zero."
-            aside={
-              <RegisterCsvBar
-                spec={farmingCsvSpecs(config).sales}
-                records={data.records}
-                onImport={(imported, mode) =>
-                  onChange({ ...data, records: mode === "replace" ? imported : [...data.records, ...imported] })
-                }
-              />
-            }
           >
             <RecordTable<SalesRecord>
               rows={data.records}
@@ -1581,15 +1525,6 @@ export function CostsSection({
           <Fieldset
             title="Cost register (typed)"
             description="One row per cost. The amount is required: a cost line with no amount makes the season total understate cost, which flatters the margin sitting beside it."
-            aside={
-              <RegisterCsvBar
-                spec={farmingCsvSpecs(config).costs}
-                records={data.records}
-                onImport={(imported, mode) =>
-                  onChange({ ...data, records: mode === "replace" ? imported : [...data.records, ...imported] })
-                }
-              />
-            }
           >
             <RecordTable<CostRecord>
               rows={data.records}

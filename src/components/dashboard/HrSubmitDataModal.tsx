@@ -394,7 +394,6 @@ export function HrSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
 // Sub-panels
 // ---------------------------------------------------------------------------
 
-
 /** Section 18: refuse the submission and say exactly what is missing. */
 function IssuePanel({
   issues,

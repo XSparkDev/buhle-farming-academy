@@ -1,5 +1,3 @@
-import { RegisterCsvBar } from "../../common/RegisterCsvBar";
-import { alumniCsvSpecs } from "../../../data/alumniCsv";
 import {
   Checkbox,
   Fieldset,
@@ -340,15 +338,6 @@ export function EmploymentSection({
         <>
           <Fieldset
             title="What each traced graduate is doing"
-            aside={
-              <RegisterCsvBar
-                spec={alumniCsvSpecs(config).employment}
-                records={data.records}
-                onImport={(imported, mode) =>
-                  onChange({ ...data, records: mode === "replace" ? imported : [...data.records, ...imported] })
-                }
-              />
-            }
           >
             <RecordTable
               rows={data.records}
@@ -562,15 +551,6 @@ export function BusinessSection({
 
           <Fieldset
             title="Businesses started by graduates"
-            aside={
-              <RegisterCsvBar
-                spec={alumniCsvSpecs(config).business}
-                records={data.records}
-                onImport={(imported, mode) =>
-                  onChange({ ...data, records: mode === "replace" ? imported : [...data.records, ...imported] })
-                }
-              />
-            }
           >
             <RecordTable
               rows={data.records}
@@ -790,15 +770,6 @@ export function FarmSection({
         <>
           <Fieldset
             title="Farms run by graduates"
-            aside={
-              <RegisterCsvBar
-                spec={alumniCsvSpecs(config).farm}
-                records={data.records}
-                onImport={(imported, mode) =>
-                  onChange({ ...data, records: mode === "replace" ? imported : [...data.records, ...imported] })
-                }
-              />
-            }
           >
             <div className="mb-2 text-[11px] leading-relaxed text-ink-soft/50">
               One row per crop or per livestock line. A mixed farm is two rows, not one, so the area and the yield
@@ -1035,15 +1006,6 @@ export function LoanSection({
 
           <Fieldset
             title="Loans to alumni enterprises"
-            aside={
-              <RegisterCsvBar
-                spec={alumniCsvSpecs(config).loans}
-                records={data.records}
-                onImport={(imported, mode) =>
-                  onChange({ ...data, records: mode === "replace" ? imported : [...data.records, ...imported] })
-                }
-              />
-            }
           >
             <RecordTable
               rows={data.records}
@@ -1286,15 +1248,6 @@ export function ReferralSection({
 
           <Fieldset
             title="Prospective students referred by graduates"
-            aside={
-              <RegisterCsvBar
-                spec={alumniCsvSpecs(config).referrals}
-                records={data.records}
-                onImport={(imported, mode) =>
-                  onChange({ ...data, records: mode === "replace" ? imported : [...data.records, ...imported] })
-                }
-              />
-            }
           >
             <RecordTable
               rows={data.records}
@@ -1510,15 +1463,6 @@ export function MarketSection({
         <>
           <Fieldset
             title="Where graduates sell"
-            aside={
-              <RegisterCsvBar
-                spec={alumniCsvSpecs(config).markets}
-                records={data.records}
-                onImport={(imported, mode) =>
-                  onChange({ ...data, records: mode === "replace" ? imported : [...data.records, ...imported] })
-                }
-              />
-            }
           >
             <RecordTable
               rows={data.records}
@@ -1728,15 +1672,6 @@ export function EngagementSection({
 
           <Fieldset
             title="What graduates contributed"
-            aside={
-              <RegisterCsvBar
-                spec={alumniCsvSpecs(config).engagement}
-                records={data.records}
-                onImport={(imported, mode) =>
-                  onChange({ ...data, records: mode === "replace" ? imported : [...data.records, ...imported] })
-                }
-              />
-            }
           >
             <RecordTable
               rows={data.records}

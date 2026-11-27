@@ -1,6 +1,7 @@
 import { StatusBadge } from "../kpi/StatusBadge";
 import type { Kpi, RagStatus } from "../../types";
 import { formatTarget } from "../../data/kpiEngine";
+import { Tooltip } from "../common/Tooltip";
 
 /**
  * Chrome shared by every register-based submission section: the live Early
@@ -146,17 +147,28 @@ export function SourceTag({
   footnote?: string;
 }) {
   return (
-    <div
-      className={`flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl px-3 py-2 text-[11px] ${
-        kind === "Import failed" ? "bg-rose-50 text-rose-700" : "bg-ink/[0.04] text-ink-soft/60"
-      }`}
-    >
-      <span className="font-semibold uppercase tracking-wide">Data source</span>
-      <span>{kind === "Import failed" ? detail : kind}</span>
-      {kind !== "Import failed" && detail && <span>{detail}</span>}
-      <span>Reporting period: {period}</span>
-      {footnote && <span className="text-ink-soft/40">{footnote}</span>}
-    </div>
+    <span className="inline-flex items-center">
+      <Tooltip
+        align="left"
+        label={`Data source: ${kind}, reporting period ${period}`}
+        content={
+          <span className="flex flex-col gap-1">
+            <span className="font-semibold">{kind}</span>
+            {detail && <span>{detail}</span>}
+            <span>Period {period}</span>
+            {footnote && <span className="opacity-70">{footnote}</span>}
+          </span>
+        }
+      >
+        <span
+          className={`rounded-full px-3 py-1 text-[10px] font-semibold uppercase tracking-wide ${
+            kind === "Import failed" ? "bg-rose-50 text-rose-700" : "bg-ink/[0.04] text-ink-soft/50"
+          }`}
+        >
+          Data source
+        </span>
+      </Tooltip>
+    </span>
   );
 }
 

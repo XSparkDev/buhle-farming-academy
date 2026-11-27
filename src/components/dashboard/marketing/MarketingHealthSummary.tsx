@@ -194,7 +194,6 @@ export function MarketingHealthSummary() {
         </table>
       </div>
 
-
               </>
             ),
           },

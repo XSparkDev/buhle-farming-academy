@@ -596,7 +596,6 @@ function countWarnings(
   return fromKpis + attentionCount;
 }
 
-
 function IssuePanel({
   issues,
   heading,
@@ -654,7 +653,7 @@ function IssuePanel({
 }
 
 function ReviewPanel({
-  report,
+  report: _report,
   computation,
   cohortSummary,
   kpis,
@@ -688,10 +687,6 @@ function ReviewPanel({
       <div className="rounded-2xl border border-ink/10 bg-white/60 p-4">
         <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft/50">
           Review before submitting - nothing has been saved yet
-        </p>
-        <p className="mt-1 text-xs text-ink-soft/60">
-          {report.reportingPeriod} · source:{" "}
-          {report.dataSource.kind === "Manual Entry" ? "manual entry" : "nothing submitted yet"}
         </p>
       </div>
 

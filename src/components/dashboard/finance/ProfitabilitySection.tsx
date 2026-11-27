@@ -1,5 +1,3 @@
-import { RegisterCsvBar } from "../../common/RegisterCsvBar";
-import { expenseCsvSpec } from "../../../data/financeCsv";
 import {
   FinCheckbox,
   FinEmptyRow,
@@ -151,13 +149,7 @@ export function ProfitabilitySection({
             addLabel="Add expense line"
             onAdd={() => onChange({ ...data, expenses: [...data.expenses, blankExpenseLine("")] })}
           >
-            <RegisterCsvBar
-              spec={expenseCsvSpec(config)}
-              records={data.expenses}
-              onImport={(imported, mode) =>
-                onChange({ ...data, expenses: mode === "replace" ? imported : [...data.expenses, ...imported] })
-              }
-            />
+            
             {data.expenses.length === 0 ? (
               <FinEmptyRow text="No expense lines yet. Add one, or import the expense sheet from the Budget Monitor workbook." />
             ) : (

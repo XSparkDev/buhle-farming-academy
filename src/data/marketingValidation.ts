@@ -495,7 +495,7 @@ function validatePartnerships(report: MarketingReport, options: ValidateMarketin
 // Website activity
 // ---------------------------------------------------------------------------
 
-function validateWebsite(report: MarketingReport, options: ValidateMarketingOptions): MarketingValidationIssue[] {
+export function validateWebsite(report: MarketingReport, options: ValidateMarketingOptions): MarketingValidationIssue[] {
   const issues: MarketingValidationIssue[] = [];
   const today = options.today ?? new Date();
 

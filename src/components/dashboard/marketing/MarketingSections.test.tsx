@@ -130,8 +130,7 @@ describe("Marketing register readouts", () => {
     expect(screen.getByText("Created")).toBeTruthy();
   });
 
-  it("expands an imported website period as a compact record", async () => {
-    const user = userEvent.setup();
+  it("shows imported website periods in a read-only compact table", () => {
     const report = blank();
     report.website.records = [
       {
@@ -139,7 +138,10 @@ describe("Marketing register readouts", () => {
         id: "w1",
         period: "2026-09",
         sessions: 3000,
+        uniqueVisitors: 2500,
         enquiriesFromSite: 40,
+        conversions: 12,
+        topLandingPage: "/courses",
         createdAt: "2026-09-01T08:00:00.000Z",
       },
     ];
@@ -151,12 +153,15 @@ describe("Marketing register readouts", () => {
         onChange={() => {}}
         kpis={[]}
         config={config}
-        {...editProps}
       />
     );
 
     expect(screen.getAllByText("Sessions").length).toBeGreaterThan(0);
-    await user.click(screen.getByRole("button", { name: "Expand record 1" }));
-    expect(screen.getByText("Created")).toBeTruthy();
+    expect(screen.getByText("2026-09")).toBeTruthy();
+    expect(screen.getByText("/courses")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Expand record 1/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Remove/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /^Import CSV$/ })).toBeTruthy();
   });
+
 });

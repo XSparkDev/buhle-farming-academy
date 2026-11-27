@@ -72,7 +72,7 @@ describe("CsvImportWizard", () => {
       "bad.csv"
     );
 
-    expect(await screen.findByText(/Unique visitors cannot exceed sessions/)).toBeTruthy();
+    expect(await screen.findByText(/at least one session/)).toBeTruthy();
     expect((screen.getByRole("button", { name: /Import 0 row/ }) as HTMLButtonElement).disabled).toBe(true);
     expect(onCommit).not.toHaveBeenCalled();
   });

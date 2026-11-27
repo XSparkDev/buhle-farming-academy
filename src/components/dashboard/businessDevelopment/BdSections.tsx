@@ -2,7 +2,6 @@ import { useEffect, useState, type Dispatch, type ReactNode, type MutableRefObje
 import { RecordBlock, ReadOnlyField, type SummaryColumn } from "../RecordBlock";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { RegisterFilterBar } from "../RegisterFilterBar";
-import { ReadoutStrip } from "../ReadoutStrip";
 import { useRegisterFilter } from "../useRegisterFilter";
 import { useRegisterEditor, type RecordEditState, type RegisterEditHandle } from "../useRegisterEditor";
 import { ProgressBarSegmented } from "../ProgressBarSegmented";
@@ -22,13 +21,6 @@ import { ProjectContactsEditor } from "./ProjectContactsEditor";
 import { ProjectReportingEditor } from "./ProjectReportingEditor";
 import { ClientHistoryList, ClientHistoryPanel } from "./ClientHistory";
 import { DEMO_USERS } from "../../../data/demoData";
-import { RegisterCsvBar } from "../../common/RegisterCsvBar";
-import {
-  leadCsvSpec,
-  newBusinessCsvSpec,
-  opportunityCsvSpec,
-  proposalCsvSpec,
-} from "../../../data/businessDevelopmentCsv";
 
 const OWNER_SUGGESTIONS = DEMO_USERS.filter(
   (u) => u.role === "business_development" || u.role === "business_development_marketing"
@@ -146,12 +138,6 @@ function SectionShell({
         period={report.reportingPeriod}
         footnote="Typed by the Business Development office from the pipeline record"
       />
-      <ReadoutStrip
-        chips={[
-          { label: "Source", value: report.dataSource?.kind === "Manual Entry" ? "Manual entry" : "Not submitted" },
-          { label: "Period", value: report.reportingPeriod || "-" },
-        ]}
-      />
       <p className="text-[11px] text-ink-soft/50">
         Data source shows how this section's figures got here: Manual entry = typed in by a person; Analytics Import =
         loaded from website analytics (demo); Not submitted = nothing recorded yet.
@@ -234,37 +220,19 @@ export interface RegisterEditProps<T> {
 
 export type LeadSectionExtra = RegisterEditProps<Lead>;
 
-/** Expand all / Collapse all / + Add, with the one-open-record rule stated in
- *  words next to the disabled button rather than only implied by it. */
+/** Add button, with the one-open-record rule stated in words next to the
+ *  disabled button rather than only implied by it. */
 function RegisterControls({
-  onExpandAll,
-  onCollapseAll,
   onAdd,
   addLabel,
   blocked,
 }: {
-  onExpandAll: () => void;
-  onCollapseAll: () => void;
   onAdd: () => void;
   addLabel: string;
   blocked: boolean;
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <button
-        type="button"
-        onClick={onExpandAll}
-        className="rounded-full border border-ink/10 px-3 py-1 text-[11px] font-semibold text-ink-soft/60 hover:bg-ink/5"
-      >
-        Expand all
-      </button>
-      <button
-        type="button"
-        onClick={onCollapseAll}
-        className="rounded-full border border-ink/10 px-3 py-1 text-[11px] font-semibold text-ink-soft/60 hover:bg-ink/5"
-      >
-        Collapse all
-      </button>
       <button
         type="button"
         disabled={blocked}
@@ -359,15 +327,6 @@ export function LeadSection({
       <Fieldset
         title="Lead register"
         description="One compact row per enquiry. Click a row to read it; use the pencil to edit one record at a time."
-        aside={
-          <RegisterCsvBar
-            spec={leadCsvSpec(config)}
-            records={data.leads}
-            onImport={(records, mode) =>
-              onChange({ ...data, leads: mode === "replace" ? records : [...data.leads, ...records] })
-            }
-          />
-        }
       >
         <RegisterFilterBar
           filter={filter.filter}
@@ -380,8 +339,6 @@ export function LeadSection({
           searchLabel="Search organisation or contact"
         />
         <RegisterControls
-          onExpandAll={() => editor.expandAll(filter.filtered.map((r) => r.id))}
-          onCollapseAll={editor.collapseAll}
           blocked={Boolean(edit)}
           addLabel="Add lead"
           onAdd={() => {
@@ -658,18 +615,6 @@ export function OpportunitySection({
       <Fieldset
         title="Active Projects register"
         description="One compact row per project; a client can have several projects. Click a row to read it, use the pencil to edit one record at a time. The active project value and the stall count are calculated from these rows - no rate is typed here."
-        aside={
-          <RegisterCsvBar
-            spec={opportunityCsvSpec(config)}
-            records={data.opportunities}
-            onImport={(records, mode) =>
-              onChange({
-                ...data,
-                opportunities: mode === "replace" ? records : [...data.opportunities, ...records],
-              })
-            }
-          />
-        }
       >
         <RegisterFilterBar
           filter={filter.filter}
@@ -682,8 +627,6 @@ export function OpportunitySection({
           searchLabel="Search project or client"
         />
         <RegisterControls
-          onExpandAll={() => editor.expandAll(filter.filtered.map((r) => r.id))}
-          onCollapseAll={editor.collapseAll}
           blocked={Boolean(edit)}
           addLabel="Add project"
           onAdd={() => {
@@ -1101,15 +1044,6 @@ export function ProposalSection({
       <Fieldset
         title="Proposal register"
         description="One compact row per proposal sent. The win rate divides by DECIDED proposals only - one still under review is not a loss - and the conversion rate divides by all of them. Neither is typed."
-        aside={
-          <RegisterCsvBar
-            spec={proposalCsvSpec(config)}
-            records={data.proposals}
-            onImport={(records, mode) =>
-              onChange({ ...data, proposals: mode === "replace" ? records : [...data.proposals, ...records] })
-            }
-          />
-        }
       >
         <RegisterFilterBar
           filter={filter.filter}
@@ -1122,8 +1056,6 @@ export function ProposalSection({
           searchLabel="Search client or what was won"
         />
         <RegisterControls
-          onExpandAll={() => editor.expandAll(filter.filtered.map((r) => r.id))}
-          onCollapseAll={editor.collapseAll}
           blocked={Boolean(edit)}
           addLabel="Add proposal"
           onAdd={() => {
@@ -1397,18 +1329,6 @@ export function NewBusinessSection({
       <Fieldset
         title="New business register"
         description="One compact row per contract won. Value and count are kept apart: one large contract is one win, not three."
-        aside={
-          <RegisterCsvBar
-            spec={newBusinessCsvSpec(config)}
-            records={data.newBusiness}
-            onImport={(records, mode) =>
-              onChange({
-                ...data,
-                newBusiness: mode === "replace" ? records : [...data.newBusiness, ...records],
-              })
-            }
-          />
-        }
       >
         <RegisterFilterBar
           filter={filter.filter}
@@ -1421,8 +1341,6 @@ export function NewBusinessSection({
           searchLabel="Search client or what was won"
         />
         <RegisterControls
-          onExpandAll={() => editor.expandAll(filter.filtered.map((r) => r.id))}
-          onCollapseAll={editor.collapseAll}
           blocked={Boolean(edit)}
           addLabel="Add win"
           onAdd={() => {

@@ -84,7 +84,8 @@ describe("Reports tabs", () => {
     expect(screen.getByRole("button", { name: "Export KPIs" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Export Risks" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Export Corrective Actions" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Export Project Reports" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Export Project Reports" })).toBeNull();
+    expect(screen.queryByText("Register exports")).toBeNull();
     expect(screen.getByText("PDF export is planned for a later phase.")).toBeTruthy();
   });
 });

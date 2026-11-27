@@ -263,11 +263,10 @@ describe("Marketing submission modal", () => {
     await user.click(screen.getByRole("button", { name: /Validate rows/ }));
     await user.click(await screen.findByRole("button", { name: /Import 1 row/ }));
 
-    const toggle = await screen.findByRole("button", { name: /Expand record 1/ });
-    await user.click(toggle);
-    const record = toggle.closest("article") as HTMLElement;
-    expect(within(record).getAllByText("2026-09").length).toBeGreaterThan(0);
-    expect(within(record).getByText("Created")).toBeTruthy();
+    expect(await screen.findByText("2026-09")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Expand record 1/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Download template/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Export CSV/ })).toBeNull();
 
     await user.click(screen.getByRole("button", { name: /Save Draft/ }));
     await waitFor(() => expect(currentStore.marketingReports.length).toBe(1));
@@ -294,7 +293,7 @@ describe("Marketing submission modal", () => {
     await screen.findByText(/Read website-invalid.csv/);
 
     await user.click(screen.getByRole("button", { name: /Validate rows/ }));
-    expect(await screen.findByText(/Unique visitors cannot exceed sessions/)).toBeTruthy();
+    expect(await screen.findByText(/at least one session/)).toBeTruthy();
     expect((screen.getByRole("button", { name: /Import 0 row/ }) as HTMLButtonElement).disabled).toBe(true);
   });
 

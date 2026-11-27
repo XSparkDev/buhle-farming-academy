@@ -1,9 +1,11 @@
+import { BlockRecordTable } from "../BlockRecordTable";
+import { draftIssues } from "../blockRecordValidation";
+import { validateAlumniReport } from "../../../data/alumniValidation";
 import {
   Checkbox,
   Fieldset,
   NumberField,
   Readout,
-  RecordTable,
   SelectField,
   TextArea,
   TextField,
@@ -23,12 +25,7 @@ import type {
   AlumniReferralData,
   AlumniReport,
   BusinessRecord,
-  EmploymentRecord,
-  EngagementRecord,
   FarmRecord,
-  LoanRecord,
-  MarketRecord,
-  ReferralRecord,
 } from "../../../types/alumni";
 import {
   blankBusinessRecord,
@@ -314,8 +311,6 @@ export function EmploymentSection({
   config: AlumniConfig;
 }) {
   const summary = summariseEmployment(data, config);
-  const update = (id: string, patch: Partial<EmploymentRecord>) =>
-    onChange({ ...data, records: data.records.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
 
   const activeKpi = kpis.find((k) => k.id === ALUMNI_KPI_IDS.economicallyActive);
   const employedKpi = kpis.find((k) => k.id === ALUMNI_KPI_IDS.employmentRate);
@@ -339,13 +334,21 @@ export function EmploymentSection({
           <Fieldset
             title="What each traced graduate is doing"
           >
-            <RecordTable
+            <BlockRecordTable
+              onChange={(records) => onChange({ ...data, records })}
+              blank={() => ({ ...blankEmploymentRecord(), id: uid() })}
+              summary={["graduateId", "employer", "dateConfirmed", "verified", "monthlyIncome"]}
+              statusKey="status"
+              dateKey="dateConfirmed"
+              money={["monthlyIncome"]}
+              validate={(draft, others) =>
+                draftIssues("employment", draft, others, (records) =>
+                  validateAlumniReport({ ...report, employment: { ...data, notApplicable: false, records } }, { config }).issues
+                )
+              }
               rows={data.records}
               addLabel="Add a graduate"
               emptyText="No graduates traced yet. Add one row per graduate you spoke to."
-              onAdd={() => onChange({ ...data, records: [...data.records, { ...blankEmploymentRecord(), id: uid() }] })}
-              onRemove={(id) => onChange({ ...data, records: data.records.filter((r) => r.id !== id) })}
-              onUpdate={update}
               columns={[
                 {
                   key: "graduateId",
@@ -521,8 +524,6 @@ export function BusinessSection({
   config: AlumniConfig;
 }) {
   const summary = summariseBusiness(data.records, report.dueDate);
-  const update = (id: string, patch: Partial<BusinessRecord>) =>
-    onChange({ ...data, records: data.records.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
 
   const survivalKpi = kpis.find((k) => k.id === ALUMNI_KPI_IDS.businessSurvivalRate);
   const monthsKpi = kpis.find((k) => k.id === ALUMNI_KPI_IDS.businessSurvivalMonths);
@@ -552,13 +553,21 @@ export function BusinessSection({
           <Fieldset
             title="Businesses started by graduates"
           >
-            <RecordTable
+            <BlockRecordTable
+              onChange={(records) => onChange({ ...data, records })}
+              blank={() => ({ ...blankBusinessRecord(), id: uid() })}
+              summary={["businessName", "graduateId", "sector", "startDate", "monthlyRevenue"]}
+              dateKey="startDate"
+              filterKeys={["sector"]}
+              money={["monthlyRevenue"]}
+              validate={(draft, others) =>
+                draftIssues("business", draft, others, (records) =>
+                  validateAlumniReport({ ...report, business: { ...data, notApplicable: false, records } }, { config }).issues
+                )
+              }
               rows={data.records}
               addLabel="Add a business"
               emptyText="No businesses recorded."
-              onAdd={() => onChange({ ...data, records: [...data.records, { ...blankBusinessRecord(), id: uid() }] })}
-              onRemove={(id) => onChange({ ...data, records: data.records.filter((r) => r.id !== id) })}
-              onUpdate={update}
               columns={[
                 {
                   key: "businessName",
@@ -747,8 +756,6 @@ export function FarmSection({
   config: AlumniConfig;
 }) {
   const summary = summariseFarm(data.records);
-  const update = (id: string, patch: Partial<FarmRecord>) =>
-    onChange({ ...data, records: data.records.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
 
   const yieldKpi = kpis.find((k) => k.id === ALUMNI_KPI_IDS.farmYieldPerHa);
 
@@ -775,13 +782,20 @@ export function FarmSection({
               One row per crop or per livestock line. A mixed farm is two rows, not one, so the area and the yield
               are not attributed to the wrong thing.
             </div>
-            <RecordTable
+            <BlockRecordTable
+              onChange={(records) => onChange({ ...data, records })}
+              blank={() => ({ ...blankFarmRecord(), id: uid() })}
+              summary={["graduateId", "crop", "livestockCategory", "areaHa", "totalHarvest"]}
+              filterKeys={["crop", "livestockCategory"]}
+              display={{ derivedYield: (r: FarmRecord) => { const value = yieldPerHectare(r); return value === null ? "Not derivable" : `${value.toLocaleString("en-ZA")} kg/ha`; } }}
+              validate={(draft, others) =>
+                draftIssues("farm", draft, others, (records) =>
+                  validateAlumniReport({ ...report, farm: { ...data, notApplicable: false, records } }, { config }).issues
+                )
+              }
               rows={data.records}
               addLabel="Add a farm line"
               emptyText="No farms recorded."
-              onAdd={() => onChange({ ...data, records: [...data.records, { ...blankFarmRecord(), id: uid() }] })}
-              onRemove={(id) => onChange({ ...data, records: data.records.filter((r) => r.id !== id) })}
-              onUpdate={update}
               columns={[
                 {
                   key: "graduateId",
@@ -976,8 +990,6 @@ export function LoanSection({
   config: AlumniConfig;
 }) {
   const summary = summariseLoans(data.records);
-  const update = (id: string, patch: Partial<LoanRecord>) =>
-    onChange({ ...data, records: data.records.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
 
   const repaymentKpi = kpis.find((k) => k.id === ALUMNI_KPI_IDS.loanRepaymentRate);
   const arrearsKpi = kpis.find((k) => k.id === ALUMNI_KPI_IDS.loanArrearsValue);
@@ -1007,13 +1019,21 @@ export function LoanSection({
           <Fieldset
             title="Loans to alumni enterprises"
           >
-            <RecordTable
+            <BlockRecordTable
+              onChange={(records) => onChange({ ...data, records })}
+              blank={() => ({ ...blankLoanRecord(), id: uid() })}
+              summary={["loanReference", "borrower", "principal", "balanceOutstanding", "instalmentDueDate"]}
+              statusKey="status"
+              dateKey="instalmentDueDate"
+              money={["principal", "balanceOutstanding", "instalmentAmount"]}
+              validate={(draft, others) =>
+                draftIssues("loans", draft, others, (records) =>
+                  validateAlumniReport({ ...report, loans: { ...data, notApplicable: false, records } }, { config }).issues
+                )
+              }
               rows={data.records}
               addLabel="Add a loan"
               emptyText="No loans recorded."
-              onAdd={() => onChange({ ...data, records: [...data.records, { ...blankLoanRecord(), id: uid() }] })}
-              onRemove={(id) => onChange({ ...data, records: data.records.filter((r) => r.id !== id) })}
-              onUpdate={update}
               columns={[
                 {
                   key: "loanReference",
@@ -1218,8 +1238,6 @@ export function ReferralSection({
   config: AlumniConfig;
 }) {
   const summary = summariseReferrals(data.records);
-  const update = (id: string, patch: Partial<ReferralRecord>) =>
-    onChange({ ...data, records: data.records.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
 
   const countKpi = kpis.find((k) => k.id === ALUMNI_KPI_IDS.referralsReceived);
   const conversionKpi = kpis.find((k) => k.id === ALUMNI_KPI_IDS.referralConversionRate);
@@ -1249,13 +1267,21 @@ export function ReferralSection({
           <Fieldset
             title="Prospective students referred by graduates"
           >
-            <RecordTable
+            <BlockRecordTable
+              onChange={(records) => onChange({ ...data, records })}
+              blank={() => ({ ...blankReferralRecord(), id: uid() })}
+              summary={["referrerName", "referredPersonName", "programmeReferred", "dateReferred"]}
+              statusKey="outcome"
+              dateKey="dateReferred"
+              filterKeys={["channel", "programmeReferred"]}
+              validate={(draft, others) =>
+                draftIssues("referrals", draft, others, (records) =>
+                  validateAlumniReport({ ...report, referrals: { ...data, notApplicable: false, records } }, { config }).issues
+                )
+              }
               rows={data.records}
               addLabel="Add a referral"
               emptyText="No referrals recorded."
-              onAdd={() => onChange({ ...data, records: [...data.records, { ...blankReferralRecord(), id: uid() }] })}
-              onRemove={(id) => onChange({ ...data, records: data.records.filter((r) => r.id !== id) })}
-              onUpdate={update}
               columns={[
                 {
                   key: "referrerName",
@@ -1439,8 +1465,6 @@ export function MarketSection({
   config: AlumniConfig;
 }) {
   const summary = summariseMarket(data.records);
-  const update = (id: string, patch: Partial<MarketRecord>) =>
-    onChange({ ...data, records: data.records.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
 
   const participationKpi = kpis.find((k) => k.id === ALUMNI_KPI_IDS.marketParticipationRate);
   const revenueKpi = kpis.find((k) => k.id === ALUMNI_KPI_IDS.marketRevenue);
@@ -1464,13 +1488,20 @@ export function MarketSection({
           <Fieldset
             title="Where graduates sell"
           >
-            <RecordTable
+            <BlockRecordTable
+              onChange={(records) => onChange({ ...data, records })}
+              blank={() => ({ ...blankMarketRecord(), id: uid() })}
+              summary={["graduateId", "marketName", "marketType", "productCategory", "averageMonthlyRevenue"]}
+              filterKeys={["marketType", "frequencyOfSale"]}
+              money={["averageMonthlyRevenue"]}
+              validate={(draft, others) =>
+                draftIssues("market", draft, others, (records) =>
+                  validateAlumniReport({ ...report, market: { ...data, notApplicable: false, records } }, { config }).issues
+                )
+              }
               rows={data.records}
               addLabel="Add a market"
               emptyText="No markets recorded."
-              onAdd={() => onChange({ ...data, records: [...data.records, { ...blankMarketRecord(), id: uid() }] })}
-              onRemove={(id) => onChange({ ...data, records: data.records.filter((r) => r.id !== id) })}
-              onUpdate={update}
               columns={[
                 {
                   key: "graduateId",
@@ -1643,8 +1674,6 @@ export function EngagementSection({
   config: AlumniConfig;
 }) {
   const summary = summariseEngagement(data.records);
-  const update = (id: string, patch: Partial<EngagementRecord>) =>
-    onChange({ ...data, records: data.records.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
 
   const engagementKpi = kpis.find((k) => k.id === ALUMNI_KPI_IDS.engagementRate);
 
@@ -1673,13 +1702,20 @@ export function EngagementSection({
           <Fieldset
             title="What graduates contributed"
           >
-            <RecordTable
+            <BlockRecordTable
+              onChange={(records) => onChange({ ...data, records })}
+              blank={() => ({ ...blankEngagementRecord(), id: uid() })}
+              summary={["graduateId", "activity", "activityDate", "hoursContributed"]}
+              dateKey="activityDate"
+              filterKeys={["activity"]}
+              validate={(draft, others) =>
+                draftIssues("engagement", draft, others, (records) =>
+                  validateAlumniReport({ ...report, engagement: { ...data, notApplicable: false, records } }, { config }).issues
+                )
+              }
               rows={data.records}
               addLabel="Add an activity"
               emptyText="No engagement recorded."
-              onAdd={() => onChange({ ...data, records: [...data.records, { ...blankEngagementRecord(), id: uid() }] })}
-              onRemove={(id) => onChange({ ...data, records: data.records.filter((r) => r.id !== id) })}
-              onUpdate={update}
               columns={[
                 {
                   key: "graduateId",

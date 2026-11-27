@@ -77,6 +77,11 @@ async function reviewSubmission() {
   await user.click(screen.getByRole("button", { name: /Review Submission/ }));
 }
 
+/** The record that is currently open in edit mode. */
+function openBlock(): HTMLElement {
+  return screen.getByRole("button", { name: "Save" }).closest("article") as HTMLElement;
+}
+
 /** The cohort block is the denominator for every rate, so it is filled first. */
 async function fillCohort(cohortSize = 100, traced = 4) {
   await goToSection(/^Start Here/);
@@ -88,7 +93,7 @@ async function fillCohort(cohortSize = 100, traced = 4) {
 /** One traced graduate, verified, with a confirmation date. */
 async function addGraduate(reference: string, status: string, employer?: string) {
   await user.click(screen.getByRole("button", { name: /Add a graduate/ }));
-  const row = screen.getByRole("group", { name: new RegExp(`Row ${Number(reference.slice(1))}`) });
+  const row = openBlock();
   await user.type(within(row).getByLabelText(/^Graduate reference/), reference);
   await user.selectOptions(within(row).getByLabelText(/^Employment status/), status);
   // An employed graduate needs the employer's name, because "Employed" with no
@@ -96,6 +101,7 @@ async function addGraduate(reference: string, status: string, employer?: string)
   if (employer) await user.type(within(row).getByLabelText(/^Employer/), employer);
   await user.click(within(row).getByRole("checkbox", { name: /Confirmed with the graduate/ }));
   await user.type(within(row).getByLabelText(/^Date confirmed/), "2026-10-02");
+  await user.click(within(row).getByRole("button", { name: "Save" }));
 }
 
 /**
@@ -179,7 +185,7 @@ describe("AlumniSubmitDataModal", () => {
     await fillCohort(100, 1);
     await goToSection(/^Employment/);
     await user.click(screen.getByRole("button", { name: /Add a graduate/ }));
-    const row = screen.getByRole("group", { name: /Row 1/ });
+    const row = openBlock();
     await user.type(within(row).getByLabelText(/^Graduate reference/), "G1");
     // Unemployed with an employer named is a contradiction somebody can type
     // their way out of, so it refuses.
@@ -187,6 +193,11 @@ describe("AlumniSubmitDataModal", () => {
     await user.click(within(row).getByRole("checkbox", { name: /Confirmed with the graduate/ }));
     await user.type(within(row).getByLabelText(/^Date confirmed/), "2026-10-02");
     await user.type(within(row).getByLabelText(/^Employer/), "Shoprite");
+
+    // The block itself refuses to save the contradiction.
+    await user.click(within(row).getByRole("button", { name: "Save" }));
+    expect(within(row).getByRole("button", { name: "Save" })).toBeTruthy();
+    expect(row.querySelector("ul")?.textContent).toMatch(/employer/i);
 
     await excludeAllExcept("Employment");
     await reviewSubmission();

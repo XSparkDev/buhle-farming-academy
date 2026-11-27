@@ -67,7 +67,7 @@ describe("Training & Alumni page", () => {
     await user.click(screen.getByRole("button", { name: "Submit Academy Data" }));
 
     // The demo draft is loaded, so the programme register already holds rows.
-    expect(await screen.findByDisplayValue("Plant Production NQF 2")).not.toBeNull();
+    expect((await screen.findAllByText("Plant Production NQF 2")).length).toBeGreaterThan(0);
 
     await user.click(screen.getByRole("button", { name: /^Certification/ }));
     await user.click(screen.getByRole("button", { name: /Review Submission/ }));

@@ -1,9 +1,11 @@
+import { BlockRecordTable } from "../BlockRecordTable";
+import { draftIssues } from "../blockRecordValidation";
+import { validateAcademyReport } from "../../../data/academyValidation";
 import {
   Checkbox,
   Fieldset,
   NumberField,
   Readout,
-  RecordTable,
   SelectField,
   TextArea,
   TextField,
@@ -123,8 +125,6 @@ function Preview({ items }: { items: { kpi: Kpi | undefined; value: number | nul
 
 export function ProgrammeSection({ report, data, onChange, kpis, config }: SectionProps<AcademyProgrammeData>) {
   const summary = summariseProgrammes(report);
-  const update = (id: string, patch: Partial<ProgrammeRecord>) =>
-    onChange({ ...data, records: data.records.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
 
   return (
     <SectionShell
@@ -138,11 +138,19 @@ export function ProgrammeSection({ report, data, onChange, kpis, config }: Secti
         title="Programme register (typed)"
         description="One row per programme. Accreditation is judged on the expiry date as well as the status, so a lapsed accreditation is caught even if nobody updated the status."
       >
-        <RecordTable<ProgrammeRecord>
+        <BlockRecordTable<ProgrammeRecord>
+          onChange={(records) => onChange({ ...data, records })}
+          blank={() => ({ ...blankProgrammeRecord(), id: uid() })}
+          summary={["name", "nqfLevel", "accreditingBody", "accreditationExpiry"]}
+          statusKey="status"
+          dateKey="accreditationExpiry"
+          filterKeys={["accreditationStatus", "accreditingBody"]}
+          validate={(draft, others) =>
+            draftIssues("programmes", draft, others, (records) =>
+              validateAcademyReport({ ...report, programmes: { ...data, notApplicable: false, records } }, { config }).issues
+            )
+          }
           rows={data.records}
-          onUpdate={update}
-          onRemove={(id) => onChange({ ...data, records: data.records.filter((r) => r.id !== id) })}
-          onAdd={() => onChange({ ...data, records: [...data.records, { ...blankProgrammeRecord(), id: uid() }] })}
           addLabel="Add programme"
           emptyText="No programmes recorded yet."
           columns={[
@@ -263,11 +271,9 @@ export function ProgrammeSection({ report, data, onChange, kpis, config }: Secti
 // Section 2 - Intakes
 // ---------------------------------------------------------------------------
 
-export function IntakeSection({ report, data, onChange, kpis }: SectionProps<AcademyIntakeData>) {
+export function IntakeSection({ report, data, onChange, kpis, config }: SectionProps<AcademyIntakeData>) {
   const summary = summariseIntakes(report);
   const programmeNames = report.programmes.records.map((r) => r.name).filter(Boolean);
-  const update = (id: string, patch: Partial<IntakeRecord>) =>
-    onChange({ ...data, records: data.records.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
 
   return (
     <SectionShell
@@ -281,11 +287,18 @@ export function IntakeSection({ report, data, onChange, kpis }: SectionProps<Aca
         title="Intake register (typed)"
         description="One row per programme intake. Applications, acceptances and registrations are separate counts, so an accepted applicant who never arrived is visible rather than hidden in a percentage."
       >
-        <RecordTable<IntakeRecord>
+        <BlockRecordTable<IntakeRecord>
+          onChange={(records) => onChange({ ...data, records })}
+          blank={() => ({ ...blankIntakeRecord(), id: uid() })}
+          summary={["programme", "intake", "startDate", "capacity", "learnersRegistered"]}
+          dateKey="startDate"
+          filterKeys={["programme"]}
+          validate={(draft, others) =>
+            draftIssues("intakes", draft, others, (records) =>
+              validateAcademyReport({ ...report, intakes: { ...data, notApplicable: false, records } }, { config }).issues
+            )
+          }
           rows={data.records}
-          onUpdate={update}
-          onRemove={(id) => onChange({ ...data, records: data.records.filter((r) => r.id !== id) })}
-          onAdd={() => onChange({ ...data, records: [...data.records, { ...blankIntakeRecord(), id: uid() }] })}
           addLabel="Add intake"
           emptyText="No intakes recorded yet."
           columns={[
@@ -420,8 +433,6 @@ export function IntakeSection({ report, data, onChange, kpis }: SectionProps<Aca
 
 export function AssessmentSection({ report, data, onChange, kpis, config }: SectionProps<AcademyAssessmentData>) {
   const summary = summariseAssessments(report);
-  const update = (id: string, patch: Partial<AssessmentRecord>) =>
-    onChange({ ...data, records: data.records.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
 
   return (
     <SectionShell
@@ -435,11 +446,19 @@ export function AssessmentSection({ report, data, onChange, kpis, config }: Sect
         title="Assessment register (typed)"
         description="One row per learner per module. Absent is its own result: a learner who did not sit the assessment is excluded from the competency rate rather than counted as not competent."
       >
-        <RecordTable<AssessmentRecord>
+        <BlockRecordTable<AssessmentRecord>
+          onChange={(records) => onChange({ ...data, records })}
+          blank={() => ({ ...blankAssessmentRecord(), id: uid() })}
+          summary={["learner", "programme", "module", "assessmentDate"]}
+          statusKey="result"
+          dateKey="assessmentDate"
+          filterKeys={["programme"]}
+          validate={(draft, others) =>
+            draftIssues("assessments", draft, others, (records) =>
+              validateAcademyReport({ ...report, assessments: { ...data, notApplicable: false, records } }, { config }).issues
+            )
+          }
           rows={data.records}
-          onUpdate={update}
-          onRemove={(id) => onChange({ ...data, records: data.records.filter((r) => r.id !== id) })}
-          onAdd={() => onChange({ ...data, records: [...data.records, { ...blankAssessmentRecord(), id: uid() }] })}
           addLabel="Add assessment"
           emptyText="No assessments recorded yet."
           columns={[
@@ -552,8 +571,6 @@ export function AssessmentSection({ report, data, onChange, kpis, config }: Sect
 
 export function CertificationSection({ report, data, onChange, kpis, config }: SectionProps<AcademyCertificationData>) {
   const summary = summariseCertification(report);
-  const update = (id: string, patch: Partial<CertificationRecord>) =>
-    onChange({ ...data, records: data.records.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
 
   return (
     <SectionShell
@@ -567,11 +584,19 @@ export function CertificationSection({ report, data, onChange, kpis, config }: S
         title="Certification register (typed)"
         description="One row per learner who completed a programme. Certificates are issued by the SETA, so Eligible, Submitted and Certified are kept apart: the wait between them is what this register exists to show. Graduates join the Alumni population."
       >
-        <RecordTable<CertificationRecord>
+        <BlockRecordTable<CertificationRecord>
+          onChange={(records) => onChange({ ...data, records })}
+          blank={() => ({ ...blankCertificationRecord(), id: uid() })}
+          summary={["learner", "programme", "cohort", "completionDate"]}
+          statusKey="status"
+          dateKey="completionDate"
+          filterKeys={["programme", "cohort"]}
+          validate={(draft, others) =>
+            draftIssues("certification", draft, others, (records) =>
+              validateAcademyReport({ ...report, certification: { ...data, notApplicable: false, records } }, { config }).issues
+            )
+          }
           rows={data.records}
-          onUpdate={update}
-          onRemove={(id) => onChange({ ...data, records: data.records.filter((r) => r.id !== id) })}
-          onAdd={() => onChange({ ...data, records: [...data.records, { ...blankCertificationRecord(), id: uid() }] })}
           addLabel="Add completer"
           emptyText="No completers recorded yet."
           columns={[

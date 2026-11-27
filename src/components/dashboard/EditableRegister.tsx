@@ -109,6 +109,7 @@ export function EditableRegister<T extends { id: string; createdAt?: string; upd
         owners={owners}
         fields={extraFields}
         searchLabel={searchLabel}
+        showDates={Boolean(dateKey)}
       />
       <div className="mt-3 flex flex-col gap-2">
         {filter.filtered.length === 0 ? (

@@ -4,6 +4,8 @@ import { useDataStore } from "../data/DataStoreContext";
 import { StatusBadge } from "../components/kpi/StatusBadge";
 import { SelectChevron } from "../components/common/SelectChevron";
 import { departmentDisplayName } from "../data/masterData";
+import { RegisterFilterBar } from "../components/dashboard/RegisterFilterBar";
+import { useRegisterFilter } from "../components/dashboard/useRegisterFilter";
 import type { Department, RiskCategory, RiskLevel } from "../types";
 
 type DepartmentFilter = Department | "all" | "mine";
@@ -41,6 +43,13 @@ export function RiskCentre() {
       (department === "mine" ? MY_DEPARTMENTS.includes(r.department) : r.department === department);
     return matchesDepartment && (category === "all" || r.category === category);
   });
+  const registerFilter = useRegisterFilter(filtered, {
+    searchKeys: ["name", "description"],
+    statusKey: "status",
+    ownerKey: "owner",
+    dateKey: "dateDetected",
+  });
+  const visible = registerFilter.filtered;
 
   return (
     <div className="flex flex-col gap-6">
@@ -85,8 +94,19 @@ export function RiskCentre() {
         </div>
       </div>
 
+      <RegisterFilterBar
+        filter={registerFilter.filter}
+        setFilter={registerFilter.setFilter}
+        onClear={registerFilter.clear}
+        showing={visible.length}
+        total={filtered.length}
+        statuses={Array.from(new Set(filtered.map((r) => r.status)))}
+        owners={Array.from(new Set(filtered.map((r) => r.owner).filter(Boolean)))}
+        searchLabel="Search risks"
+      />
+
       {LEVELS.map((level) => {
-        const items = filtered.filter((r) => (level === "green" ? r.level === "green" || r.status === "Resolved" : r.level === level && r.status !== "Resolved"));
+        const items = visible.filter((r) => (level === "green" ? r.level === "green" || r.status === "Resolved" : r.level === level && r.status !== "Resolved"));
         return (
           <section key={level}>
             <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-ink-soft/50">

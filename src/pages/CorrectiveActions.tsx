@@ -1,5 +1,7 @@
 import { useDataStore } from "../data/DataStoreContext";
 import { useToast } from "../components/common/ToastContext";
+import { RegisterFilterBar } from "../components/dashboard/RegisterFilterBar";
+import { useRegisterFilter } from "../components/dashboard/useRegisterFilter";
 import type { ActionStatus } from "../types";
 
 const ACTION_STATUS_ORDER: ActionStatus[] = ["Open", "In Progress", "Completed"];
@@ -16,6 +18,12 @@ export function CorrectiveActions() {
   const { risks, actions, advanceActionStatus } = useDataStore();
   const toast = useToast();
   const riskMap = new Map(risks.map((r) => [r.id, r]));
+  const registerFilter = useRegisterFilter(actions, {
+    searchKeys: ["description", "owner"],
+    statusKey: "status",
+    ownerKey: "owner",
+    dateKey: "dueDate",
+  });
 
   function handleAdvance(actionId: string, currentStatus: ActionStatus) {
     advanceActionStatus(actionId);
@@ -38,6 +46,17 @@ export function CorrectiveActions() {
         </p>
       </div>
 
+      <RegisterFilterBar
+        filter={registerFilter.filter}
+        setFilter={registerFilter.setFilter}
+        onClear={registerFilter.clear}
+        showing={registerFilter.filtered.length}
+        total={actions.length}
+        statuses={Array.from(new Set(actions.map((a) => a.status)))}
+        owners={Array.from(new Set(actions.map((a) => a.owner)))}
+        searchLabel="Search actions"
+      />
+
       <div className="card-surface overflow-hidden rounded-3xl border border-ink/10 shadow-sm">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-ink/10 bg-ink/[0.03] text-xs uppercase text-ink-soft/40">
@@ -51,7 +70,7 @@ export function CorrectiveActions() {
             </tr>
           </thead>
           <tbody>
-            {actions.map((a) => {
+            {registerFilter.filtered.map((a) => {
               const risk = riskMap.get(a.riskId);
               return (
                 <tr key={a.id} className="border-b border-ink/5 last:border-0 align-top">

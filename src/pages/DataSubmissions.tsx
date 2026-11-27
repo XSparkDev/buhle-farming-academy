@@ -4,6 +4,8 @@ import { useAuth } from "../auth/AuthContext";
 import { cycleBadgeStyle, cycleStatusMeaning, daysUntilDue, getEffectiveStatus } from "../data/cycleEngine";
 import { SelectChevron } from "../components/common/SelectChevron";
 import { departmentDisplayName } from "../data/masterData";
+import { RegisterFilterBar } from "../components/dashboard/RegisterFilterBar";
+import { useRegisterFilter } from "../components/dashboard/useRegisterFilter";
 import type { CycleStatus, Department } from "../types";
 
 const STATUS_ORDER: CycleStatus[] = [
@@ -27,8 +29,16 @@ export function DataSubmissions() {
     () => Array.from(new Set(allCycles.map((c) => c.department))) as Department[],
     [allCycles]
   );
+  const registerFilter = useRegisterFilter(allCycles, {
+    searchKeys: ["dataset", "description", "department"],
+    statusKey: "status",
+    ownerKey: "owner",
+    dateKey: "dueDate",
+  });
 
-  const cycles = allCycles.filter((c) => department === "all" || c.department === department).sort((a, b) => {
+  const cycles = registerFilter.filtered
+    .filter((c) => department === "all" || c.department === department)
+    .sort((a, b) => {
     const sa = STATUS_ORDER.indexOf(getEffectiveStatus(a));
     const sb = STATUS_ORDER.indexOf(getEffectiveStatus(b));
     return sa - sb;
@@ -70,6 +80,17 @@ export function DataSubmissions() {
           <SelectChevron />
         </div>
       </div>
+
+      <RegisterFilterBar
+        filter={registerFilter.filter}
+        setFilter={registerFilter.setFilter}
+        onClear={registerFilter.clear}
+        showing={registerFilter.filtered.length}
+        total={allCycles.length}
+        statuses={Array.from(new Set(cycles.map((c) => c.status)))}
+        owners={Array.from(new Set(cycles.map((c) => c.owner).filter(Boolean)))}
+        searchLabel="Search datasets"
+      />
 
       <div className="card-surface overflow-x-auto rounded-3xl border border-ink/10 shadow-sm">
         <table className="w-full min-w-[64rem] text-left text-sm">

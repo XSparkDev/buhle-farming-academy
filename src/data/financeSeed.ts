@@ -85,6 +85,7 @@ export const DEFAULT_FINANCE_CONFIG: FinanceConfig = {
 export function blankRevenueLine(categoryId: string): RevenueLine {
   return {
     id: newId("rev"),
+    createdAt: new Date().toISOString(),
     categoryId,
     description: "",
     counterparty: "",
@@ -104,6 +105,7 @@ export function blankRevenueLine(categoryId: string): RevenueLine {
 export function blankExpenseLine(categoryId: string): ExpenseLine {
   return {
     id: newId("exp"),
+    createdAt: new Date().toISOString(),
     categoryId,
     costType: "",
     description: "",
@@ -121,6 +123,7 @@ export function blankExpenseLine(categoryId: string): ExpenseLine {
 export function blankBudgetLine(): BudgetLine {
   return {
     id: newId("bud"),
+    createdAt: new Date().toISOString(),
     budgetId: "",
     financialYear: "",
     period: "",
@@ -143,6 +146,7 @@ export function blankBudgetLine(): BudgetLine {
 export function blankDebtorRecord(): DebtorRecord {
   return {
     id: newId("deb"),
+    createdAt: new Date().toISOString(),
     customer: "",
     invoiceNumber: "",
     invoiceDate: "",
@@ -163,6 +167,7 @@ export function blankDebtorRecord(): DebtorRecord {
 export function blankCreditorRecord(): CreditorRecord {
   return {
     id: newId("cred"),
+    createdAt: new Date().toISOString(),
     supplier: "",
     invoiceNumber: "",
     invoiceDate: "",

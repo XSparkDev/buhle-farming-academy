@@ -124,6 +124,8 @@ export const DEFAULT_REVENUE_CATEGORIES: RevenueCategory[] = [
  */
 export interface RevenueLine {
   id: string;
+  /** ISO timestamp set when the row is first created. */
+  createdAt?: string;
   categoryId: string;
   description: string;
   /** Customer, funder or partner the income relates to. */
@@ -235,6 +237,8 @@ export type BudgetStatus = "Approved" | "Revised" | "Pending Revision";
  */
 export interface BudgetLine {
   id: string;
+  /** ISO timestamp set when the row is first created. */
+  createdAt?: string;
   budgetId: string;
   /** The financial year the line belongs to, e.g. "2026/27". A Budget Monitor
    *  export routinely spans two years, and merging them silently would report one
@@ -299,6 +303,8 @@ export const DEFAULT_AGEING_BUCKETS: AgeingBucket[] = [
 
 export interface DebtorRecord {
   id: string;
+  /** ISO timestamp set when the row is first created. */
+  createdAt?: string;
   customer: string;
   invoiceNumber: string;
   invoiceDate: string;
@@ -330,6 +336,8 @@ export type ReceivableStatus = "Open" | "Partially Paid" | "Paid" | "Disputed" |
 
 export interface CreditorRecord {
   id: string;
+  /** ISO timestamp set when the row is first created. */
+  createdAt?: string;
   supplier: string;
   invoiceNumber: string;
   invoiceDate: string;
@@ -382,6 +390,8 @@ export type CostType = "Direct" | "Indirect" | "";
 
 export interface ExpenseLine {
   id: string;
+  /** ISO timestamp set when the row is first created. */
+  createdAt?: string;
   categoryId: string;
   /** Feeds gross profit; see CostType. Blank means unclassified (overhead). */
   costType: CostType;

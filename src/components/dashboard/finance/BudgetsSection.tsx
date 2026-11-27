@@ -1,3 +1,5 @@
+import { RegisterCsvBar } from "../../common/RegisterCsvBar";
+import { budgetCsvSpec } from "../../../data/financeCsv";
 import {
   FinEmptyRow,
   FinFieldset,
@@ -129,6 +131,13 @@ export function BudgetsSection({
             addLabel="Add budget line"
             onAdd={() => onChange({ ...data, lines: [...data.lines, blankBudgetLine()] })}
           >
+            <RegisterCsvBar
+              spec={budgetCsvSpec()}
+              records={data.lines}
+              onImport={(imported, mode) =>
+                onChange({ ...data, lines: mode === "replace" ? imported : [...data.lines, ...imported] })
+              }
+            />
             {data.lines.length === 0 ? (
               <FinEmptyRow text="No budget lines yet. Add one, or import the budget sheet from the Budget Monitor workbook." />
             ) : (

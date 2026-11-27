@@ -1,3 +1,5 @@
+import { RegisterCsvBar } from "../../common/RegisterCsvBar";
+import { debtorCsvSpec } from "../../../data/financeCsv";
 import {
   FinEmptyRow,
   FinFieldset,
@@ -72,6 +74,13 @@ export function DebtorsSection({
             addLabel="Add debtor"
             onAdd={() => onChange({ ...data, records: [...data.records, blankDebtorRecord()] })}
           >
+            <RegisterCsvBar
+              spec={debtorCsvSpec()}
+              records={data.records}
+              onImport={(imported, mode) =>
+                onChange({ ...data, records: mode === "replace" ? imported : [...data.records, ...imported] })
+              }
+            />
             {data.records.length === 0 ? (
               <FinEmptyRow text="No debtor records yet. Add one, or import the debtors sheet from the Budget Monitor workbook." />
             ) : (

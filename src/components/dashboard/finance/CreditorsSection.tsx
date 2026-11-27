@@ -1,3 +1,5 @@
+import { RegisterCsvBar } from "../../common/RegisterCsvBar";
+import { creditorCsvSpec } from "../../../data/financeCsv";
 import {
   FinEmptyRow,
   FinFieldset,
@@ -73,6 +75,13 @@ export function CreditorsSection({
             addLabel="Add creditor"
             onAdd={() => onChange({ ...data, records: [...data.records, blankCreditorRecord()] })}
           >
+            <RegisterCsvBar
+              spec={creditorCsvSpec()}
+              records={data.records}
+              onImport={(imported, mode) =>
+                onChange({ ...data, records: mode === "replace" ? imported : [...data.records, ...imported] })
+              }
+            />
             {data.records.length === 0 ? (
               <FinEmptyRow text="No creditor records yet. Add one, or import the creditors sheet from the Budget Monitor workbook." />
             ) : (

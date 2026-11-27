@@ -1,9 +1,11 @@
+import { BlockRecordTable } from "../BlockRecordTable";
+import { draftIssues } from "../blockRecordValidation";
+import { validateOperationsReport } from "../../../data/operationsValidation";
 import {
   OpsCheckbox,
   OpsFieldset,
   OpsNumberField,
   OpsReadout,
-  OpsRecordTable,
   OpsSelectField,
   OpsTextArea,
   OpsTextField,
@@ -113,8 +115,6 @@ export function EnrolmentSection({
   config: OperationsConfig;
 }) {
   const summary = summariseEnrolment(report);
-  const update = (id: string, patch: Partial<EnrolmentRecord>) =>
-    onChange({ ...data, records: data.records.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
 
   return (
     <div className="flex flex-col gap-4">
@@ -136,11 +136,20 @@ export function EnrolmentSection({
             title="Register (typed)"
             description="One row per registration. Status is what decides whether a learner counts as active, so it is required rather than assumed."
           >
-            <OpsRecordTable<EnrolmentRecord>
+            <BlockRecordTable<EnrolmentRecord>
+              onChange={(records) => onChange({ ...data, records })}
+              blank={() => ({ ...blankEnrolmentRecord(), id: uid() })}
+              summary={["learner", "course", "cohort", "registrationDate", "facilitator"]}
+              statusKey="status"
+              ownerKey="facilitator"
+              dateKey="registrationDate"
+              filterKeys={["course", "cohort"]}
+              validate={(draft, others) =>
+                draftIssues("enrolment", draft, others, (records) =>
+                  validateOperationsReport({ ...report, enrolment: { ...data, notApplicable: false, records } }, { config }).issues
+                )
+              }
               rows={data.records}
-              onUpdate={update}
-              onRemove={(id) => onChange({ ...data, records: data.records.filter((r) => r.id !== id) })}
-              onAdd={() => onChange({ ...data, records: [...data.records, { ...blankEnrolmentRecord(), id: uid() }] })}
               addLabel="Add registration"
               emptyText="No registrations yet. Every KPI in this section is derived from this table."
               columns={[
@@ -301,8 +310,6 @@ export function AttendanceSection({
   config: OperationsConfig;
 }) {
   const summary = summariseAttendance(report, config);
-  const update = (id: string, patch: Partial<AttendanceRecord>) =>
-    onChange({ ...data, records: data.records.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
 
   return (
     <div className="flex flex-col gap-4">
@@ -324,11 +331,19 @@ export function AttendanceSection({
             title="Session register (typed)"
             description="Counts only. There is no attendance percentage input: the rate is calculated from these rows, because a typed rate and the register behind it can disagree."
           >
-            <OpsRecordTable<AttendanceRecord>
+            <BlockRecordTable<AttendanceRecord>
+              onChange={(records) => onChange({ ...data, records })}
+              blank={() => ({ ...blankAttendanceRecord(), id: uid() })}
+              summary={["course", "cohort", "sessionDate", "registered", "attended"]}
+              ownerKey="facilitator"
+              dateKey="sessionDate"
+              filterKeys={["course", "cohort"]}
+              validate={(draft, others) =>
+                draftIssues("attendance", draft, others, (records) =>
+                  validateOperationsReport({ ...report, attendance: { ...data, notApplicable: false, records } }, { config }).issues
+                )
+              }
               rows={data.records}
-              onUpdate={update}
-              onRemove={(id) => onChange({ ...data, records: data.records.filter((r) => r.id !== id) })}
-              onAdd={() => onChange({ ...data, records: [...data.records, { ...blankAttendanceRecord(), id: uid() }] })}
               addLabel="Add session"
               emptyText="No sessions recorded. Attendance rate and sessions delivered both come from this table."
               columns={[
@@ -480,8 +495,6 @@ export function TrainingSection({
   config: OperationsConfig;
 }) {
   const summary = summariseTraining(report);
-  const update = (id: string, patch: Partial<TrainingRecord>) =>
-    onChange({ ...data, records: data.records.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
 
   return (
     <div className="flex flex-col gap-4">
@@ -503,11 +516,20 @@ export function TrainingSection({
             title="Delivery records (typed)"
             description="One row per delivery. Hours are contact hours, not sessions: a half-day and a full day are not the same amount of training."
           >
-            <OpsRecordTable<TrainingRecord>
+            <BlockRecordTable<TrainingRecord>
+              onChange={(records) => onChange({ ...data, records })}
+              blank={() => ({ ...blankTrainingRecord(), id: uid() })}
+              summary={["course", "startDate", "endDate", "hours", "facilitator"]}
+              statusKey="deliveryMode"
+              ownerKey="facilitator"
+              dateKey="startDate"
+              filterKeys={["course"]}
+              validate={(draft, others) =>
+                draftIssues("training", draft, others, (records) =>
+                  validateOperationsReport({ ...report, training: { ...data, notApplicable: false, records } }, { config }).issues
+                )
+              }
               rows={data.records}
-              onUpdate={update}
-              onRemove={(id) => onChange({ ...data, records: data.records.filter((r) => r.id !== id) })}
-              onAdd={() => onChange({ ...data, records: [...data.records, { ...blankTrainingRecord(), id: uid() }] })}
               addLabel="Add delivery record"
               emptyText="No deliveries recorded. Training hours and fill rate both come from this table."
               columns={[
@@ -644,8 +666,6 @@ export function CompletionSection({
   config: OperationsConfig;
 }) {
   const summary = summariseCompletion(report);
-  const update = (id: string, patch: Partial<CompletionRecord>) =>
-    onChange({ ...data, records: data.records.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
 
   return (
     <div className="flex flex-col gap-4">
@@ -667,11 +687,19 @@ export function CompletionSection({
             title="Outcomes (typed)"
             description="One row per recorded outcome. Withdrawn learners appear here too: a learner who left is a real outcome of the course."
           >
-            <OpsRecordTable<CompletionRecord>
+            <BlockRecordTable<CompletionRecord>
+              onChange={(records) => onChange({ ...data, records })}
+              blank={() => ({ ...blankCompletionRecord(), id: uid() })}
+              summary={["learner", "course", "cohort", "completionDate"]}
+              statusKey="outcome"
+              dateKey="completionDate"
+              filterKeys={["course", "cohort"]}
+              validate={(draft, others) =>
+                draftIssues("completion", draft, others, (records) =>
+                  validateOperationsReport({ ...report, completion: { ...data, notApplicable: false, records } }, { config }).issues
+                )
+              }
               rows={data.records}
-              onUpdate={update}
-              onRemove={(id) => onChange({ ...data, records: data.records.filter((r) => r.id !== id) })}
-              onAdd={() => onChange({ ...data, records: [...data.records, { ...blankCompletionRecord(), id: uid() }] })}
               addLabel="Add outcome"
               emptyText="No outcomes recorded. Completion rate comes from this table."
               columns={[
@@ -802,8 +830,6 @@ export function DropoutsSection({
   config: OperationsConfig;
 }) {
   const summary = summariseDropouts(report, config);
-  const update = (id: string, patch: Partial<DropoutRecord>) =>
-    onChange({ ...data, records: data.records.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
 
   return (
     <div className="flex flex-col gap-4">
@@ -825,11 +851,19 @@ export function DropoutsSection({
             title="Dropout register (typed)"
             description="One row per learner who left. The reason is a configured category, because comparing reasons across terms is the only reason this register exists."
           >
-            <OpsRecordTable<DropoutRecord>
+            <BlockRecordTable<DropoutRecord>
+              onChange={(records) => onChange({ ...data, records })}
+              blank={() => ({ ...blankDropoutRecord(), id: uid() })}
+              summary={["learner", "course", "cohort", "withdrawalDate", "weeksCompleted"]}
+              statusKey="reason"
+              dateKey="withdrawalDate"
+              filterKeys={["course", "cohort"]}
+              validate={(draft, others) =>
+                draftIssues("dropouts", draft, others, (records) =>
+                  validateOperationsReport({ ...report, dropouts: { ...data, notApplicable: false, records } }, { config }).issues
+                )
+              }
               rows={data.records}
-              onUpdate={update}
-              onRemove={(id) => onChange({ ...data, records: data.records.filter((r) => r.id !== id) })}
-              onAdd={() => onChange({ ...data, records: [...data.records, { ...blankDropoutRecord(), id: uid() }] })}
               addLabel="Add dropout"
               emptyText="No dropouts recorded. This is not the same as a zero dropout rate until the register exists."
               columns={[
@@ -1005,8 +1039,6 @@ export function ProjectsSection({
   config: OperationsConfig;
 }) {
   const summary = summariseProjects(report);
-  const update = (id: string, patch: Partial<ProjectRecord>) =>
-    onChange({ ...data, records: data.records.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
 
   return (
     <div className="flex flex-col gap-4">
@@ -1028,11 +1060,20 @@ export function ProjectsSection({
             title="Project register (typed)"
             description="A status nobody has refreshed is not a current status, so the review date is required."
           >
-            <OpsRecordTable<ProjectRecord>
+            <BlockRecordTable<ProjectRecord>
+              onChange={(records) => onChange({ ...data, records })}
+              blank={() => ({ ...blankProjectRecord(), id: uid() })}
+              summary={["projectName", "type", "startDate", "plannedEndDate", "lead"]}
+              statusKey="status"
+              ownerKey="lead"
+              dateKey="startDate"
+              filterKeys={["type"]}
+              validate={(draft, others) =>
+                draftIssues("projects", draft, others, (records) =>
+                  validateOperationsReport({ ...report, projects: { ...data, notApplicable: false, records } }, { config }).issues
+                )
+              }
               rows={data.records}
-              onUpdate={update}
-              onRemove={(id) => onChange({ ...data, records: data.records.filter((r) => r.id !== id) })}
-              onAdd={() => onChange({ ...data, records: [...data.records, { ...blankProjectRecord(), id: uid() }] })}
               addLabel="Add project"
               emptyText="No projects recorded. Active projects and on-schedule share come from this table."
               columns={[
@@ -1207,8 +1248,6 @@ export function AssetsSection({
   config: OperationsConfig;
 }) {
   const summary = summariseAssets(report);
-  const update = (id: string, patch: Partial<AssetRecord>) =>
-    onChange({ ...data, records: data.records.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
 
   return (
     <div className="flex flex-col gap-4">
@@ -1230,11 +1269,21 @@ export function AssetsSection({
             title="Asset register (typed)"
             description="A tag is required: without one an asset cannot be located, de-duplicated or reconciled with an invoice."
           >
-            <OpsRecordTable<AssetRecord>
+            <BlockRecordTable<AssetRecord>
+              onChange={(records) => onChange({ ...data, records })}
+              blank={() => ({ ...blankAssetRecord(), id: uid() })}
+              summary={["assetName", "assetTag", "category", "location", "custodian"]}
+              statusKey="status"
+              ownerKey="custodian"
+              dateKey="acquisitionDate"
+              filterKeys={["category", "location"]}
+              money={["replacementValue"]}
+              validate={(draft, others) =>
+                draftIssues("assets", draft, others, (records) =>
+                  validateOperationsReport({ ...report, assets: { ...data, notApplicable: false, records } }, { config }).issues
+                )
+              }
               rows={data.records}
-              onUpdate={update}
-              onRemove={(id) => onChange({ ...data, records: data.records.filter((r) => r.id !== id) })}
-              onAdd={() => onChange({ ...data, records: [...data.records, { ...blankAssetRecord(), id: uid() }] })}
               addLabel="Add asset"
               emptyText="No assets recorded. In-service rate and idle value come from this table."
               columns={[

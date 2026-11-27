@@ -35,7 +35,12 @@ export function EditableRegister<T extends { id: string; createdAt?: string; upd
   owners = [],
   dateKey,
   extraFields = [],
+  embedded = false,
+  emptyText = "No records yet. Adjust the filters or add one.",
 }: {
+  /** True when a titled Fieldset already surrounds the register. */
+  embedded?: boolean;
+  emptyText?: string;
   title: string;
   description?: string;
   addLabel: string;
@@ -74,9 +79,9 @@ export function EditableRegister<T extends { id: string; createdAt?: string; upd
   });
 
   return (
-    <div className="rounded-2xl border border-ink/10 bg-white/50 p-4">
-      <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
-        <div>
+    <div className={embedded ? "" : "rounded-2xl border border-ink/10 bg-white/50 p-4"}>
+      <div className={`mb-3 flex flex-wrap items-start gap-3 ${embedded ? "justify-end" : "justify-between"}`}>
+        <div className={embedded ? "sr-only" : ""}>
           <span className="text-xs font-semibold uppercase tracking-wide text-ink-soft/50">{title}</span>
           {description && <p className="mt-1 text-[11px] text-ink-soft/40">{description}</p>}
         </div>
@@ -108,7 +113,7 @@ export function EditableRegister<T extends { id: string; createdAt?: string; upd
       <div className="mt-3 flex flex-col gap-2">
         {filter.filtered.length === 0 ? (
           <p className="rounded-xl bg-ink/[0.03] px-3 py-3 text-xs text-ink-soft/50">
-            No records yet. Adjust the filters or add one.
+            {rows.length === 0 ? emptyText : "No records match these filters."}
           </p>
         ) : (
           filter.filtered.map((row, index) => {

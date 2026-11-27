@@ -82,11 +82,13 @@ async function reviewSubmission() {
 async function addOneValidEnrolment() {
   await goToSection(/^Enrolment/);
   await user.click(screen.getByRole("button", { name: /Add registration/ }));
-  const row = screen.getByRole("group", { name: /Row 1/ });
+  // The new record opens as the one block in edit mode.
+  const row = screen.getByRole("button", { name: "Save" }).closest("article") as HTMLElement;
   await user.type(within(row).getByLabelText(/^Learner/), "Thandi Mokoena");
   await user.selectOptions(within(row).getByLabelText(/^Course/), OPS_CONFIG.programmes[0]);
   await user.type(within(row).getByLabelText(/^Registration date/), "2026-07-01");
   await user.selectOptions(within(row).getByLabelText(/^Status/), "Enrolled");
+  await user.click(within(row).getByRole("button", { name: "Save" }));
 }
 
 /** Marks everything except enrolment as Not Applicable, which leaves a report
@@ -125,6 +127,18 @@ describe("Operations submission modal", () => {
       expect(await screen.findByRole("button", { name: new RegExp(`^${label}`) })).toBeTruthy();
     }
     expect(screen.getByRole("button", { name: /Import workbook/ })).toBeTruthy();
+  });
+
+  it("will not save a register block that fails validation, and says why", async () => {
+    renderModal();
+
+    await goToSection(/^Enrolment/);
+    await user.click(screen.getByRole("button", { name: /Add registration/ }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(screen.getByText(/• Learner is required/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Save" })).toBeTruthy();
+    expect((screen.getByRole("button", { name: /Add registration/ }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("states that a KPI with no approved threshold cannot be Green", async () => {

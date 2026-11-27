@@ -1,3 +1,4 @@
+import { SectionPanel } from "../SectionPanel";
 import { BlockRecordTable } from "../BlockRecordTable";
 import { draftIssues } from "../blockRecordValidation";
 import { validateFarmingReport } from "../../../data/farmingValidation";
@@ -203,7 +204,63 @@ export function ProductionSection({
         />
       ) : (
         <>
-          <Fieldset
+          <SectionPanel
+  previewStatus={previewFarmingStatus}
+  items={[
+              {
+                kpi: kpis.find((k) => k.id === FARMING_KPI_IDS.production),
+                value: summary?.totalQuantity ?? null,
+                emptyNote: "No harvested crop with a quantity and unit recorded.",
+              },
+            ]}
+  preview={(items) => <FarmingWarningPreview
+            config={config}
+            items={items}
+          />}
+  figures={<>
+<Fieldset title="Derived from this register" description="Calculated by the farming engine.">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <Readout
+                label="Harvest volume"
+                value={qty(summary?.totalQuantity ?? null, summary?.totalUnit ?? null)}
+                hint={
+                  summary && summary.unitsPresent.length > 1
+                    ? `Mixed units: ${summary.unitsPresent.join(", ")} - not totalled`
+                    : "Totalled only when every harvest shares one unit"
+                }
+              />
+              <Readout
+                label="Area under production"
+                value={
+                  summary?.totalAreaHa === null || summary?.totalAreaHa === undefined
+                    ? "Not derivable yet"
+                    : `${summary.totalAreaHa.toLocaleString("en-ZA")} ha`
+                }
+              />
+              <Readout label="Crops harvested" value={count(summary?.harvested ?? null)} />
+              <Readout
+                label="Still standing"
+                value={count(summary?.standing ?? null)}
+                hint="Planted, not yet harvested - not a failure"
+              />
+            </div>
+            {summary && summary.unmeasured > 0 && (
+              <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
+                {summary.unmeasured} harvest(s) recorded a quantity with no unit. They are excluded from every
+                total until the unit is given.
+              </p>
+            )}
+            {summary && summary.unitsPresent.length > 1 && (
+              <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
+                Harvests are in more than one unit ({summary.unitsPresent.join(", ")}), so no total volume is
+                derived. Totalling them would produce a number that means nothing.
+              </p>
+            )}
+          </Fieldset>
+</>}
+/>
+
+<Fieldset
             title="Crop register (typed)"
             description="One row per planting. A yield needs its unit, and losses are recorded apart from yield so a good harvest that spoiled is not read as a bad harvest."
           >
@@ -350,58 +407,7 @@ export function ProductionSection({
             />
           </Fieldset>
 
-          <Fieldset title="Derived from this register" description="Calculated by the farming engine.">
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <Readout
-                label="Harvest volume"
-                value={qty(summary?.totalQuantity ?? null, summary?.totalUnit ?? null)}
-                hint={
-                  summary && summary.unitsPresent.length > 1
-                    ? `Mixed units: ${summary.unitsPresent.join(", ")} - not totalled`
-                    : "Totalled only when every harvest shares one unit"
-                }
-              />
-              <Readout
-                label="Area under production"
-                value={
-                  summary?.totalAreaHa === null || summary?.totalAreaHa === undefined
-                    ? "Not derivable yet"
-                    : `${summary.totalAreaHa.toLocaleString("en-ZA")} ha`
-                }
-              />
-              <Readout label="Crops harvested" value={count(summary?.harvested ?? null)} />
-              <Readout
-                label="Still standing"
-                value={count(summary?.standing ?? null)}
-                hint="Planted, not yet harvested - not a failure"
-              />
-            </div>
-            {summary && summary.unmeasured > 0 && (
-              <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
-                {summary.unmeasured} harvest(s) recorded a quantity with no unit. They are excluded from every
-                total until the unit is given.
-              </p>
-            )}
-            {summary && summary.unitsPresent.length > 1 && (
-              <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
-                Harvests are in more than one unit ({summary.unitsPresent.join(", ")}), so no total volume is
-                derived. Totalling them would produce a number that means nothing.
-              </p>
-            )}
-          </Fieldset>
-
-          <FarmingWarningPreview
-            config={config}
-            items={[
-              {
-                kpi: kpis.find((k) => k.id === FARMING_KPI_IDS.production),
-                value: summary?.totalQuantity ?? null,
-                emptyNote: "No harvested crop with a quantity and unit recorded.",
-              },
-            ]}
-          />
-
-          <Commentary
+<Commentary
             value={data.commentary}
             onChange={(commentary) => onChange({ ...data, commentary })}
             hint="Explain any losses, any standing crop, and why units differ if they do."
@@ -447,7 +453,50 @@ export function LivestockSection({
         />
       ) : (
         <>
-          <Fieldset
+          <SectionPanel
+  previewStatus={previewFarmingStatus}
+  items={[
+              {
+                kpi: kpis.find((k) => k.id === FARMING_KPI_IDS.livestock),
+                value: summary?.totalHead ?? null,
+                emptyNote: "No livestock counts recorded.",
+              },
+            ]}
+  preview={(items) => <FarmingWarningPreview
+            config={config}
+            items={items}
+          />}
+  figures={<>
+<Fieldset title="Derived from this register" description="Calculated by the farming engine.">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <Readout
+                label="Head on hand"
+                value={count(summary?.totalHead ?? null)}
+                hint={
+                  summary?.asAtDate
+                    ? `Latest count per group, as at ${new Date(summary.asAtDate).toLocaleDateString("en-ZA")}`
+                    : "Latest count per group"
+                }
+              />
+              <Readout label="Additions" value={count(summary?.additions ?? null)} hint="Bought in or born" />
+              <Readout
+                label="Sold or removed"
+                value={count(summary?.removedForSale ?? null)}
+                hint="Deliberate sales, not deaths"
+              />
+              <Readout label="Groups recorded" value={count(summary?.byCategory.length ?? null)} />
+            </div>
+            {!summary && (
+              <p className="mt-2 text-[11px] text-ink-soft/45">
+                No livestock counts recorded, so the mortality rate and the disease incidence rate have no
+                denominator and cannot be derived at all.
+              </p>
+            )}
+          </Fieldset>
+</>}
+/>
+
+<Fieldset
             title="Livestock register (typed)"
             description="A count date is required on every row: this register is the denominator of both the mortality rate and the disease incidence rate, and a stock figure without a date cannot be used as one."
           >
@@ -570,45 +619,7 @@ export function LivestockSection({
             />
           </Fieldset>
 
-          <Fieldset title="Derived from this register" description="Calculated by the farming engine.">
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <Readout
-                label="Head on hand"
-                value={count(summary?.totalHead ?? null)}
-                hint={
-                  summary?.asAtDate
-                    ? `Latest count per group, as at ${new Date(summary.asAtDate).toLocaleDateString("en-ZA")}`
-                    : "Latest count per group"
-                }
-              />
-              <Readout label="Additions" value={count(summary?.additions ?? null)} hint="Bought in or born" />
-              <Readout
-                label="Sold or removed"
-                value={count(summary?.removedForSale ?? null)}
-                hint="Deliberate sales, not deaths"
-              />
-              <Readout label="Groups recorded" value={count(summary?.byCategory.length ?? null)} />
-            </div>
-            {!summary && (
-              <p className="mt-2 text-[11px] text-ink-soft/45">
-                No livestock counts recorded, so the mortality rate and the disease incidence rate have no
-                denominator and cannot be derived at all.
-              </p>
-            )}
-          </Fieldset>
-
-          <FarmingWarningPreview
-            config={config}
-            items={[
-              {
-                kpi: kpis.find((k) => k.id === FARMING_KPI_IDS.livestock),
-                value: summary?.totalHead ?? null,
-                emptyNote: "No livestock counts recorded.",
-              },
-            ]}
-          />
-
-          <Commentary
+<Commentary
             value={data.commentary}
             onChange={(commentary) => onChange({ ...data, commentary })}
             hint="Explain any buying, selling or herd change during the season."
@@ -654,7 +665,64 @@ export function MortalitySection({
         />
       ) : (
         <>
-          <Fieldset
+          <SectionPanel
+  previewStatus={previewFarmingStatus}
+  items={[
+              {
+                kpi: kpis.find((k) => k.id === FARMING_KPI_IDS.mortality),
+                value: summary?.ratePct ?? null,
+                emptyNote: "No confirmed deaths recorded.",
+              },
+            ]}
+  preview={(items) => <FarmingWarningPreview
+            config={config}
+            items={items}
+          />}
+  figures={<>
+<Fieldset title="Derived from this register" description="Calculated by the farming engine.">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <Readout
+                label="Mortality rate"
+                value={pct(summary?.ratePct ?? null)}
+                hint="Counted deaths over head on hand"
+              />
+              <Readout
+                label="Deaths counted"
+                value={count(summary?.counted ?? null)}
+                hint={
+                  summary && summary.excluded > 0
+                    ? `${summary.excluded} excluded as unconfirmed`
+                    : "All recorded deaths are in the rate"
+                }
+              />
+              <Readout
+                label="Without post-mortem"
+                value={count(summary?.withoutPostMortem ?? null)}
+                hint="The biosecurity gap"
+              />
+              <Readout
+                label="Cause unknown"
+                value={count(summary?.unknownCause ?? null)}
+                hint="Deaths the farm cannot explain"
+              />
+            </div>
+            {summary && !summary.byCategory.some((c) => c.ratePct !== null) && (
+              <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
+                Deaths are recorded but no livestock counts are, so there is no denominator and no rate can be
+                calculated.
+              </p>
+            )}
+            {summary && summary.withoutPostMortem > 0 && (
+              <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
+                {summary.withoutPostMortem} death(s) had no post-mortem, so the cause breakdown above is a
+                report of what was observed rather than a diagnosis.
+              </p>
+            )}
+          </Fieldset>
+</>}
+/>
+
+<Fieldset
             title="Mortality register (typed)"
             description="The rate is derived from these deaths and the Livestock register, never typed. Unconfirmed deaths can be recorded but left out of the rate."
           >
@@ -784,59 +852,7 @@ export function MortalitySection({
             />
           </Fieldset>
 
-          <Fieldset title="Derived from this register" description="Calculated by the farming engine.">
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <Readout
-                label="Mortality rate"
-                value={pct(summary?.ratePct ?? null)}
-                hint="Counted deaths over head on hand"
-              />
-              <Readout
-                label="Deaths counted"
-                value={count(summary?.counted ?? null)}
-                hint={
-                  summary && summary.excluded > 0
-                    ? `${summary.excluded} excluded as unconfirmed`
-                    : "All recorded deaths are in the rate"
-                }
-              />
-              <Readout
-                label="Without post-mortem"
-                value={count(summary?.withoutPostMortem ?? null)}
-                hint="The biosecurity gap"
-              />
-              <Readout
-                label="Cause unknown"
-                value={count(summary?.unknownCause ?? null)}
-                hint="Deaths the farm cannot explain"
-              />
-            </div>
-            {summary && !summary.byCategory.some((c) => c.ratePct !== null) && (
-              <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
-                Deaths are recorded but no livestock counts are, so there is no denominator and no rate can be
-                calculated.
-              </p>
-            )}
-            {summary && summary.withoutPostMortem > 0 && (
-              <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
-                {summary.withoutPostMortem} death(s) had no post-mortem, so the cause breakdown above is a
-                report of what was observed rather than a diagnosis.
-              </p>
-            )}
-          </Fieldset>
-
-          <FarmingWarningPreview
-            config={config}
-            items={[
-              {
-                kpi: kpis.find((k) => k.id === FARMING_KPI_IDS.mortality),
-                value: summary?.ratePct ?? null,
-                emptyNote: "No confirmed deaths recorded.",
-              },
-            ]}
-          />
-
-          <Commentary
+<Commentary
             value={data.commentary}
             onChange={(commentary) => onChange({ ...data, commentary })}
             hint="Explain any cluster of deaths, and anything done about it."
@@ -882,7 +898,50 @@ export function DiseaseSection({
         />
       ) : (
         <>
-          <Fieldset
+          <SectionPanel
+  previewStatus={previewFarmingStatus}
+  items={[
+              {
+                kpi: kpis.find((k) => k.id === FARMING_KPI_IDS.diseaseIncidence),
+                value: summary?.incidencePct ?? null,
+                emptyNote: "No disease cases recorded.",
+              },
+            ]}
+  preview={(items) => <FarmingWarningPreview
+            config={config}
+            items={items}
+          />}
+  figures={<>
+<Fieldset title="Derived from this register" description="Calculated by the farming engine.">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <Readout
+                label="Incidence rate"
+                value={pct(summary?.incidencePct ?? null)}
+                hint="Animals affected over head on hand"
+              />
+              <Readout label="Cases" value={count(summary?.cases ?? null)} />
+              <Readout
+                label="Confirmed"
+                value={count(summary?.confirmedCases ?? null)}
+                hint={
+                  summary && summary.unconfirmedCases > 0
+                    ? `${summary.unconfirmedCases} unconfirmed`
+                    : "All cases confirmed"
+                }
+              />
+              <Readout label="Ongoing" value={count(summary?.ongoing ?? null)} />
+            </div>
+            {summary && summary.notReportedToStateVet > 0 && (
+              <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
+                {summary.notReportedToStateVet} confirmed case(s) were not reported to the state veterinarian.
+                That is a compliance gap, not a performance figure.
+              </p>
+            )}
+          </Fieldset>
+</>}
+/>
+
+<Fieldset
             title="Disease register (typed)"
             description="A confirmed diagnosis and an unconfirmed suspicion are recorded differently, because they are different claims. Incidence is derived from these cases against the Livestock register."
           >
@@ -1032,45 +1091,7 @@ export function DiseaseSection({
             />
           </Fieldset>
 
-          <Fieldset title="Derived from this register" description="Calculated by the farming engine.">
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <Readout
-                label="Incidence rate"
-                value={pct(summary?.incidencePct ?? null)}
-                hint="Animals affected over head on hand"
-              />
-              <Readout label="Cases" value={count(summary?.cases ?? null)} />
-              <Readout
-                label="Confirmed"
-                value={count(summary?.confirmedCases ?? null)}
-                hint={
-                  summary && summary.unconfirmedCases > 0
-                    ? `${summary.unconfirmedCases} unconfirmed`
-                    : "All cases confirmed"
-                }
-              />
-              <Readout label="Ongoing" value={count(summary?.ongoing ?? null)} />
-            </div>
-            {summary && summary.notReportedToStateVet > 0 && (
-              <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
-                {summary.notReportedToStateVet} confirmed case(s) were not reported to the state veterinarian.
-                That is a compliance gap, not a performance figure.
-              </p>
-            )}
-          </Fieldset>
-
-          <FarmingWarningPreview
-            config={config}
-            items={[
-              {
-                kpi: kpis.find((k) => k.id === FARMING_KPI_IDS.diseaseIncidence),
-                value: summary?.incidencePct ?? null,
-                emptyNote: "No disease cases recorded.",
-              },
-            ]}
-          />
-
-          <Commentary
+<Commentary
             value={data.commentary}
             onChange={(commentary) => onChange({ ...data, commentary })}
             hint="Explain any outbreak, the treatment used and how it ended."
@@ -1116,7 +1137,58 @@ export function WaterSection({
         />
       ) : (
         <>
-          <Fieldset
+          <SectionPanel
+  previewStatus={previewFarmingStatus}
+  items={[
+              {
+                kpi: kpis.find((k) => k.id === FARMING_KPI_IDS.waterUse),
+                value: summary?.totalVolume ?? null,
+                emptyNote: "No water volumes recorded.",
+              },
+            ]}
+  preview={(items) => <FarmingWarningPreview
+            config={config}
+            items={items}
+          />}
+  figures={<>
+<Fieldset title="Derived from this register" description="Calculated by the farming engine.">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <Readout
+                label="Total abstracted"
+                value={qty(summary?.totalVolume ?? null, summary?.totalUnit ?? null)}
+                hint={
+                  summary && summary.unitsPresent.length > 1
+                    ? `Mixed units: ${summary.unitsPresent.join(", ")} - not totalled`
+                    : "Totalled only when every reading shares one unit"
+                }
+              />
+              <Readout label="Readings" value={count(summary?.records ?? null)} />
+              <Readout
+                label="Expired licences"
+                value={count(summary?.expiredLicences ?? null)}
+                hint="Compliance finding"
+              />
+              <Readout
+                label="Unlicensed abstraction"
+                value={count(summary?.unlicensed ?? null)}
+                hint="No licence reference recorded"
+              />
+            </div>
+            {summary && summary.expiredLicences > 0 && (
+              <p className="mt-2 rounded-xl bg-rose-50 px-3 py-2 text-[11px] text-rose-800">
+                {summary.expiredLicences} water licence(s) have passed their expiry date.
+              </p>
+            )}
+            {summary && summary.unitsPresent.length > 1 && (
+              <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
+                Volumes are in more than one unit ({summary.unitsPresent.join(", ")}), so no total is derived.
+              </p>
+            )}
+          </Fieldset>
+</>}
+/>
+
+<Fieldset
             title="Water register (typed)"
             description="Meter readings, abstracted volumes and licence references. Licence expiry is captured because an expired abstraction permit is a compliance finding, not a filing detail."
           >
@@ -1245,53 +1317,7 @@ export function WaterSection({
             />
           </Fieldset>
 
-          <Fieldset title="Derived from this register" description="Calculated by the farming engine.">
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <Readout
-                label="Total abstracted"
-                value={qty(summary?.totalVolume ?? null, summary?.totalUnit ?? null)}
-                hint={
-                  summary && summary.unitsPresent.length > 1
-                    ? `Mixed units: ${summary.unitsPresent.join(", ")} - not totalled`
-                    : "Totalled only when every reading shares one unit"
-                }
-              />
-              <Readout label="Readings" value={count(summary?.records ?? null)} />
-              <Readout
-                label="Expired licences"
-                value={count(summary?.expiredLicences ?? null)}
-                hint="Compliance finding"
-              />
-              <Readout
-                label="Unlicensed abstraction"
-                value={count(summary?.unlicensed ?? null)}
-                hint="No licence reference recorded"
-              />
-            </div>
-            {summary && summary.expiredLicences > 0 && (
-              <p className="mt-2 rounded-xl bg-rose-50 px-3 py-2 text-[11px] text-rose-800">
-                {summary.expiredLicences} water licence(s) have passed their expiry date.
-              </p>
-            )}
-            {summary && summary.unitsPresent.length > 1 && (
-              <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
-                Volumes are in more than one unit ({summary.unitsPresent.join(", ")}), so no total is derived.
-              </p>
-            )}
-          </Fieldset>
-
-          <FarmingWarningPreview
-            config={config}
-            items={[
-              {
-                kpi: kpis.find((k) => k.id === FARMING_KPI_IDS.waterUse),
-                value: summary?.totalVolume ?? null,
-                emptyNote: "No water volumes recorded.",
-              },
-            ]}
-          />
-
-          <Commentary
+<Commentary
             value={data.commentary}
             onChange={(commentary) => onChange({ ...data, commentary })}
             hint="Explain any dry-season rationing, borehole failure or licence renewal."
@@ -1337,7 +1363,65 @@ export function SalesSection({
         />
       ) : (
         <>
-          <Fieldset
+          <SectionPanel
+  previewStatus={previewFarmingStatus}
+  items={[
+              {
+                kpi: kpis.find((k) => k.id === FARMING_KPI_IDS.salesVolume),
+                value: summary?.volume ?? null,
+                emptyNote: "No sales quantities recorded.",
+              },
+              {
+                kpi: kpis.find((k) => k.id === FARMING_KPI_IDS.farmRevenue),
+                value: summary?.revenue ?? null,
+                emptyNote: "No priced sales recorded, so no revenue can be derived.",
+              },
+            ]}
+  preview={(items) => <FarmingWarningPreview
+            config={config}
+            items={items}
+          />}
+  figures={<>
+<Fieldset title="Derived from this register" description="Calculated by the farming engine.">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <Readout
+                label="Revenue"
+                value={money(summary?.revenue ?? null, config.currencySymbol)}
+                hint="Quantity times price, per line"
+              />
+              <Readout
+                label="Volume sold"
+                value={qty(summary?.volume ?? null, summary?.volumeUnit ?? null)}
+                hint={
+                  summary && summary.unitsPresent.length > 1
+                    ? `Mixed units: ${summary.unitsPresent.join(", ")} - not totalled`
+                    : "Only when every line shares one unit"
+                }
+              />
+              <Readout
+                label="Outstanding"
+                value={money(summary?.outstandingValue ?? null, config.currencySymbol)}
+                hint="Sold but not yet paid"
+              />
+              <Readout label="Lines" value={count(summary?.lines ?? null)} />
+            </div>
+            {summary && summary.unpriced > 0 && (
+              <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
+                {summary.unpriced} sale(s) have no unit price, so they are excluded from the revenue total. The
+                figure above is understated by whatever those are worth.
+              </p>
+            )}
+            {summary && summary.unitsPresent.length > 1 && (
+              <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
+                Quantities are in more than one unit ({summary.unitsPresent.join(", ")}), so no sales volume is
+                derived. Revenue is still calculated line by line.
+              </p>
+            )}
+          </Fieldset>
+</>}
+/>
+
+<Fieldset
             title="Sales register (typed)"
             description="Quantity and unit price only. Revenue is quantity times price, calculated by the engine. A line with no price is a real sale of unknown value, so it is recorded and left out of the total rather than valued at zero."
           >
@@ -1458,60 +1542,7 @@ export function SalesSection({
             />
           </Fieldset>
 
-          <Fieldset title="Derived from this register" description="Calculated by the farming engine.">
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <Readout
-                label="Revenue"
-                value={money(summary?.revenue ?? null, config.currencySymbol)}
-                hint="Quantity times price, per line"
-              />
-              <Readout
-                label="Volume sold"
-                value={qty(summary?.volume ?? null, summary?.volumeUnit ?? null)}
-                hint={
-                  summary && summary.unitsPresent.length > 1
-                    ? `Mixed units: ${summary.unitsPresent.join(", ")} - not totalled`
-                    : "Only when every line shares one unit"
-                }
-              />
-              <Readout
-                label="Outstanding"
-                value={money(summary?.outstandingValue ?? null, config.currencySymbol)}
-                hint="Sold but not yet paid"
-              />
-              <Readout label="Lines" value={count(summary?.lines ?? null)} />
-            </div>
-            {summary && summary.unpriced > 0 && (
-              <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
-                {summary.unpriced} sale(s) have no unit price, so they are excluded from the revenue total. The
-                figure above is understated by whatever those are worth.
-              </p>
-            )}
-            {summary && summary.unitsPresent.length > 1 && (
-              <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
-                Quantities are in more than one unit ({summary.unitsPresent.join(", ")}), so no sales volume is
-                derived. Revenue is still calculated line by line.
-              </p>
-            )}
-          </Fieldset>
-
-          <FarmingWarningPreview
-            config={config}
-            items={[
-              {
-                kpi: kpis.find((k) => k.id === FARMING_KPI_IDS.salesVolume),
-                value: summary?.volume ?? null,
-                emptyNote: "No sales quantities recorded.",
-              },
-              {
-                kpi: kpis.find((k) => k.id === FARMING_KPI_IDS.farmRevenue),
-                value: summary?.revenue ?? null,
-                emptyNote: "No priced sales recorded, so no revenue can be derived.",
-              },
-            ]}
-          />
-
-          <Commentary
+<Commentary
             value={data.commentary}
             onChange={(commentary) => onChange({ ...data, commentary })}
             hint="Explain any buyer, channel or price change, and any produce bought in to resell."
@@ -1557,7 +1588,56 @@ export function CostsSection({
         />
       ) : (
         <>
-          <Fieldset
+          <SectionPanel
+  previewStatus={previewFarmingStatus}
+  items={[
+              {
+                kpi: kpis.find((k) => k.id === FARMING_KPI_IDS.totalCosts),
+                value: summary?.total ?? null,
+                emptyNote: "No cost amounts recorded.",
+              },
+              {
+                kpi: kpis.find((k) => k.id === FARMING_KPI_IDS.feedCostRatio),
+                value: feedCostRatioPct(summary),
+                emptyNote:
+                  "The feed cost ratio is a share of total cost, so it needs at least one valued cost line before it can be derived.",
+              },
+            ]}
+  preview={(items) => <FarmingWarningPreview
+            config={config}
+            items={items}
+          />}
+  figures={<>
+<Fieldset title="Derived from this register" description="Calculated by the farming engine.">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <Readout
+                label="Total cost"
+                value={money(summary?.total ?? null, config.currencySymbol)}
+                hint="Every line with an amount"
+              />
+              <Readout
+                label="Feed"
+                value={money(summary?.feedAmount ?? null, config.currencySymbol)}
+                hint="Feeds and inputs, for the feed cost ratio"
+              />
+              <Readout
+                label="Unpaid"
+                value={money(summary?.unpaidValue ?? null, config.currencySymbol)}
+                hint="Incurred but not yet settled"
+              />
+              <Readout label="Lines" value={count(summary?.lines ?? null)} />
+            </div>
+            {summary && summary.missingAmount > 0 && (
+              <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
+                {summary.missingAmount} cost line(s) have no amount, so the total above understates what the
+                season cost.
+              </p>
+            )}
+          </Fieldset>
+</>}
+/>
+
+<Fieldset
             title="Cost register (typed)"
             description="One row per cost. The amount is required: a cost line with no amount makes the season total understate cost, which flatters the margin sitting beside it."
           >
@@ -1664,51 +1744,7 @@ export function CostsSection({
             />
           </Fieldset>
 
-          <Fieldset title="Derived from this register" description="Calculated by the farming engine.">
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <Readout
-                label="Total cost"
-                value={money(summary?.total ?? null, config.currencySymbol)}
-                hint="Every line with an amount"
-              />
-              <Readout
-                label="Feed"
-                value={money(summary?.feedAmount ?? null, config.currencySymbol)}
-                hint="Feeds and inputs, for the feed cost ratio"
-              />
-              <Readout
-                label="Unpaid"
-                value={money(summary?.unpaidValue ?? null, config.currencySymbol)}
-                hint="Incurred but not yet settled"
-              />
-              <Readout label="Lines" value={count(summary?.lines ?? null)} />
-            </div>
-            {summary && summary.missingAmount > 0 && (
-              <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
-                {summary.missingAmount} cost line(s) have no amount, so the total above understates what the
-                season cost.
-              </p>
-            )}
-          </Fieldset>
-
-          <FarmingWarningPreview
-            config={config}
-            items={[
-              {
-                kpi: kpis.find((k) => k.id === FARMING_KPI_IDS.totalCosts),
-                value: summary?.total ?? null,
-                emptyNote: "No cost amounts recorded.",
-              },
-              {
-                kpi: kpis.find((k) => k.id === FARMING_KPI_IDS.feedCostRatio),
-                value: feedCostRatioPct(summary),
-                emptyNote:
-                  "The feed cost ratio is a share of total cost, so it needs at least one valued cost line before it can be derived.",
-              },
-            ]}
-          />
-
-          <Commentary
+<Commentary
             value={data.commentary}
             onChange={(commentary) => onChange({ ...data, commentary })}
             hint="Explain any cost that moved sharply, and what drove it."

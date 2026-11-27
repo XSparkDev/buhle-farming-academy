@@ -1,6 +1,8 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
+import { DataStoreProvider } from "../../../data/DataStoreContext";
+import { AuthProvider } from "../../../auth/AuthContext";
 import { ToastProvider } from "../../common/ToastContext";
 import { ProposalSection } from "./BdSections";
 import {
@@ -36,7 +38,9 @@ function setup(linked: boolean) {
   const changes: unknown[] = [];
   let removedLinked: Proposal | null = null;
   render(
+    <AuthProvider>
     <ToastProvider>
+    <DataStoreProvider>
       <ProposalSection
         report={report}
         data={report.proposals}
@@ -50,7 +54,9 @@ function setup(linked: boolean) {
           removedLinked = proposal;
         }}
       />
+    </DataStoreProvider>
     </ToastProvider>
+    </AuthProvider>
   );
   return {
     changes,

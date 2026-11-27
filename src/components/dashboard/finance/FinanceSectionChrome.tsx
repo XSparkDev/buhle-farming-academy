@@ -1,3 +1,5 @@
+import { useInSectionPanel } from "../panelContext";
+import { PanelFigure } from "../PanelFigure";
 import { StatusBadge } from "../../kpi/StatusBadge";
 import type { Kpi } from "../../../types";
 import type { FinanceDataSource, WorkbookDependency } from "../../../types/finance";
@@ -115,6 +117,7 @@ export function FinanceNotApplicableToggle({
 /** A calculated figure. Finance never types these, so they are rendered
  *  read-only and labelled as derived. */
 export function Readout({ label, value }: { label: string; value: string }) {
+  if (useInSectionPanel()) return <PanelFigure label={label} value={value} />;
   return (
     <div className="rounded-xl bg-white px-3 py-2">
       <p className="text-[11px] text-ink-soft/45">{label}</p>

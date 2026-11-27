@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ComponentType, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { Department } from "../../types";
 import { useDataStore } from "../../data/DataStoreContext";
@@ -9,18 +9,9 @@ import { FinanceHealthSummary } from "./finance/FinanceHealthSummary";
 import { StatusBadge } from "../kpi/StatusBadge";
 import { CircularRing } from "../kpi/CircularRing";
 import { TipRow, Tooltip } from "../common/Tooltip";
-import type { ReactNode } from "react";
 import { MiniBarTrend } from "../kpi/MiniBarTrend";
 import { DataFreshnessTag } from "../common/DataFreshnessTag";
-import { AccordionGroup } from "../common/Accordion";
-import { ReadoutStrip } from "./ReadoutStrip";
-import { BarList, ProgressBar } from "../kpi/Infographics";
 
-/** Health summaries become one-open accordions: the headline summary stays
- *  readable when closed and the full table/detail opens underneath it. */
-function HealthAccordion({ id, title, summary, children }: { id: string; title: string; summary: string; children: ReactNode }) {
-  return <AccordionGroup items={[{ id, title, summary, detail: children }]} defaultOpen={id} />;
-}
 import { formatTarget, formatValue, getStatus } from "../../data/kpiEngine";
 import { SubmitDataModal } from "./SubmitDataModal";
 import { HrSubmitDataModal } from "./HrSubmitDataModal";
@@ -38,6 +29,18 @@ import { AcademyHealthSummary } from "./academy/AcademyHealthSummary";
 import { BdSubmitDataModal } from "./businessDevelopment/BdSubmitDataModal";
 import { BdHealthSummary } from "./businessDevelopment/BdHealthSummary";
 
+/** Which summary block each department shows. Data only: the layout around it
+ *  is identical for every department. */
+const HEALTH_SUMMARIES: Partial<Record<Department, ComponentType>> = {
+  Finance: FinanceHealthSummary,
+  Operations: OperationsHealthSummary,
+  Marketing: MarketingHealthSummary,
+  "Commercial Farming": FarmingHealthSummary,
+  Alumni: AlumniHealthSummary,
+  Academy: AcademyHealthSummary,
+  "Business Development": BdHealthSummary,
+};
+
 export function DepartmentDashboard({
   department,
   description,
@@ -51,6 +54,7 @@ export function DepartmentDashboard({
 }) {
   const { kpis: allKpis, cycles: allCycles, risks: allRisks, actions: allActions } = useDataStore();
   const [modalOpen, setModalOpen] = useState(false);
+  const HealthSummary = HEALTH_SUMMARIES[department];
   // HR reports through its own six-section cycle rather than the flat KPI form:
   // its KPIs are derived from underlying records, so typing the percentages
   // directly would bypass the engine entirely (HR spec Sections 1, 10, 11).
@@ -188,111 +192,6 @@ export function DepartmentDashboard({
 
       {total > 0 && (
         <>
-          {department === "Marketing" && (
-            <AccordionGroup
-              defaultOpen="kpi"
-              items={[
-                {
-                  id: "kpi",
-                  title: "KPI status",
-                  summary: `${counts.red} critical · ${counts.amber} emerging · ${counts.green} on target`,
-                  detail: (
-                    <div className="flex flex-col gap-3">
-                      <ReadoutStrip
-                        chips={[
-                          { label: "Reporting", value: `${reportingTotal}/${total}` },
-                          { label: "Not submitted", value: counts.no_data },
-                          { label: "No threshold", value: counts.threshold_unset },
-                          { label: "Active risks", value: criticalRisks.length + emergingRisks.length },
-                        ]}
-                      />
-                      <div className="flex flex-col gap-1 text-xs text-ink-soft/70">
-                        <TipRow label="Critical" value={counts.red} />
-                        <TipRow label="Emerging" value={counts.amber} />
-                        <TipRow label="On target" value={counts.green} />
-                      </div>
-                    </div>
-                  ),
-                },
-                {
-                  id: "health",
-                  title: "Department Health",
-                  summary: `${score} / 100`,
-                  detail: (
-                    <div className="flex flex-col gap-3">
-                      <ProgressBar value={score} target={100} label="Health score" />
-                      <div className="flex flex-col gap-1 text-xs text-ink-soft/70">
-                        <TipRow label="Scored KPIs" value={reportingTotal} />
-                        <TipRow label="On target / Emerging / Critical" value={`${counts.green} / ${counts.amber} / ${counts.red}`} />
-                        <span className="mt-1 opacity-70">Weighted 100 / 55 / 10 over KPIs that carry a verdict.</span>
-                      </div>
-                    </div>
-                  ),
-                },
-                {
-                  id: "headline",
-                  title: spotlightKpi?.name ?? "Headline KPI",
-                  summary: spotlightKpi ? formatValue(spotlightKpi) : "-",
-                  detail: spotlightKpi ? (
-                    <div className="flex flex-col gap-3">
-                      <ReadoutStrip
-                        chips={[
-                          { label: "Exact", value: formatValue(spotlightKpi) },
-                          {
-                            label: "Previous",
-                            value: formatValue({ ...spotlightKpi, currentValue: spotlightKpi.previousValue }),
-                          },
-                          { label: "Target", value: formatTarget(spotlightKpi) },
-                        ]}
-                      />
-                      <table className="w-full text-left text-xs">
-                        <thead className="border-b border-ink/10 text-ink-soft/50">
-                          <tr><th className="py-1">Period</th><th className="py-1">Value</th></tr>
-                        </thead>
-                        <tbody>
-                          {spotlightKpi.history.map((h) => (
-                            <tr key={h.period} className="border-b border-ink/5">
-                              <td className="py-1">{h.period}</td><td className="py-1">{formatValue({ ...spotlightKpi, currentValue: h.value })}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  ) : <p className="text-xs text-ink-soft/50">No headline KPI available.</p>,
-                },
-                {
-                  id: "risks",
-                  title: "Risk Pulse",
-                  summary: `${criticalRisks.length} critical · ${emergingRisks.length} emerging`,
-                  detail: (
-                    <BarList
-                      title="Open risks and on-target KPIs"
-                      items={[
-                        { label: "Critical", value: criticalRisks.length },
-                        { label: "Emerging", value: emergingRisks.length },
-                        { label: "On target", value: counts.green },
-                      ]}
-                    />
-                  ),
-                },
-                {
-                  id: "actions",
-                  title: "Corrective Actions",
-                  summary: `${completedActions} / ${deptActions.length} completed`,
-                  detail: (
-                    <div className="flex flex-col gap-2 text-xs text-ink-soft/70">
-                      <TipRow label="Completed" value={completedActions} />
-                      <TipRow label="Overdue" value={deptActions.filter((a) => a.status === "Overdue").length} />
-                      <TipRow label="Total" value={deptActions.length} />
-                      <Link to="/actions" className="font-semibold text-ink hover:underline">Open Corrective Actions →</Link>
-                    </div>
-                  ),
-                },
-              ]}
-            />
-          )}
-          {department !== "Marketing" && (
-          <>
           <h2 className="-mb-2 text-xs font-semibold uppercase tracking-wide text-ink-soft/50">
             Business Performance <span className="normal-case text-ink-soft/40">- is what was submitted actually on target?</span>
           </h2>
@@ -483,48 +382,13 @@ export function DepartmentDashboard({
               </Link>
             </div>
           </div>
-          </>
-          )}
         </>
       )}
 
-      {/* Sections 23 and 38: Finance states its own headline position and data
-          quality, because the generic KPI grid below cannot distinguish a good
-          result from a result nobody has reported yet. */}
-      {department === "Finance" && <HealthAccordion id="finance-health" title="Finance health" summary="Derived figures and section coverage"><FinanceHealthSummary /></HealthAccordion>}
-
-      {/* Operations states its own headline figures, the register each was
-          derived from, and how many of the seven registers actually hold
-          rows, because an empty section is not the same claim as a zero. */}
-      {department === "Operations" && <HealthAccordion id="operations-health" title="Operations health" summary="Derived figures and section coverage"><OperationsHealthSummary /></HealthAccordion>}
-
-      {/* Marketing states its own headline figures, the register each was
-          derived from, and how many of the five registers hold rows. It also
-          separates "the rate is 0%" from "no outcome was ever recorded", which
-          the generic KPI grid cannot tell apart. */}
-      {department === "Marketing" && <HealthAccordion id="marketing-health" title="Marketing health" summary="Derived figures and section coverage"><MarketingHealthSummary /></HealthAccordion>}
-
-      {/* Commercial Farming states its own headline figures, the register each
-          was derived from, and how many of the seven registers hold rows. It
-          also separates "the rate is 0%" from "no rows were recorded", and says
-          which of the eight KPIs carry an approved threshold, because exactly
-          one of them does. */}
-      {department === "Commercial Farming" && <HealthAccordion id="farming-health" title="Farmer Support health" summary="Derived figures and section coverage"><FarmingHealthSummary /></HealthAccordion>}
-
-      {/* A tracer study has to lead with the sample, because every figure in it
-          is a rate over the graduates who answered. The cohort block therefore
-          sits above the rates here, and the block reports how many of the seven
-          registers hold rows so a thin study cannot read as a finished one. */}
-      {department === "Alumni" && <HealthAccordion id="alumni-health" title="Alumni health" summary="Derived figures and section coverage"><AlumniHealthSummary /></HealthAccordion>}
-
-      {/* Academy states its headline academic figures, the register each came
-          from, and how many of its four registers hold rows. */}
-      {department === "Academy" && <HealthAccordion id="academy-health" title="Academy health" summary="Derived figures and section coverage"><AcademyHealthSummary /></HealthAccordion>}
-
-      {/* Business Development leads with its pipeline position - the number
-          that is most often quoted without saying how it was calculated - and
-          the register each figure came from. */}
-      {department === "Business Development" && <HealthAccordion id="bd-health" title="Business Development health" summary="Derived figures and section coverage"><BdHealthSummary /></HealthAccordion>}
+      {/* Each department states its own headline figures, the register each
+          came from, and how much of its submission holds rows, because a gap
+          is not the same claim as a zero. */}
+      {HealthSummary && <HealthSummary />}
 
       <section>
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-ink-soft/50">Key Performance Indicators</h2>

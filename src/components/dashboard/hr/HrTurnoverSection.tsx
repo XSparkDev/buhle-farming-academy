@@ -1,3 +1,7 @@
+import { SectionPanel } from "../SectionPanel";
+import { previewStatus } from "../../../data/hrEngine";
+import { useInSectionPanel } from "../panelContext";
+import { PanelFigure } from "../PanelFigure";
 import type { Kpi } from "../../../types";
 import {
   DEPARTMENT_OPTIONS,
@@ -75,7 +79,33 @@ export function HrTurnoverSection({
         what="Turnover reporting"
       />
 
-      <HrFieldset
+<SectionPanel
+  previewStatus={previewStatus}
+  items={[
+          {
+            kpi: turnoverKpi,
+            value: rate,
+            emptyNote: "Enter average headcount and at least the movement records.",
+          },
+        ]}
+  preview={(items) => <HrWarningPreview
+        items={items}
+      />}
+  figures={<>
+<HrFieldset title="Calculated movement" description="Derived by the engine from the records above.">
+        <HrSubheading>Movement summary</HrSubheading>
+        <ReadOnlyStat label="Turnover rate" value={rate} suffix="%" fallback="Needs average headcount" />
+        <ReadOnlyStat label="New hires" value={summary.newHires} />
+        <ReadOnlyStat label="Exits" value={summary.total} />
+        <ReadOnlyStat label="Net change" value={summary.netChange} />
+        <ReadOnlyStat label="Voluntary exits" value={summary.voluntary} />
+        <ReadOnlyStat label="Involuntary exits" value={summary.involuntary} />
+        <ReadOnlyStat label="Exit interviews completed" value={summary.exitInterviewsCompleted} suffix={`/ ${summary.total}`} fallback="No exits" />
+      </HrFieldset>
+</>}
+/>
+
+<HrFieldset
         title="Headcount basis"
         description="Average headcount is the denominator for the turnover rate. Without it the rate cannot be derived."
       >
@@ -87,7 +117,7 @@ export function HrTurnoverSection({
         />
       </HrFieldset>
 
-      <EditableRegister<NewHire>
+<EditableRegister<NewHire>
         title="New employees"
         description="One block per employee who joined during the period."
         addLabel="Add new employee"
@@ -144,7 +174,7 @@ export function HrTurnoverSection({
         )}
       />
 
-      <EditableRegister<ExitRecord>
+<EditableRegister<ExitRecord>
         title="Employee exits"
         description="One block per employee who left. Interview completion is recorded with the exit."
         addLabel="Add exit"
@@ -212,18 +242,7 @@ export function HrTurnoverSection({
         )}
       />
 
-      <HrFieldset title="Calculated movement" description="Derived by the engine from the records above.">
-        <HrSubheading>Movement summary</HrSubheading>
-        <ReadOnlyStat label="Turnover rate" value={rate} suffix="%" fallback="Needs average headcount" />
-        <ReadOnlyStat label="New hires" value={summary.newHires} />
-        <ReadOnlyStat label="Exits" value={summary.total} />
-        <ReadOnlyStat label="Net change" value={summary.netChange} />
-        <ReadOnlyStat label="Voluntary exits" value={summary.voluntary} />
-        <ReadOnlyStat label="Involuntary exits" value={summary.involuntary} />
-        <ReadOnlyStat label="Exit interviews completed" value={summary.exitInterviewsCompleted} suffix={`/ ${summary.total}`} fallback="No exits" />
-      </HrFieldset>
-
-      <HrFieldset title="Turnover commentary">
+<HrFieldset title="Turnover commentary">
         <div className="col-span-full">
           <HrTextArea
             label="Turnover Commentary"
@@ -234,16 +253,6 @@ export function HrTurnoverSection({
           />
         </div>
       </HrFieldset>
-
-      <HrWarningPreview
-        items={[
-          {
-            kpi: turnoverKpi,
-            value: rate,
-            emptyNote: "Enter average headcount and at least the movement records.",
-          },
-        ]}
-      />
     </div>
   );
 }
@@ -253,6 +262,9 @@ function newId(prefix: string) {
 }
 
 function ReadOnlyStat({ label, value, suffix, fallback }: { label: string; value: number | null; suffix?: string; fallback?: string }) {
+  const shown =
+    value === null ? "Not available" : `${""}${value.toLocaleString("en-ZA")}${suffix ?? ""}`;
+  if (useInSectionPanel()) return <PanelFigure label={label} value={shown} />;
   return (
     <div className="flex flex-col">
       <span className="text-xs font-medium text-ink-soft/60">{label}</span>

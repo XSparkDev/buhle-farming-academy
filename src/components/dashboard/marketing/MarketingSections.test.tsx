@@ -2,6 +2,8 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import type { ReactNode } from "react";
+import { DataStoreProvider } from "../../../data/DataStoreContext";
+import { AuthProvider } from "../../../auth/AuthContext";
 import { ToastProvider } from "../../common/ToastContext";
 import {
   blankCampaignRecord,
@@ -34,7 +36,13 @@ const editProps = {
 };
 
 function renderSection(node: ReactNode) {
-  return render(<ToastProvider>{node}</ToastProvider>);
+  return render(
+    <AuthProvider>
+      <ToastProvider>
+        <DataStoreProvider>{node}</DataStoreProvider>
+      </ToastProvider>
+    </AuthProvider>
+  );
 }
 
 describe("Marketing register readouts", () => {

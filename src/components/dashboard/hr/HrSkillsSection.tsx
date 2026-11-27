@@ -1,3 +1,7 @@
+import { SectionPanel } from "../SectionPanel";
+import { previewStatus } from "../../../data/hrEngine";
+import { useInSectionPanel } from "../panelContext";
+import { PanelFigure } from "../PanelFigure";
 import type { Kpi } from "../../../types";
 import {
   DEPARTMENT_OPTIONS,
@@ -80,7 +84,33 @@ export function HrSkillsSection({
         what="Skills and training reporting"
       />
 
-      <HrFieldset title="Skills development">
+<SectionPanel
+  previewStatus={previewStatus}
+  items={[
+          {
+            kpi: trainingKpi,
+            value: completion?.completionPct ?? null,
+            emptyNote: "Add at least one programme with an enrolled count.",
+          },
+        ]}
+  preview={(items) => <HrWarningPreview
+        items={items}
+      />}
+  figures={<>
+{completion && (
+        <HrFieldset title="Calculated outcomes" description="Derived by the engine from the programmes above.">
+          <ReadOnlyStat label="Total enrolled" value={completion.totalEnrolled} />
+          <ReadOnlyStat label="Total completed" value={completion.totalCompleted} />
+          <ReadOnlyStat label="Completion rate" value={completion.completionPct} suffix="%" />
+          <ReadOnlyStat label="Programmes in progress" value={completion.inProgress} />
+          <ReadOnlyStat label="Critical skills gaps" value={completion.criticalGaps} />
+          <ReadOnlyStat label="Gaps without a development plan" value={completion.gapsWithoutPlan} fallback="None" />
+        </HrFieldset>
+      )}
+</>}
+/>
+
+<HrFieldset title="Skills development">
         <HrNumberField
           label="Employees requiring training"
           value={data.employeesRequiringTraining}
@@ -88,7 +118,7 @@ export function HrSkillsSection({
         />
       </HrFieldset>
 
-      <EditableRegister<TrainingProgramme>
+<EditableRegister<TrainingProgramme>
         title="Training programmes"
         description="One block per programme. Completion is derived from the enrolled and completed counts."
         addLabel="Add programme"
@@ -155,18 +185,7 @@ export function HrSkillsSection({
         )}
       />
 
-      {completion && (
-        <HrFieldset title="Calculated outcomes" description="Derived by the engine from the programmes above.">
-          <ReadOnlyStat label="Total enrolled" value={completion.totalEnrolled} />
-          <ReadOnlyStat label="Total completed" value={completion.totalCompleted} />
-          <ReadOnlyStat label="Completion rate" value={completion.completionPct} suffix="%" />
-          <ReadOnlyStat label="Programmes in progress" value={completion.inProgress} />
-          <ReadOnlyStat label="Critical skills gaps" value={completion.criticalGaps} />
-          <ReadOnlyStat label="Gaps without a development plan" value={completion.gapsWithoutPlan} fallback="None" />
-        </HrFieldset>
-      )}
-
-      {completion && completion.overdueProgrammes.length > 0 && (
+{completion && completion.overdueProgrammes.length > 0 && (
         <div className="rounded-2xl border border-butter-dark/40 bg-butter/20 p-4">
           <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft/60">Overdue training</p>
           <ul className="mt-2 flex flex-col gap-1">
@@ -179,7 +198,7 @@ export function HrSkillsSection({
         </div>
       )}
 
-      <EditableRegister<SkillsGap>
+<EditableRegister<SkillsGap>
         title="Skills gaps"
         description="One block per gap. A blank development action is reported as a gap without a plan."
         addLabel="Add gap"
@@ -254,7 +273,12 @@ export function HrSkillsSection({
         )}
       />
 
-      <HrFieldset title="Skills commentary">
+<p className="text-[11px] leading-relaxed text-ink-soft/40">
+        Training warning thresholds (minimum completion rate, overdue programme limit) are not configured yet, so
+        no automatic warning is raised for them (Section 13).
+      </p>
+
+<HrFieldset title="Skills commentary">
         <div className="col-span-full">
           <HrTextArea
             label="Skills Commentary"
@@ -265,20 +289,6 @@ export function HrSkillsSection({
           />
         </div>
       </HrFieldset>
-
-      <HrWarningPreview
-        items={[
-          {
-            kpi: trainingKpi,
-            value: completion?.completionPct ?? null,
-            emptyNote: "Add at least one programme with an enrolled count.",
-          },
-        ]}
-      />
-      <p className="text-[11px] leading-relaxed text-ink-soft/40">
-        Training warning thresholds (minimum completion rate, overdue programme limit) are not configured yet, so
-        no automatic warning is raised for them (Section 13).
-      </p>
     </div>
   );
 }
@@ -288,6 +298,9 @@ function newId(prefix: string) {
 }
 
 function ReadOnlyStat({ label, value, suffix, fallback }: { label: string; value: number | null; suffix?: string; fallback?: string }) {
+  const shown =
+    value === null ? "Not available" : `${""}${value.toLocaleString("en-ZA")}${suffix ?? ""}`;
+  if (useInSectionPanel()) return <PanelFigure label={label} value={shown} />;
   return (
     <div className="flex flex-col">
       <span className="text-xs font-medium text-ink-soft/60">{label}</span>

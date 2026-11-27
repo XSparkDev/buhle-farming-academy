@@ -1,3 +1,5 @@
+import { SectionPanel } from "../SectionPanel";
+import { previewStatus } from "../../../data/hrEngine";
 import type { Kpi } from "../../../types";
 import type { HrPerformanceData } from "../../../types/hr";
 import { calculatePerformanceMetrics, HR_KPI_IDS } from "../../../data/hrEngine";
@@ -33,11 +35,26 @@ export function HrPerformanceSection({
   if (!data.systemActive) {
     return (
       <div className="flex flex-col gap-4">
-        <HrNotAvailableNotice
+        <SectionPanel
+  previewStatus={previewStatus}
+  items={[
+            {
+              kpi: performanceKpi,
+              value: null,
+              emptyNote: "No performance-management data source exists - status is Not Yet Available, not Green.",
+            },
+          ]}
+  preview={(items) => <HrWarningPreview
+          items={items}
+        />}
+/>
+
+<HrNotAvailableNotice
           title="Performance Management System Not Yet Active"
           reason="Buhle has not yet introduced a formal performance-management process, so Staff Performance cannot be reported. No figure is calculated, and the Staff Performance KPI shows &quot;Not Yet Available&quot; across the HR and Executive dashboards rather than a fabricated result. This section will activate automatically once an administrator enables the system in Administration → HR Configuration."
         />
-        <div className="rounded-2xl border border-ink/10 bg-white/50 p-4">
+
+<div className="rounded-2xl border border-ink/10 bg-white/50 p-4">
           <HrTextArea
             label="Performance-management notes (optional)"
             value={data.commentary}
@@ -46,26 +63,31 @@ export function HrPerformanceSection({
             hint="Stored with the submission for audit, but not used in any KPI."
           />
         </div>
-        <HrWarningPreview
-          items={[
-            {
-              kpi: performanceKpi,
-              value: null,
-              emptyNote: "No performance-management data source exists - status is Not Yet Available, not Green.",
-            },
-          ]}
-        />
       </div>
     );
   }
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
+      <SectionPanel
+  previewStatus={previewStatus}
+  items={[
+          {
+            kpi: performanceKpi,
+            value: completion,
+            emptyNote: "Enter employees due for review and reviews completed.",
+          },
+        ]}
+  preview={(items) => <HrWarningPreview
+        items={items}
+      />}
+/>
+
+<div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
         Performance-management system is active. Review figures captured below will be reported.
       </div>
 
-      <HrFieldset title="Review progress">
+<HrFieldset title="Review progress">
         <HrNumberField
           label="Employees due for review"
           value={data.dueForReview}
@@ -90,7 +112,7 @@ export function HrPerformanceSection({
         />
       </HrFieldset>
 
-      <HrFieldset title="Review outcomes">
+<HrFieldset title="Review outcomes">
         <HrNumberField
           label="Meeting expectations"
           value={data.meetingExpectations}
@@ -128,7 +150,12 @@ export function HrPerformanceSection({
         </div>
       </HrFieldset>
 
-      <HrFieldset title="Performance commentary">
+<p className="text-[11px] leading-relaxed text-ink-soft/40">
+        Performance warning thresholds (overdue reviews, low completion, intervention caseload) are not configured
+        yet, so this KPI is reported for monitoring only until they are approved (Section 9).
+      </p>
+
+<HrFieldset title="Performance commentary">
         <HrSubheading className="sr-only">Commentary</HrSubheading>
         <div className="col-span-full">
           <HrTextArea
@@ -139,20 +166,6 @@ export function HrPerformanceSection({
           />
         </div>
       </HrFieldset>
-
-      <HrWarningPreview
-        items={[
-          {
-            kpi: performanceKpi,
-            value: completion,
-            emptyNote: "Enter employees due for review and reviews completed.",
-          },
-        ]}
-      />
-      <p className="text-[11px] leading-relaxed text-ink-soft/40">
-        Performance warning thresholds (overdue reviews, low completion, intervention caseload) are not configured
-        yet, so this KPI is reported for monitoring only until they are approved (Section 9).
-      </p>
     </div>
   );
 }

@@ -1,3 +1,5 @@
+import { SectionPanel } from "../SectionPanel";
+import { previewFinanceStatus } from "../../../data/financeEngine";
 import {
   FinCheckbox,
   FinEmptyRow,
@@ -85,7 +87,28 @@ export function ProfitabilitySection({
         <FinEmptyRow text="Profitability marked Not Applicable. No surplus KPI will be derived and submission will not be blocked." />
       ) : (
         <>
-          {summary && (
+          <SectionPanel
+  previewStatus={previewFinanceStatus}
+  items={[
+              {
+                kpi: kpi(FINANCE_KPI_IDS.operatingSurplus),
+                value: summary?.operatingSurplus ?? null,
+                emptyNote: "Revenue and expense figures are both needed before a surplus exists.",
+                label: "Operating surplus / (deficit)",
+              },
+              {
+                kpi: kpi(FINANCE_KPI_IDS.operatingMargin),
+                value: summary?.operatingMarginPct ?? null,
+                emptyNote: "Revenue and expense figures are both needed before a margin exists.",
+                label: "Operating margin",
+              },
+            ]}
+  preview={(items) => <FinanceWarningPreview
+            currencySymbol={config.currencySymbol}
+            items={items}
+          />}
+  figures={<>
+{summary && (
             <FinFieldset
               title="Operating result (calculated)"
               description="Core operations view. Internal transfers are excluded and reported separately."
@@ -120,8 +143,7 @@ export function ProfitabilitySection({
               <Readout label="Internal transfers (excluded)" value={formatCurrency(summary.transfers, config.currencySymbol)} />
             </FinFieldset>
           )}
-
-          {summary && (
+{summary && (
             <FinFieldset
               title="Gross position (calculated)"
               description="Section 21. Gross profit uses only costs classified as direct."
@@ -138,22 +160,24 @@ export function ProfitabilitySection({
               />
             </FinFieldset>
           )}
+</>}
+/>
 
-          {summary && summary.grossProfit === null && (
+{summary && summary.grossProfit === null && (
             <FinanceDataQualityNote
               state="Gross profit not reported"
               detail="No expense line has been classified as a direct cost, so gross profit and gross margin cannot be calculated. Classify at least one line as Direct to publish them. Unclassified lines are treated as overhead, and nothing is promoted into a direct cost on Finance's behalf."
             />
           )}
 
-          {summary && !summary.complete && (
+{summary && !summary.complete && (
             <FinanceDataQualityNote
               state="Surplus cannot be calculated yet"
               detail="A surplus needs both revenue and expenditure. Until both are captured no surplus, no margin and no Executive profitability KPI can be produced - the application will not present half a result as though it were complete."
             />
           )}
 
-          <EditableRegister<ExpenseLine>
+<EditableRegister<ExpenseLine>
             title="Operating expenses"
             description="Actual expenditure by category. Budgets are captured separately in the Budgets section."
             addLabel="Add expense line"
@@ -239,7 +263,7 @@ export function ProfitabilitySection({
             )}
           />
 
-          <FinFieldset title="Section commentary">
+<FinFieldset title="Section commentary">
             <div className="col-span-full">
               <FinTextArea
                 label="Profitability commentary"
@@ -250,24 +274,6 @@ export function ProfitabilitySection({
               />
             </div>
           </FinFieldset>
-
-          <FinanceWarningPreview
-            currencySymbol={config.currencySymbol}
-            items={[
-              {
-                kpi: kpi(FINANCE_KPI_IDS.operatingSurplus),
-                value: summary?.operatingSurplus ?? null,
-                emptyNote: "Revenue and expense figures are both needed before a surplus exists.",
-                label: "Operating surplus / (deficit)",
-              },
-              {
-                kpi: kpi(FINANCE_KPI_IDS.operatingMargin),
-                value: summary?.operatingMarginPct ?? null,
-                emptyNote: "Revenue and expense figures are both needed before a margin exists.",
-                label: "Operating margin",
-              },
-            ]}
-          />
         </>
       )}
     </div>

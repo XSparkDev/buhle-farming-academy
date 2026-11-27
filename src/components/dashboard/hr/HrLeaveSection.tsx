@@ -1,3 +1,7 @@
+import { SectionPanel } from "../SectionPanel";
+import { previewStatus } from "../../../data/hrEngine";
+import { useInSectionPanel } from "../panelContext";
+import { PanelFigure } from "../PanelFigure";
 import type { Kpi } from "../../../types";
 import { LEAVE_TYPES, type HrLeaveData, type LeaveType } from "../../../types/hr";
 import { calculateLeaveUtilisation, HR_KPI_IDS } from "../../../data/hrEngine";
@@ -39,35 +43,20 @@ export function HrLeaveSection({
     <div className="flex flex-col gap-4">
       <HrNotApplicableToggle checked={data.notApplicable} onChange={(v) => set("notApplicable", v)} what="Leave reporting" />
 
-      <HrFieldset
-        title="Leave summary"
-        description="Employees and days per leave type, with the previous period for comparison."
-      >
-        {LEAVE_TYPES.map((type) => (
-          <LeaveTypeRow
-            key={type}
-            type={type}
-            line={data.lines[type]}
-            onChange={(key, value) => setLine(type, key, value)}
-          />
-        ))}
-      </HrFieldset>
-
-      <HrFieldset
-        title="Leave requests"
-        description="Approved + pending + declined must equal requests submitted."
-      >
-        <HrNumberField
-          label="Leave requests submitted"
-          value={data.requestsSubmitted}
-          onChange={(v) => set("requestsSubmitted", v)}
-        />
-        <HrNumberField label="Approved" value={data.requestsApproved} onChange={(v) => set("requestsApproved", v)} />
-        <HrNumberField label="Pending" value={data.requestsPending} onChange={(v) => set("requestsPending", v)} />
-        <HrNumberField label="Declined" value={data.requestsDeclined} onChange={(v) => set("requestsDeclined", v)} />
-      </HrFieldset>
-
-      {utilisation && (
+<SectionPanel
+  previewStatus={previewStatus}
+  items={[
+          {
+            kpi: leaveKpi,
+            value: utilisation?.totalDays ?? null,
+            emptyNote: "Enter leave days for at least one leave type.",
+          },
+        ]}
+  preview={(items) => <HrWarningPreview
+        items={items}
+      />}
+  figures={<>
+{utilisation && (
         <HrFieldset title="Calculated utilisation" description="Derived by the engine - not entered by hand.">
           <HrSubheading>Leave indicators</HrSubheading>
           <ReadOnlyStat label="Total leave days" value={utilisation.totalDays} />
@@ -83,8 +72,43 @@ export function HrLeaveSection({
           <ReadOnlyStat label="Pending requests" value={utilisation.pendingRequests} />
         </HrFieldset>
       )}
+</>}
+/>
 
-      <HrFieldset title="Leave commentary">
+<HrFieldset
+        title="Leave summary"
+        description="Employees and days per leave type, with the previous period for comparison."
+      >
+        {LEAVE_TYPES.map((type) => (
+          <LeaveTypeRow
+            key={type}
+            type={type}
+            line={data.lines[type]}
+            onChange={(key, value) => setLine(type, key, value)}
+          />
+        ))}
+      </HrFieldset>
+
+<HrFieldset
+        title="Leave requests"
+        description="Approved + pending + declined must equal requests submitted."
+      >
+        <HrNumberField
+          label="Leave requests submitted"
+          value={data.requestsSubmitted}
+          onChange={(v) => set("requestsSubmitted", v)}
+        />
+        <HrNumberField label="Approved" value={data.requestsApproved} onChange={(v) => set("requestsApproved", v)} />
+        <HrNumberField label="Pending" value={data.requestsPending} onChange={(v) => set("requestsPending", v)} />
+        <HrNumberField label="Declined" value={data.requestsDeclined} onChange={(v) => set("requestsDeclined", v)} />
+      </HrFieldset>
+
+<p className="text-[11px] leading-relaxed text-ink-soft/40">
+        No approved threshold exists for leave days or sick-leave trends, so no automatic warning is generated for
+        them (Section 7). Utilisation is shown for monitoring only until HR management approves limits.
+      </p>
+
+<HrFieldset title="Leave commentary">
         <div className="col-span-full">
           <HrTextArea
             label="Leave Commentary"
@@ -94,20 +118,6 @@ export function HrLeaveSection({
           />
         </div>
       </HrFieldset>
-
-      <HrWarningPreview
-        items={[
-          {
-            kpi: leaveKpi,
-            value: utilisation?.totalDays ?? null,
-            emptyNote: "Enter leave days for at least one leave type.",
-          },
-        ]}
-      />
-      <p className="text-[11px] leading-relaxed text-ink-soft/40">
-        No approved threshold exists for leave days or sick-leave trends, so no automatic warning is generated for
-        them (Section 7). Utilisation is shown for monitoring only until HR management approves limits.
-      </p>
     </div>
   );
 }
@@ -155,6 +165,9 @@ function ReadOnlyStat({
   suffix?: string;
   fallback?: string;
 }) {
+  const shown =
+    value === null ? "Not available" : `${""}${value.toLocaleString("en-ZA")}${suffix ?? ""}`;
+  if (useInSectionPanel()) return <PanelFigure label={label} value={shown} />;
   return (
     <div className="flex flex-col">
       <span className="text-xs font-medium text-ink-soft/60">{label}</span>

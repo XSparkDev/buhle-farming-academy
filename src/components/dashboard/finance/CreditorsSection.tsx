@@ -1,3 +1,5 @@
+import { SectionPanel } from "../SectionPanel";
+import { previewFinanceStatus } from "../../../data/financeEngine";
 import {
   FinEmptyRow,
   FinFieldset,
@@ -77,9 +79,32 @@ export function CreditorsSection({
         <FinEmptyRow text="Creditors marked Not Applicable. No creditor KPI will be derived and submission will not be blocked." />
       ) : (
         <>
-          <AgeingPanel summary={summary} config={config} audience="Creditors" obligationLabel="money Buhle owes" />
+          <SectionPanel
+  previewStatus={previewFinanceStatus}
+  items={[
+              {
+                kpi: kpi(FINANCE_KPI_IDS.creditorsTotal),
+                value: summary?.totalOutstanding ?? null,
+                emptyNote: "No creditor records supplied yet.",
+                label: "Total creditors",
+              },
+              {
+                kpi: kpi(FINANCE_KPI_IDS.creditors90Plus),
+                value: summary?.severeOverdue ?? null,
+                emptyNote: "No creditor records supplied yet.",
+                label: `Creditors ${summary?.severeBucketLabel ?? "90 days"} and beyond`,
+              },
+            ]}
+  preview={(items) => <FinanceWarningPreview
+            currencySymbol={config.currencySymbol}
+            items={items}
+          />}
+  figures={<>
+<AgeingPanel summary={summary} config={config} audience="Creditors" obligationLabel="money Buhle owes" />
+  </>}
+/>
 
-          <EditableRegister<CreditorRecord>
+<EditableRegister<CreditorRecord>
             title="Supplier invoices"
             description="Every unpaid or part-paid supplier invoice at period end."
             addLabel="Add creditor"
@@ -179,7 +204,7 @@ export function CreditorsSection({
             }}
           />
 
-          <FinFieldset title="Section commentary">
+<FinFieldset title="Section commentary">
             <div className="col-span-full">
               <FinTextArea
                 label="Creditors commentary"
@@ -190,24 +215,6 @@ export function CreditorsSection({
               />
             </div>
           </FinFieldset>
-
-          <FinanceWarningPreview
-            currencySymbol={config.currencySymbol}
-            items={[
-              {
-                kpi: kpi(FINANCE_KPI_IDS.creditorsTotal),
-                value: summary?.totalOutstanding ?? null,
-                emptyNote: "No creditor records supplied yet.",
-                label: "Total creditors",
-              },
-              {
-                kpi: kpi(FINANCE_KPI_IDS.creditors90Plus),
-                value: summary?.severeOverdue ?? null,
-                emptyNote: "No creditor records supplied yet.",
-                label: `Creditors ${summary?.severeBucketLabel ?? "90 days"} and beyond`,
-              },
-            ]}
-          />
         </>
       )}
     </div>

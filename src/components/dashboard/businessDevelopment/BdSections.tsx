@@ -1,3 +1,4 @@
+import { SectionPanel } from "../SectionPanel";
 import { useEffect, useState, type Dispatch, type ReactNode, type MutableRefObject, type SetStateAction } from "react";
 import { RecordBlock, ReadOnlyField, type SummaryColumn } from "../RecordBlock";
 import { ConfirmDialog } from "../ConfirmDialog";
@@ -332,7 +333,43 @@ export function LeadSection({
       what="Lead reporting"
       purpose={BD_SECTION_PURPOSE.leads}
     >
-      <Fieldset
+      <SectionPanel
+  previewStatus={previewBdStatus}
+  items={[
+          {
+            kpi: kpis.find((k) => k.id === BD_KPI_IDS.newLeads),
+            value: summary?.count ?? null,
+            emptyNote: "No leads recorded.",
+          },
+          {
+            kpi: kpis.find((k) => k.id === BD_KPI_IDS.leadToOpportunityConversion),
+            value: summary?.convertedPct ?? null,
+            emptyNote: "No leads recorded.",
+          },
+        ]}
+  preview={(items) => <Preview
+        items={items}
+      />}
+  figures={<>
+<div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Readout label="Leads received" value={num(summary?.count)} />
+        <Readout label="Converted" value={num(summary?.converted)} hint="Status = Converted" />
+        <Readout label="Conversion rate" value={pct(summary?.convertedPct)} />
+        <Readout label="Estimated value" value={money(summary?.estimatedValue)} />
+      </div>
+<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <Readout
+          label="Converted leads by stage reached"
+          value={Object.entries(convertedByNextAction(data.leads))
+            .map(([stage, count]) => `${stage}: ${count}`)
+            .join(" · ")}
+          hint="Meeting 1 / Meeting 2 / Meeting 3 / Proposal"
+        />
+      </div>
+</>}
+/>
+
+<Fieldset
         title="Lead register"
         description="One compact row per enquiry. Click a row to read it; use the pencil to edit one record at a time."
       >
@@ -437,7 +474,7 @@ export function LeadSection({
         </div>
       </Fieldset>
 
-      <SectionCommentary
+<SectionCommentary
         section="leads"
         report={report}
         config={config}
@@ -445,38 +482,6 @@ export function LeadSection({
         onChange={onChange}
         hint="What changed this period, and why"
         placeholder="Where the leads came from, and what happened to them"
-      />
-
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Readout label="Leads received" value={num(summary?.count)} />
-        <Readout label="Converted" value={num(summary?.converted)} hint="Status = Converted" />
-        <Readout label="Conversion rate" value={pct(summary?.convertedPct)} />
-        <Readout label="Estimated value" value={money(summary?.estimatedValue)} />
-      </div>
-
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Readout
-          label="Converted leads by stage reached"
-          value={Object.entries(convertedByNextAction(data.leads))
-            .map(([stage, count]) => `${stage}: ${count}`)
-            .join(" · ")}
-          hint="Meeting 1 / Meeting 2 / Meeting 3 / Proposal"
-        />
-      </div>
-
-      <Preview
-        items={[
-          {
-            kpi: kpis.find((k) => k.id === BD_KPI_IDS.newLeads),
-            value: summary?.count ?? null,
-            emptyNote: "No leads recorded.",
-          },
-          {
-            kpi: kpis.find((k) => k.id === BD_KPI_IDS.leadToOpportunityConversion),
-            value: summary?.convertedPct ?? null,
-            emptyNote: "No leads recorded.",
-          },
-        ]}
       />
     </SectionShell>
   );
@@ -623,7 +628,66 @@ export function OpportunitySection({
       what="Active Project reporting"
       purpose={BD_SECTION_PURPOSE.opportunities}
     >
-      <Fieldset
+      <SectionPanel
+  previewStatus={previewBdStatus}
+  items={[
+          {
+            kpi: kpis.find((k) => k.id === BD_KPI_IDS.activeOpportunities),
+            value: summary?.active ?? null,
+            emptyNote: "No projects recorded.",
+          },
+          {
+            kpi: kpis.find((k) => k.id === BD_KPI_IDS.pipelineValue),
+            value: summary?.pipelineValue ?? null,
+            emptyNote: "No projects recorded.",
+          },
+          {
+            kpi: kpis.find((k) => k.id === BD_KPI_IDS.opportunitiesStalled),
+            value: summary?.stalled ?? null,
+            emptyNote: "No projects recorded.",
+          },
+          {
+            kpi: kpis.find((k) => k.id === BD_KPI_IDS.awaitingFundingOverdue),
+            value: summary?.awaitingFundingOverdue ?? null,
+            emptyNote: "No projects recorded.",
+          },
+          {
+            kpi: kpis.find((k) => k.id === BD_KPI_IDS.projectReportsOverdue),
+            value: summary?.reportsOverdue ?? null,
+            emptyNote: "No projects recorded.",
+          },
+        ]}
+  preview={(items) => <Preview
+        items={items}
+      />}
+  figures={<>
+<div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Readout label="Active projects" value={num(summary?.active)} hint="Excludes Project close-out" />
+        <Readout label="Active project value" value={money(summary?.pipelineValue)} />
+        <Readout label="Projects below minimum contact" value={num(summary?.stalled)} />
+        <Readout
+          label="Awaiting funding too long"
+          value={num(summary?.awaitingFundingOverdue)}
+          hint={`Older than ${summary?.awaitingFundingMaxDays ?? 180} days`}
+        />
+        <Readout label="Closed out" value={num(summary?.closed)} />
+      </div>
+<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <Readout
+          label="Reports on time / due"
+          value={`${num(summary?.reportsOnTime)} / ${num(summary?.reportsDue)}`}
+          hint="Expected reports from each project's frequency over its span"
+        />
+        <Readout
+          label="Reports overdue"
+          value={num(summary?.reportsOverdue)}
+          hint="Due dates with no actual submission date"
+        />
+      </div>
+</>}
+/>
+
+<Fieldset
         title="Active Projects register"
         description="One compact row per project; a client can have several projects. Click a row to read it, use the pencil to edit one record at a time. The active project value and the stall count are calculated from these rows - no rate is typed here."
       >
@@ -811,7 +875,7 @@ export function OpportunitySection({
         </div>
       </Fieldset>
 
-      <ConfirmDialog
+<ConfirmDialog
         open={Boolean(returning)}
         title="Return to Leads?"
         message={
@@ -832,7 +896,7 @@ export function OpportunitySection({
         ]}
       />
 
-      <ConfirmDialog
+<ConfirmDialog
         open={Boolean(removing)}
         title="Remove this record?"
         message={
@@ -854,7 +918,9 @@ export function OpportunitySection({
         ]}
       />
 
-      <SectionCommentary
+<ClientListPanel report={report} />
+
+<SectionCommentary
         section="opportunities"
         report={report}
         config={config}
@@ -863,63 +929,6 @@ export function OpportunitySection({
         hint="What changed this period, and why"
         placeholder="Which projects moved, which stalled, and what happens next"
       />
-
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Readout label="Active projects" value={num(summary?.active)} hint="Excludes Project close-out" />
-        <Readout label="Active project value" value={money(summary?.pipelineValue)} />
-        <Readout label="Projects below minimum contact" value={num(summary?.stalled)} />
-        <Readout
-          label="Awaiting funding too long"
-          value={num(summary?.awaitingFundingOverdue)}
-          hint={`Older than ${summary?.awaitingFundingMaxDays ?? 180} days`}
-        />
-        <Readout label="Closed out" value={num(summary?.closed)} />
-      </div>
-
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Readout
-          label="Reports on time / due"
-          value={`${num(summary?.reportsOnTime)} / ${num(summary?.reportsDue)}`}
-          hint="Expected reports from each project's frequency over its span"
-        />
-        <Readout
-          label="Reports overdue"
-          value={num(summary?.reportsOverdue)}
-          hint="Due dates with no actual submission date"
-        />
-      </div>
-
-      <Preview
-        items={[
-          {
-            kpi: kpis.find((k) => k.id === BD_KPI_IDS.activeOpportunities),
-            value: summary?.active ?? null,
-            emptyNote: "No projects recorded.",
-          },
-          {
-            kpi: kpis.find((k) => k.id === BD_KPI_IDS.pipelineValue),
-            value: summary?.pipelineValue ?? null,
-            emptyNote: "No projects recorded.",
-          },
-          {
-            kpi: kpis.find((k) => k.id === BD_KPI_IDS.opportunitiesStalled),
-            value: summary?.stalled ?? null,
-            emptyNote: "No projects recorded.",
-          },
-          {
-            kpi: kpis.find((k) => k.id === BD_KPI_IDS.awaitingFundingOverdue),
-            value: summary?.awaitingFundingOverdue ?? null,
-            emptyNote: "No projects recorded.",
-          },
-          {
-            kpi: kpis.find((k) => k.id === BD_KPI_IDS.projectReportsOverdue),
-            value: summary?.reportsOverdue ?? null,
-            emptyNote: "No projects recorded.",
-          },
-        ]}
-      />
-
-      <ClientListPanel report={report} />
     </SectionShell>
   );
 }
@@ -1071,7 +1080,43 @@ export function ProposalSection({
       what="Proposal reporting"
       purpose={BD_SECTION_PURPOSE.proposals}
     >
-      <Fieldset
+      <SectionPanel
+  previewStatus={previewBdStatus}
+  items={[
+          {
+            kpi: kpis.find((k) => k.id === BD_KPI_IDS.proposalsSubmitted),
+            value: summary?.total ?? null,
+            emptyNote: "No proposals recorded.",
+          },
+          {
+            kpi: kpis.find((k) => k.id === BD_KPI_IDS.proposalWinRate),
+            value: summary?.winRatePct ?? null,
+            emptyNote: "No proposal has been decided yet.",
+          },
+          {
+            kpi: kpis.find((k) => k.id === BD_KPI_IDS.proposalConversionRate),
+            value: summary?.conversionRatePct ?? null,
+            emptyNote: "No proposals recorded.",
+          },
+        ]}
+  preview={(items) => <Preview
+        items={items}
+      />}
+  figures={<>
+<div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Readout label="Proposals sent" value={num(summary?.total)} />
+        <Readout label="Decided" value={num(summary?.decided)} hint="Won or lost" />
+        <Readout label="Still open" value={num(summary?.undecided)} />
+        <Readout label="Submitted value" value={money(summary?.submittedValue)} />
+      </div>
+<div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Readout label="Win rate (decided)" value={pct(summary?.winRatePct)} />
+        <Readout label="Conversion (all sent)" value={pct(summary?.conversionRatePct)} />
+      </div>
+</>}
+/>
+
+<Fieldset
         title="Proposal register"
         description="One compact row per proposal sent. The win rate divides by DECIDED proposals only - one still under review is not a loss - and the conversion rate divides by all of them. Neither is typed."
       >
@@ -1225,7 +1270,7 @@ export function ProposalSection({
         </div>
       </Fieldset>
 
-      <ConfirmDialog
+<ConfirmDialog
         open={Boolean(removing)}
         title="Remove this proposal?"
         message={
@@ -1257,7 +1302,7 @@ export function ProposalSection({
         ]}
       />
 
-      <SectionCommentary
+<SectionCommentary
         section="proposals"
         report={report}
         config={config}
@@ -1265,37 +1310,6 @@ export function ProposalSection({
         onChange={onChange}
         hint="What changed this period, and why"
         placeholder="Which proposals went out, which were decided, and how they went"
-      />
-
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Readout label="Proposals sent" value={num(summary?.total)} />
-        <Readout label="Decided" value={num(summary?.decided)} hint="Won or lost" />
-        <Readout label="Still open" value={num(summary?.undecided)} />
-        <Readout label="Submitted value" value={money(summary?.submittedValue)} />
-      </div>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Readout label="Win rate (decided)" value={pct(summary?.winRatePct)} />
-        <Readout label="Conversion (all sent)" value={pct(summary?.conversionRatePct)} />
-      </div>
-
-      <Preview
-        items={[
-          {
-            kpi: kpis.find((k) => k.id === BD_KPI_IDS.proposalsSubmitted),
-            value: summary?.total ?? null,
-            emptyNote: "No proposals recorded.",
-          },
-          {
-            kpi: kpis.find((k) => k.id === BD_KPI_IDS.proposalWinRate),
-            value: summary?.winRatePct ?? null,
-            emptyNote: "No proposal has been decided yet.",
-          },
-          {
-            kpi: kpis.find((k) => k.id === BD_KPI_IDS.proposalConversionRate),
-            value: summary?.conversionRatePct ?? null,
-            emptyNote: "No proposals recorded.",
-          },
-        ]}
       />
     </SectionShell>
   );
@@ -1359,7 +1373,32 @@ export function NewBusinessSection({
       what="New business reporting"
       purpose={BD_SECTION_PURPOSE.newBusiness}
     >
-      <Fieldset
+      <SectionPanel
+  previewStatus={previewBdStatus}
+  items={[
+          {
+            kpi: kpis.find((k) => k.id === BD_KPI_IDS.newBusinessWon),
+            value: summary?.totalValue ?? null,
+            emptyNote: "No new business recorded.",
+          },
+          {
+            kpi: kpis.find((k) => k.id === BD_KPI_IDS.newBusinessWonCount),
+            value: summary?.total ?? null,
+            emptyNote: "No new business recorded.",
+          },
+        ]}
+  preview={(items) => <Preview
+        items={items}
+      />}
+  figures={<>
+<div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Readout label="Contracts won" value={num(summary?.total)} />
+        <Readout label="Value won" value={money(summary?.totalValue)} />
+      </div>
+</>}
+/>
+
+<Fieldset
         title="New business register"
         description="One compact row per contract won. Value and count are kept apart: one large contract is one win, not three."
       >
@@ -1455,7 +1494,7 @@ export function NewBusinessSection({
         </div>
       </Fieldset>
 
-      <ConfirmDialog
+<ConfirmDialog
         open={Boolean(removing)}
         title="Remove this record?"
         message={`Are you sure you want to remove the win for "${removing?.client || "this client"}"? This cannot be undone.`}
@@ -1472,7 +1511,7 @@ export function NewBusinessSection({
         ]}
       />
 
-      <SectionCommentary
+<SectionCommentary
         section="newBusiness"
         report={report}
         config={config}
@@ -1480,26 +1519,6 @@ export function NewBusinessSection({
         onChange={onChange}
         hint="What changed this period, and why"
         placeholder="What was won this period, and on what terms"
-      />
-
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Readout label="Contracts won" value={num(summary?.total)} />
-        <Readout label="Value won" value={money(summary?.totalValue)} />
-      </div>
-
-      <Preview
-        items={[
-          {
-            kpi: kpis.find((k) => k.id === BD_KPI_IDS.newBusinessWon),
-            value: summary?.totalValue ?? null,
-            emptyNote: "No new business recorded.",
-          },
-          {
-            kpi: kpis.find((k) => k.id === BD_KPI_IDS.newBusinessWonCount),
-            value: summary?.total ?? null,
-            emptyNote: "No new business recorded.",
-          },
-        ]}
       />
     </SectionShell>
   );

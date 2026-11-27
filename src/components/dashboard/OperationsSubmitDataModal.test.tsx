@@ -144,6 +144,11 @@ describe("Operations submission modal", () => {
   it("states that a KPI with no approved threshold cannot be Green", async () => {
     renderModal();
 
+    const openPreview = async () =>
+      user.click(await screen.findByRole("button", { name: "Expand Early Warning preview" }));
+    await goToSection(/^Enrolment/);
+    await openPreview();
+
     // With an empty register there is nothing to give a verdict on at all, and
     // the section must say that rather than reporting zero learners.
     expect((await screen.findAllByText(/No registrations recorded/i)).length).toBeGreaterThan(0);

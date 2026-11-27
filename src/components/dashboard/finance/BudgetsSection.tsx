@@ -1,3 +1,5 @@
+import { SectionPanel } from "../SectionPanel";
+import { previewFinanceStatus } from "../../../data/financeEngine";
 import {
   FinEmptyRow,
   FinFieldset,
@@ -78,7 +80,51 @@ export function BudgetsSection({
         <FinEmptyRow text="Budgets marked Not Applicable. No budget KPI will be derived and submission will not be blocked." />
       ) : (
         <>
-          <FinFieldset
+          <SectionPanel
+  previewStatus={previewFinanceStatus}
+  items={[
+              {
+                kpi: kpi(FINANCE_KPI_IDS.budgetUtilisation),
+                value: summary?.utilisationPct ?? null,
+                emptyNote: "No budget lines supplied yet.",
+                label: "Budget utilisation",
+              },
+              {
+                kpi: kpi(FINANCE_KPI_IDS.budgetRemaining),
+                value: summary?.lowestRemaining?.remaining ?? null,
+                emptyNote: "No budget line has a remaining balance yet.",
+                label: "Tightest remaining budget line",
+              },
+            ]}
+  preview={(items) => <FinanceWarningPreview
+            currencySymbol={config.currencySymbol}
+            items={items}
+          />}
+  figures={<>
+{summary && (
+            <FinFieldset title="Budget totals (calculated)">
+              <Readout label="Total budget in force" value={formatCurrency(summary.totalBudget, config.currencySymbol)} />
+              <Readout label="Total actual expenditure" value={formatCurrency(summary.totalActual, config.currencySymbol)} />
+              <Readout label="Total committed" value={formatCurrency(summary.totalCommitted, config.currencySymbol)} />
+              <Readout label="Total remaining" value={formatCurrency(summary.totalRemaining, config.currencySymbol)} />
+              <Readout
+                label="Portfolio utilisation"
+                value={summary.utilisationPct === null ? "Not derivable" : `${summary.utilisationPct.toFixed(1)}%`}
+              />
+              <Readout
+                label="Tightest remaining line"
+                value={
+                  summary.lowestRemaining
+                    ? `${summary.lowestRemaining.label}: ${formatCurrency(summary.lowestRemaining.remaining, config.currencySymbol)}`
+                    : "No line has a remaining balance yet"
+                }
+              />
+            </FinFieldset>
+          )}
+</>}
+/>
+
+<FinFieldset
             title="Remaining budget calculation"
             description="Section 13 requires the workbook's approved method to be preserved, not replaced."
           >
@@ -104,35 +150,14 @@ export function BudgetsSection({
             </div>
           </FinFieldset>
 
-          {summary && (
-            <FinFieldset title="Budget totals (calculated)">
-              <Readout label="Total budget in force" value={formatCurrency(summary.totalBudget, config.currencySymbol)} />
-              <Readout label="Total actual expenditure" value={formatCurrency(summary.totalActual, config.currencySymbol)} />
-              <Readout label="Total committed" value={formatCurrency(summary.totalCommitted, config.currencySymbol)} />
-              <Readout label="Total remaining" value={formatCurrency(summary.totalRemaining, config.currencySymbol)} />
-              <Readout
-                label="Portfolio utilisation"
-                value={summary.utilisationPct === null ? "Not derivable" : `${summary.utilisationPct.toFixed(1)}%`}
-              />
-              <Readout
-                label="Tightest remaining line"
-                value={
-                  summary.lowestRemaining
-                    ? `${summary.lowestRemaining.label}: ${formatCurrency(summary.lowestRemaining.remaining, config.currencySymbol)}`
-                    : "No line has a remaining balance yet"
-                }
-              />
-            </FinFieldset>
-          )}
-
-          {(summary?.overspentLines.length ?? 0) > 0 && (
+{(summary?.overspentLines.length ?? 0) > 0 && (
             <FinanceDataQualityNote
               state={`${summary!.overspentLines.length} budget line(s) overspent`}
               detail={summary!.overspentLines.map((l) => l.label).join(", ") + ". A portfolio-level percentage can look acceptable while a single line has already exceeded its budget."}
             />
           )}
 
-          <EditableRegister<BudgetLine>
+<EditableRegister<BudgetLine>
             title="Budget lines"
             description="One row per budget line, as structured in the Budget Monitor workbook."
             addLabel="Add budget line"
@@ -232,7 +257,7 @@ export function BudgetsSection({
             }}
           />
 
-          <FinFieldset title="Section commentary">
+<FinFieldset title="Section commentary">
             <div className="col-span-full">
               <FinTextArea
                 label="Budget commentary"
@@ -243,24 +268,6 @@ export function BudgetsSection({
               />
             </div>
           </FinFieldset>
-
-          <FinanceWarningPreview
-            currencySymbol={config.currencySymbol}
-            items={[
-              {
-                kpi: kpi(FINANCE_KPI_IDS.budgetUtilisation),
-                value: summary?.utilisationPct ?? null,
-                emptyNote: "No budget lines supplied yet.",
-                label: "Budget utilisation",
-              },
-              {
-                kpi: kpi(FINANCE_KPI_IDS.budgetRemaining),
-                value: summary?.lowestRemaining?.remaining ?? null,
-                emptyNote: "No budget line has a remaining balance yet.",
-                label: "Tightest remaining budget line",
-              },
-            ]}
-          />
         </>
       )}
     </div>

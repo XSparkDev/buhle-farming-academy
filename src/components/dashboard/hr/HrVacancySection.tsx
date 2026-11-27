@@ -1,3 +1,7 @@
+import { SectionPanel } from "../SectionPanel";
+import { previewStatus } from "../../../data/hrEngine";
+import { useInSectionPanel } from "../panelContext";
+import { PanelFigure } from "../PanelFigure";
 import type { Kpi } from "../../../types";
 import {
   DEPARTMENT_OPTIONS,
@@ -99,7 +103,33 @@ export function HrVacancySection({
         what="Vacancy reporting"
       />
 
-      <EditableRegister<Vacancy>
+<SectionPanel
+  previewStatus={previewStatus}
+  items={[
+          { kpi: timeToFillKpi, value: summary?.timeToFillDays ?? null, emptyNote: "Time to Fill needs at least one vacancy with a filled date." },
+          { kpi: costKpi, value: summary?.costPerHire ?? null, emptyNote: "Cost per Hire: no recruitment costs captured this period." },
+          { kpi: offerKpi, value: summary?.offerAcceptancePct ?? null, emptyNote: "Offer acceptance needs at least one offer made." },
+          { kpi: openKpi, value: summary?.openVacancies ?? null, emptyNote: "Add at least one vacancy." },
+        ]}
+  preview={(items) => <HrWarningPreview
+        items={items}
+      />}
+  figures={<>
+{summary && (
+        <HrFieldset title="Calculated recruitment" description="Derived by the engine from the vacancies above.">
+          <ReadOnlyStat label="Open vacancies" value={summary.openVacancies} />
+          <ReadOnlyStat label="Filled this period" value={summary.filledVacancies} />
+          <ReadOnlyStat label="Time to Fill" value={summary.timeToFillDays} suffix=" days" fallback="No vacancies filled in period" />
+          <ReadOnlyStat label="Cost per Hire" value={summary.costPerHire} prefix="R" fallback="Data not available" />
+          <ReadOnlyStat label="Offers made" value={summary.offersMade} />
+          <ReadOnlyStat label="Offer acceptance rate" value={summary.offerAcceptancePct} suffix="%" fallback="No offers made" />
+          <ReadOnlyStat label="Critical vacancies open" value={summary.criticalOpen} />
+        </HrFieldset>
+      )}
+</>}
+/>
+
+<EditableRegister<Vacancy>
         title="Vacancies & recruitment pipeline"
         description="One block per vacancy. Dates and counts stay facts; the engine derives the recruitment KPIs."
         addLabel="Add vacancy"
@@ -216,19 +246,7 @@ export function HrVacancySection({
         }}
       />
 
-      {summary && (
-        <HrFieldset title="Calculated recruitment" description="Derived by the engine from the vacancies above.">
-          <ReadOnlyStat label="Open vacancies" value={summary.openVacancies} />
-          <ReadOnlyStat label="Filled this period" value={summary.filledVacancies} />
-          <ReadOnlyStat label="Time to Fill" value={summary.timeToFillDays} suffix=" days" fallback="No vacancies filled in period" />
-          <ReadOnlyStat label="Cost per Hire" value={summary.costPerHire} prefix="R" fallback="Data not available" />
-          <ReadOnlyStat label="Offers made" value={summary.offersMade} />
-          <ReadOnlyStat label="Offer acceptance rate" value={summary.offerAcceptancePct} suffix="%" fallback="No offers made" />
-          <ReadOnlyStat label="Critical vacancies open" value={summary.criticalOpen} />
-        </HrFieldset>
-      )}
-
-      {summary && summary.pastRequiredStart.length > 0 && (
+{summary && summary.pastRequiredStart.length > 0 && (
         <div className="rounded-2xl border border-butter-dark/40 bg-butter/20 p-4">
           <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft/60">Past required start date</p>
           <ul className="mt-2 flex flex-col gap-1">
@@ -242,7 +260,7 @@ export function HrVacancySection({
         </div>
       )}
 
-      {summary && summary.repeatedRejections.length > 0 && (
+{summary && summary.repeatedRejections.length > 0 && (
         <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4">
           <p className="text-xs font-semibold uppercase tracking-wide text-rose-700">Repeated offer rejection</p>
           <ul className="mt-2 flex flex-col gap-1">
@@ -255,7 +273,7 @@ export function HrVacancySection({
         </div>
       )}
 
-      <HrFieldset title="Vacancy commentary">
+<HrFieldset title="Vacancy commentary">
         <div className="col-span-full">
           <HrTextArea
             label="Vacancy Commentary"
@@ -266,15 +284,6 @@ export function HrVacancySection({
           />
         </div>
       </HrFieldset>
-
-      <HrWarningPreview
-        items={[
-          { kpi: timeToFillKpi, value: summary?.timeToFillDays ?? null, emptyNote: "Time to Fill needs at least one vacancy with a filled date." },
-          { kpi: costKpi, value: summary?.costPerHire ?? null, emptyNote: "Cost per Hire: no recruitment costs captured this period." },
-          { kpi: offerKpi, value: summary?.offerAcceptancePct ?? null, emptyNote: "Offer acceptance needs at least one offer made." },
-          { kpi: openKpi, value: summary?.openVacancies ?? null, emptyNote: "Add at least one vacancy." },
-        ]}
-      />
     </div>
   );
 }
@@ -284,6 +293,9 @@ function newId(prefix: string) {
 }
 
 function ReadOnlyStat({ label, value, suffix, prefix, fallback }: { label: string; value: number | null; suffix?: string; prefix?: string; fallback?: string }) {
+  const shown =
+    value === null ? "Not available" : `${prefix ?? ""}${value.toLocaleString("en-ZA")}${suffix ?? ""}`;
+  if (useInSectionPanel()) return <PanelFigure label={label} value={shown} />;
   return (
     <div className="flex flex-col">
       <span className="text-xs font-medium text-ink-soft/60">{label}</span>

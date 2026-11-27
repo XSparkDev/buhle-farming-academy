@@ -1,3 +1,5 @@
+import { SectionPanel } from "../SectionPanel";
+import { previewStatus } from "../../../data/hrEngine";
 import type { Kpi } from "../../../types";
 import type { HrAttendanceData } from "../../../types/hr";
 import { calculateAbsenteeismRate, deriveTotalAbsenceDays, HR_KPI_IDS } from "../../../data/hrEngine";
@@ -47,7 +49,24 @@ export function HrAttendanceSection({
         what="Attendance reporting"
       />
 
-      <HrFieldset title="Workforce snapshot">
+<SectionPanel
+  previewStatus={previewStatus}
+  items={[
+          {
+            kpi: absenteeismKpi,
+            value: rate,
+            emptyNote:
+              absenteeismKpi?.dataAvailable === false
+                ? "Register not digitised yet - submitting here will make this reportable."
+                : "Enter absence days and working days to calculate.",
+          },
+        ]}
+  preview={(items) => <HrWarningPreview
+        items={items}
+      />}
+/>
+
+<HrFieldset title="Workforce snapshot">
         <HrNumberField label="Total employees" value={data.totalEmployees} onChange={(v) => set("totalEmployees", v)} />
         <HrNumberField
           label="Active employees"
@@ -63,7 +82,7 @@ export function HrAttendanceSection({
         />
       </HrFieldset>
 
-      <HrFieldset
+<HrFieldset
         title="Attendance"
         description="Enter the day counts. Expected employee-days can be left blank - it is derived from active employees × working days if omitted."
       >
@@ -106,7 +125,7 @@ export function HrAttendanceSection({
         />
       </HrFieldset>
 
-      <HrFieldset title="Attendance commentary">
+<HrFieldset title="Attendance commentary">
         <div className="col-span-full">
           <HrTextArea
             label="Attendance Commentary"
@@ -117,19 +136,6 @@ export function HrAttendanceSection({
           />
         </div>
       </HrFieldset>
-
-      <HrWarningPreview
-        items={[
-          {
-            kpi: absenteeismKpi,
-            value: rate,
-            emptyNote:
-              absenteeismKpi?.dataAvailable === false
-                ? "Register not digitised yet - submitting here will make this reportable."
-                : "Enter absence days and working days to calculate.",
-          },
-        ]}
-      />
     </div>
   );
 }

@@ -1,3 +1,5 @@
+import { useInSectionPanel } from "./panelContext";
+import { PanelFigure } from "./PanelFigure";
 import { useId, type ReactNode } from "react";
 import { ConfirmRemoveButton } from "./ConfirmDialog";
 
@@ -273,6 +275,7 @@ export function Fieldset({
 /** A derived figure. Read-only by construction: a register submission never
  *  types a rate or a total. */
 export function Readout({ label, value, hint }: { label: string; value: string; hint?: string }) {
+  if (useInSectionPanel()) return <PanelFigure label={label} value={value} hint={hint} />;
   return (
     <div className="rounded-xl bg-white px-3 py-2">
       <p className="text-[11px] text-ink-soft/45">{label}</p>

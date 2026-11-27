@@ -1,3 +1,5 @@
+import { SectionPanel } from "../SectionPanel";
+import { previewFinanceStatus } from "../../../data/financeEngine";
 import {
   FinCheckbox,
   FinEmptyRow,
@@ -74,7 +76,28 @@ export function RevenueSection({
         <FinEmptyRow text="Revenue marked Not Applicable for this period. No revenue KPI will be derived and submission will not be blocked." />
       ) : (
         <>
-          {summary && (
+          <SectionPanel
+  previewStatus={previewFinanceStatus}
+  items={[
+              {
+                kpi: kpi(FINANCE_KPI_IDS.revenue),
+                value: summary?.currentPeriodRevenue ?? null,
+                emptyNote: "No revenue lines supplied yet.",
+                label: "Total revenue",
+              },
+              {
+                kpi: kpi(FINANCE_KPI_IDS.donorFunding),
+                value: summary?.donorFunding ?? null,
+                emptyNote: "No donor or funder lines supplied yet.",
+                label: "Donor / funder funding",
+              },
+            ]}
+  preview={(items) => <FinanceWarningPreview
+            currencySymbol={config.currencySymbol}
+            items={items}
+          />}
+  figures={<>
+{summary && (
             <FinFieldset title="Revenue totals (calculated)" description="Derived by the Finance engine. These are never typed by Finance.">
               <Readout label="Budgeted revenue" value={formatCurrency(summary.budget, config.currencySymbol)} />
               <Readout label="Actual revenue" value={formatCurrency(summary.currentPeriodRevenue, config.currencySymbol)} />
@@ -87,8 +110,10 @@ export function RevenueSection({
               <Readout label="Revenue lines counted" value={String(summary.lineCount)} />
             </FinFieldset>
           )}
+</>}
+/>
 
-          <EditableRegister<RevenueLine>
+<EditableRegister<RevenueLine>
             title="Revenue lines"
             description="One line per income source. Mark internal transfers so they stay out of the core operations surplus."
             addLabel="Add revenue line"
@@ -194,7 +219,7 @@ export function RevenueSection({
             )}
           />
 
-          <FinFieldset title="Section commentary">
+<FinFieldset title="Section commentary">
             <div className="col-span-full">
               <FinTextArea
                 label="Revenue commentary"
@@ -205,24 +230,6 @@ export function RevenueSection({
               />
             </div>
           </FinFieldset>
-
-          <FinanceWarningPreview
-            currencySymbol={config.currencySymbol}
-            items={[
-              {
-                kpi: kpi(FINANCE_KPI_IDS.revenue),
-                value: summary?.currentPeriodRevenue ?? null,
-                emptyNote: "No revenue lines supplied yet.",
-                label: "Total revenue",
-              },
-              {
-                kpi: kpi(FINANCE_KPI_IDS.donorFunding),
-                value: summary?.donorFunding ?? null,
-                emptyNote: "No donor or funder lines supplied yet.",
-                label: "Donor / funder funding",
-              },
-            ]}
-          />
         </>
       )}
     </div>

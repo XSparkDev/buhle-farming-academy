@@ -1,3 +1,4 @@
+import { SectionPanel } from "../SectionPanel";
 import { BlockRecordTable } from "../BlockRecordTable";
 import { draftIssues } from "../blockRecordValidation";
 import { validateAlumniReport } from "../../../data/alumniValidation";
@@ -197,6 +198,40 @@ export function CohortBlockSection({
     <div className="flex flex-col gap-4">
       <AlumniSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
 
+      <SectionPanel
+        figures={
+  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <Readout
+          label="Response rate"
+          value={
+            summary && summary.responseRatePct !== null
+              ? rateWithBase(summary.responseRatePct, summary.graduatesInCohort, "graduates")
+              : "Not derivable yet"
+          }
+          hint={
+            summary
+              ? `${summary.traced} traced of ${summary.graduatesInCohort} in the cohort`
+              : "Enter the cohort size and the number traced"
+          }
+        />
+        <Readout
+          label="Coverage"
+          value={summary && summary.coveragePct !== null ? pct(summary.coveragePct) : "Not derivable yet"}
+          hint="Traced plus untraceable, against the cohort"
+        />
+        <Readout
+          label="Not yet accounted for"
+          value={count(coverageGap)}
+          hint={
+            coverageGap > 0
+              ? "Neither traced nor recorded as unreachable. Fine to leave if you are still working through the list."
+              : "Everyone is either traced or recorded as unreachable"
+          }
+        />
+      </div>
+        }
+      />
+
       <div className="rounded-xl border border-amber-300/60 bg-amber-50/60 p-3">
         <p className="text-xs font-semibold text-amber-900">Start here</p>
         <p className="mt-1 text-[11px] leading-relaxed text-amber-900/80">
@@ -240,35 +275,6 @@ export function CohortBlockSection({
         </div>
       </Fieldset>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Readout
-          label="Response rate"
-          value={
-            summary && summary.responseRatePct !== null
-              ? rateWithBase(summary.responseRatePct, summary.graduatesInCohort, "graduates")
-              : "Not derivable yet"
-          }
-          hint={
-            summary
-              ? `${summary.traced} traced of ${summary.graduatesInCohort} in the cohort`
-              : "Enter the cohort size and the number traced"
-          }
-        />
-        <Readout
-          label="Coverage"
-          value={summary && summary.coveragePct !== null ? pct(summary.coveragePct) : "Not derivable yet"}
-          hint="Traced plus untraceable, against the cohort"
-        />
-        <Readout
-          label="Not yet accounted for"
-          value={count(coverageGap)}
-          hint={
-            coverageGap > 0
-              ? "Neither traced nor recorded as unreachable. Fine to leave if you are still working through the list."
-              : "Everyone is either traced or recorded as unreachable"
-          }
-        />
-      </div>
 
       {summary?.belowMinimumResponse && (
         <div className="rounded-xl border border-amber-300/60 bg-amber-50/60 p-3">
@@ -331,7 +337,68 @@ export function EmploymentSection({
         />
       ) : (
         <>
-          <Fieldset
+          <SectionPanel
+  previewStatus={previewAlumniStatus}
+  items={[
+              {
+                kpi: activeKpi,
+                value: summary?.economicallyActiveRatePct ?? null,
+                label: "Economically Active Rate",
+                emptyNote:
+                  summary && summary.verified === 0
+                    ? "No status has been confirmed, so there is no rate. Unconfirmed rows are excluded rather than assumed."
+                    : "No graduates traced, so there is no employment situation to report.",
+              },
+              {
+                kpi: employedKpi,
+                value: summary?.employmentRatePct ?? null,
+                label: "In Employment",
+                emptyNote:
+                  summary && summary.sampleSize > 0
+                    ? `None of the ${summary.sampleSize} confirmed graduates are recorded as employed or self-employed.`
+                    : "No employment status confirmed for any traced graduate.",
+              },
+            ]}
+  preview={(items) => <AlumniWarningPreview
+            config={config}
+            items={items}
+          />}
+  figures={<>
+<div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <Readout
+              label="Economically active"
+              value={
+                summary ? rateWithBase(summary.economicallyActiveRatePct, summary.sampleSize, "confirmed") : "Not derivable yet"
+              }
+              hint={
+                summary
+                  ? `${summary.economicallyActive} of ${summary.sampleSize} confirmed. Further education is NOT counted as active.`
+                  : "Enter at least one confirmed graduate"
+              }
+            />
+            <Readout
+              label="In employment"
+              value={summary ? rateWithBase(summary.employmentRatePct, summary.sampleSize, "confirmed") : "Not derivable yet"}
+              hint={
+                summary
+                  ? `${summary.inEmployment} employed or self-employed. Family enterprise work is active but not employment.`
+                  : "Employed and self-employed only"
+              }
+            />
+            <Readout
+              label="Confirmed vs unconfirmed"
+              value={summary ? `${summary.verified} of ${summary.total}` : "None recorded"}
+              hint={
+                summary && summary.unverified > 0
+                  ? `${summary.unverified} row(s) excluded from the rates until confirmed.`
+                  : "Every row is confirmed"
+              }
+            />
+          </div>
+</>}
+/>
+
+<Fieldset
             title="What each traced graduate is doing"
           >
             <BlockRecordTable
@@ -431,39 +498,7 @@ export function EmploymentSection({
             />
           </Fieldset>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <Readout
-              label="Economically active"
-              value={
-                summary ? rateWithBase(summary.economicallyActiveRatePct, summary.sampleSize, "confirmed") : "Not derivable yet"
-              }
-              hint={
-                summary
-                  ? `${summary.economicallyActive} of ${summary.sampleSize} confirmed. Further education is NOT counted as active.`
-                  : "Enter at least one confirmed graduate"
-              }
-            />
-            <Readout
-              label="In employment"
-              value={summary ? rateWithBase(summary.employmentRatePct, summary.sampleSize, "confirmed") : "Not derivable yet"}
-              hint={
-                summary
-                  ? `${summary.inEmployment} employed or self-employed. Family enterprise work is active but not employment.`
-                  : "Employed and self-employed only"
-              }
-            />
-            <Readout
-              label="Confirmed vs unconfirmed"
-              value={summary ? `${summary.verified} of ${summary.total}` : "None recorded"}
-              hint={
-                summary && summary.unverified > 0
-                  ? `${summary.unverified} row(s) excluded from the rates until confirmed.`
-                  : "Every row is confirmed"
-              }
-            />
-          </div>
-
-          {summary && summary.unverified > 0 && (
+{summary && summary.unverified > 0 && (
             <div className="rounded-xl border border-ink/10 bg-ink/[0.03] p-3 text-[11px] leading-relaxed text-ink-soft/70">
               An unconfirmed status is excluded from the rates above rather than counted as unemployment. A
               two-year-old "Employed" is an assumption, and counting it either way would turn a stale record into a
@@ -471,31 +506,7 @@ export function EmploymentSection({
             </div>
           )}
 
-          <AlumniWarningPreview
-            config={config}
-            items={[
-              {
-                kpi: activeKpi,
-                value: summary?.economicallyActiveRatePct ?? null,
-                label: "Economically Active Rate",
-                emptyNote:
-                  summary && summary.verified === 0
-                    ? "No status has been confirmed, so there is no rate. Unconfirmed rows are excluded rather than assumed."
-                    : "No graduates traced, so there is no employment situation to report.",
-              },
-              {
-                kpi: employedKpi,
-                value: summary?.employmentRatePct ?? null,
-                label: "In Employment",
-                emptyNote:
-                  summary && summary.sampleSize > 0
-                    ? `None of the ${summary.sampleSize} confirmed graduates are recorded as employed or self-employed.`
-                    : "No employment status confirmed for any traced graduate.",
-              },
-            ]}
-          />
-
-          <Commentary
+<Commentary
             value={data.commentary}
             onChange={(v) => onChange({ ...data, commentary: v })}
             hint="Anything a reader needs before trusting the rate: how many declined to answer, whether a whole employer closed and affected several graduates, and so on."
@@ -544,13 +555,70 @@ export function BusinessSection({
         />
       ) : (
         <>
-          <div className="rounded-xl border border-ink/10 bg-ink/[0.03] p-3 text-[11px] leading-relaxed text-ink-soft/70">
+          <SectionPanel
+  previewStatus={previewAlumniStatus}
+  items={[
+              {
+                kpi: survivalKpi,
+                value: summary?.survivalRatePct ?? null,
+                label: "Business Survival Rate",
+                emptyNote: summary
+                  ? `None of the ${summary.total} recorded businesses is still trading.`
+                  : "No businesses started by graduates were recorded.",
+              },
+              {
+                kpi: monthsKpi,
+                value: summary?.medianMonthsTrading ?? null,
+                label: "Median Months Trading",
+                emptyNote: summary
+                  ? "No surviving business has a start date, so no survival duration can be reported."
+                  : "No businesses recorded.",
+              },
+            ]}
+  preview={(items) => <AlumniWarningPreview
+            config={config}
+            items={items}
+          />}
+  figures={<>
+<div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <Readout
+              label="Still trading"
+              value={summary ? rateWithBase(summary.survivalRatePct, summary.total, "businesses") : "Not derivable yet"}
+              hint={
+                summary
+                  ? `${summary.stillTrading} trading, ${summary.closed} closed of ${summary.total} recorded.`
+                  : "No businesses recorded"
+              }
+            />
+            <Readout
+              label="Median months trading"
+              value={
+                summary && summary.medianMonthsTrading !== null
+                  ? `${summary.medianMonthsTrading} months`
+                  : "Not derivable yet"
+              }
+              hint={
+                summary && summary.medianMonthsTrading === null
+                  ? "No surviving business has a start date, so no duration can be counted."
+                  : "Surviving businesses only. A closed business's length is its lifespan, not its survival."
+              }
+            />
+            <Readout
+              label="Monthly revenue"
+              value={summary ? money(summary.totalMonthlyRevenue, config.currencySymbol) : "Not derivable yet"}
+              hint={summary ? `Across ${summary.total} business(es)` : "No businesses recorded"}
+            />
+          </div>
+</>}
+/>
+
+<div className="rounded-xl border border-ink/10 bg-ink/[0.03] p-3 text-[11px] leading-relaxed text-ink-soft/70">
             Report every business that is trading now, including ones that started before this period. A business
             that began two years ago and is still running belongs in this register: it is the outcome the programme
             is being measured on, not a duplicate of an earlier figure.
           </div>
 
-          <Fieldset
+<Fieldset
             title="Businesses started by graduates"
           >
             <BlockRecordTable
@@ -667,37 +735,7 @@ export function BusinessSection({
             />
           </Fieldset>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <Readout
-              label="Still trading"
-              value={summary ? rateWithBase(summary.survivalRatePct, summary.total, "businesses") : "Not derivable yet"}
-              hint={
-                summary
-                  ? `${summary.stillTrading} trading, ${summary.closed} closed of ${summary.total} recorded.`
-                  : "No businesses recorded"
-              }
-            />
-            <Readout
-              label="Median months trading"
-              value={
-                summary && summary.medianMonthsTrading !== null
-                  ? `${summary.medianMonthsTrading} months`
-                  : "Not derivable yet"
-              }
-              hint={
-                summary && summary.medianMonthsTrading === null
-                  ? "No surviving business has a start date, so no duration can be counted."
-                  : "Surviving businesses only. A closed business's length is its lifespan, not its survival."
-              }
-            />
-            <Readout
-              label="Monthly revenue"
-              value={summary ? money(summary.totalMonthlyRevenue, config.currencySymbol) : "Not derivable yet"}
-              hint={summary ? `Across ${summary.total} business(es)` : "No businesses recorded"}
-            />
-          </div>
-
-          {summary && summary.closedWithoutReason > 0 && (
+{summary && summary.closedWithoutReason > 0 && (
             <div className="rounded-xl border border-amber-300/60 bg-amber-50/60 p-3 text-[11px] leading-relaxed text-amber-900/80">
               {summary.closedWithoutReason} closed business row(s) have no reason recorded. They still count towards
               the survival rate, but a reader cannot tell a business that closed in the ordinary way from one that
@@ -705,29 +743,7 @@ export function BusinessSection({
             </div>
           )}
 
-          <AlumniWarningPreview
-            config={config}
-            items={[
-              {
-                kpi: survivalKpi,
-                value: summary?.survivalRatePct ?? null,
-                label: "Business Survival Rate",
-                emptyNote: summary
-                  ? `None of the ${summary.total} recorded businesses is still trading.`
-                  : "No businesses started by graduates were recorded.",
-              },
-              {
-                kpi: monthsKpi,
-                value: summary?.medianMonthsTrading ?? null,
-                label: "Median Months Trading",
-                emptyNote: summary
-                  ? "No surviving business has a start date, so no survival duration can be reported."
-                  : "No businesses recorded.",
-              },
-            ]}
-          />
-
-          <Commentary
+<Commentary
             value={data.commentary}
             onChange={(v) => onChange({ ...data, commentary: v })}
             hint="What closed and why, in plain terms. This is the part a board actually wants to hear."
@@ -775,7 +791,53 @@ export function FarmSection({
         />
       ) : (
         <>
-          <Fieldset
+          <SectionPanel
+  previewStatus={previewAlumniStatus}
+  items={[
+              {
+                kpi: yieldKpi,
+                value: summary?.meanYieldPerHa ?? null,
+                label: "Mean Farm Yield",
+                emptyNote:
+                  summary && summary.rowsExcludedForUnconvertibleUnit > 0
+                    ? `${summary.rowsExcludedForUnconvertibleUnit} line(s) recorded in bags or crates, which cannot be converted to a yield without a declared weight per unit.`
+                    : "No farm line has both an area and a harvest in a convertible unit.",
+              },
+            ]}
+  preview={(items) => <AlumniWarningPreview
+            config={config}
+            items={items}
+          />}
+  figures={<>
+<div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <Readout
+              label="Mean yield per hectare"
+              value={
+                summary && summary.meanYieldPerHa !== null
+                  ? `${summary.meanYieldPerHa.toLocaleString("en-ZA")} kg/ha`
+                  : "Not derivable yet"
+              }
+              hint={
+                summary
+                  ? `Mean of ${summary.sampleSize} line(s) with an area, a harvest and a convertible unit.`
+                  : "No farms recorded"
+              }
+            />
+            <Readout
+              label="Total area"
+              value={summary ? `${summary.totalAreaHa.toLocaleString("en-ZA")} ha` : "Not derivable yet"}
+              hint={summary ? `Across ${summary.graduatesFarming} farming graduate(s)` : "No farms recorded"}
+            />
+            <Readout
+              label="Livestock"
+              value={summary ? `${summary.totalLivestockHead.toLocaleString("en-ZA")} head` : "None recorded"}
+              hint={summary ? `${summary.livestockLines} livestock line(s)` : "No farms recorded"}
+            />
+          </div>
+</>}
+/>
+
+<Fieldset
             title="Farms run by graduates"
           >
             <div className="mb-2 text-[11px] leading-relaxed text-ink-soft/50">
@@ -911,33 +973,7 @@ export function FarmSection({
             />
           </Fieldset>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <Readout
-              label="Mean yield per hectare"
-              value={
-                summary && summary.meanYieldPerHa !== null
-                  ? `${summary.meanYieldPerHa.toLocaleString("en-ZA")} kg/ha`
-                  : "Not derivable yet"
-              }
-              hint={
-                summary
-                  ? `Mean of ${summary.sampleSize} line(s) with an area, a harvest and a convertible unit.`
-                  : "No farms recorded"
-              }
-            />
-            <Readout
-              label="Total area"
-              value={summary ? `${summary.totalAreaHa.toLocaleString("en-ZA")} ha` : "Not derivable yet"}
-              hint={summary ? `Across ${summary.graduatesFarming} farming graduate(s)` : "No farms recorded"}
-            />
-            <Readout
-              label="Livestock"
-              value={summary ? `${summary.totalLivestockHead.toLocaleString("en-ZA")} head` : "None recorded"}
-              hint={summary ? `${summary.livestockLines} livestock line(s)` : "No farms recorded"}
-            />
-          </div>
-
-          {summary && summary.rowsExcludedForUnconvertibleUnit > 0 && (
+{summary && summary.rowsExcludedForUnconvertibleUnit > 0 && (
             <div className="rounded-xl border border-amber-300/60 bg-amber-50/60 p-3 text-[11px] leading-relaxed text-amber-900/80">
               {summary.rowsExcludedForUnconvertibleUnit} line(s) record a harvest in bags or crates. Those are
               perfectly good ways to count a harvest, but a bag is not a fixed weight, so they are left out of the
@@ -946,22 +982,7 @@ export function FarmSection({
             </div>
           )}
 
-          <AlumniWarningPreview
-            config={config}
-            items={[
-              {
-                kpi: yieldKpi,
-                value: summary?.meanYieldPerHa ?? null,
-                label: "Mean Farm Yield",
-                emptyNote:
-                  summary && summary.rowsExcludedForUnconvertibleUnit > 0
-                    ? `${summary.rowsExcludedForUnconvertibleUnit} line(s) recorded in bags or crates, which cannot be converted to a yield without a declared weight per unit.`
-                    : "No farm line has both an area and a harvest in a convertible unit.",
-              },
-            ]}
-          />
-
-          <Commentary
+<Commentary
             value={data.commentary}
             onChange={(v) => onChange({ ...data, commentary: v })}
             hint="Weather, inputs, labour. Anything that would explain a yield that moved."
@@ -1010,13 +1031,66 @@ export function LoanSection({
         />
       ) : (
         <>
-          <div className="rounded-xl border border-ink/10 bg-ink/[0.03] p-3 text-[11px] leading-relaxed text-ink-soft/70">
+          <SectionPanel
+  previewStatus={previewAlumniStatus}
+  items={[
+              {
+                kpi: repaymentKpi,
+                value: summary?.repaymentRatePct ?? null,
+                label: "Loan Repayment Rate",
+                emptyNote: summary
+                  ? `None of the ${summary.totalLoans} recorded loans is current or paid off. Written-off loans are counted as not repaid.`
+                  : "No loans to alumni enterprises were recorded.",
+              },
+              {
+                kpi: arrearsKpi,
+                value: summary?.arrearsValue ?? null,
+                label: "Loan Balance in Arrears",
+                emptyNote: summary
+                  ? "No loan is in arrears or written off."
+                  : "No loans recorded, so there is no arrears balance.",
+              },
+            ]}
+  preview={(items) => <AlumniWarningPreview
+            config={config}
+            items={items}
+          />}
+  figures={<>
+<div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <Readout
+              label="Repayment rate"
+              value={summary ? rateWithBase(summary.repaymentRatePct, summary.totalLoans, "loans") : "Not derivable yet"}
+              hint={
+                summary
+                  ? `${summary.current + summary.paidOff} current or paid off. ${summary.writtenOff} written off counts as NOT repaid.`
+                  : "No loans recorded"
+              }
+            />
+            <Readout
+              label="Balance in arrears"
+              value={summary ? money(summary.arrearsValue, config.currencySymbol) : "Not derivable yet"}
+              hint={
+                summary
+                  ? `${summary.arrears} in arrears, ${summary.writtenOff} written off.`
+                  : "No loans recorded"
+              }
+            />
+            <Readout
+              label="Still outstanding"
+              value={summary ? money(summary.totalOutstanding, config.currencySymbol) : "Not derivable yet"}
+              hint={summary ? `Of ${money(summary.totalPrincipal, config.currencySymbol)} advanced` : "No loans recorded"}
+            />
+          </div>
+</>}
+/>
+
+<div className="rounded-xl border border-ink/10 bg-ink/[0.03] p-3 text-[11px] leading-relaxed text-ink-soft/70">
             These are Buhle's own loans, so this is our book rather than something a graduate is telling us about a
             third party. A written-off loan counts as NOT repaid, and its balance stays in the arrears figure,
             because excluding it would make the book look healthier exactly when the money has gone.
           </div>
 
-          <Fieldset
+<Fieldset
             title="Loans to alumni enterprises"
           >
             <BlockRecordTable
@@ -1143,40 +1217,14 @@ export function LoanSection({
             />
           </Fieldset>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <Readout
-              label="Repayment rate"
-              value={summary ? rateWithBase(summary.repaymentRatePct, summary.totalLoans, "loans") : "Not derivable yet"}
-              hint={
-                summary
-                  ? `${summary.current + summary.paidOff} current or paid off. ${summary.writtenOff} written off counts as NOT repaid.`
-                  : "No loans recorded"
-              }
-            />
-            <Readout
-              label="Balance in arrears"
-              value={summary ? money(summary.arrearsValue, config.currencySymbol) : "Not derivable yet"}
-              hint={
-                summary
-                  ? `${summary.arrears} in arrears, ${summary.writtenOff} written off.`
-                  : "No loans recorded"
-              }
-            />
-            <Readout
-              label="Still outstanding"
-              value={summary ? money(summary.totalOutstanding, config.currencySymbol) : "Not derivable yet"}
-              hint={summary ? `Of ${money(summary.totalPrincipal, config.currencySymbol)} advanced` : "No loans recorded"}
-            />
-          </div>
-
-          {summary && summary.duplicateReferences.length > 0 && (
+{summary && summary.duplicateReferences.length > 0 && (
             <div className="rounded-xl border border-rose-300/60 bg-rose-50/60 p-3 text-[11px] leading-relaxed text-rose-900/80">
               Loan reference(s) {summary.duplicateReferences.join(", ")} appear more than once. Each loan should be
               recorded once, or the arrears balance and the repayment rate will both be wrong.
             </div>
           )}
 
-          {summary && summary.arrears > 0 && (
+{summary && summary.arrears > 0 && (
             <div className="rounded-xl border border-amber-300/60 bg-amber-50/60 p-3 text-[11px] leading-relaxed text-amber-900/80">
               {summary.arrears} loan(s) are in arrears, worth {money(summary.arrearsValue, config.currencySymbol)}.
               This does not block submission, but these are Buhle's own loans and the commentary should state a
@@ -1187,29 +1235,7 @@ export function LoanSection({
             </div>
           )}
 
-          <AlumniWarningPreview
-            config={config}
-            items={[
-              {
-                kpi: repaymentKpi,
-                value: summary?.repaymentRatePct ?? null,
-                label: "Loan Repayment Rate",
-                emptyNote: summary
-                  ? `None of the ${summary.totalLoans} recorded loans is current or paid off. Written-off loans are counted as not repaid.`
-                  : "No loans to alumni enterprises were recorded.",
-              },
-              {
-                kpi: arrearsKpi,
-                value: summary?.arrearsValue ?? null,
-                label: "Loan Balance in Arrears",
-                emptyNote: summary
-                  ? "No loan is in arrears or written off."
-                  : "No loans recorded, so there is no arrears balance.",
-              },
-            ]}
-          />
-
-          <Commentary
+<Commentary
             value={data.commentary}
             onChange={(v) => onChange({ ...data, commentary: v })}
             hint="Recovery position on anything in arrears, and why anything was written off."
@@ -1258,13 +1284,73 @@ export function ReferralSection({
         />
       ) : (
         <>
-          <div className="rounded-xl border border-ink/10 bg-ink/[0.03] p-3 text-[11px] leading-relaxed text-ink-soft/70">
+          <SectionPanel
+  previewStatus={previewAlumniStatus}
+  items={[
+              {
+                kpi: countKpi,
+                value: summary?.referrals ?? null,
+                label: "Referrals Received",
+                emptyNote: summary?.totalRows
+                  ? "Every referral recorded was marked Duplicate, so no real referrals can be counted."
+                  : "Graduates have not referred anyone this period.",
+              },
+              {
+                kpi: conversionKpi,
+                value: summary?.conversionRatePct ?? null,
+                label: "Referral Conversion Rate",
+                emptyNote:
+                  summary && summary.referrals > 0 && summary.outcomesKnown === 0
+                    ? `${summary.referrals} referral(s) recorded but none has a known outcome yet, so there is no conversion rate.`
+                    : summary
+                      ? `None of the ${summary.outcomesKnown} referrals with a known outcome resulted in an enrolment.`
+                      : "No referrals were recorded.",
+              },
+            ]}
+  preview={(items) => <AlumniWarningPreview
+            config={config}
+            items={items}
+          />}
+  figures={<>
+<div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <Readout
+              label="Referrals received"
+              value={summary ? count(summary.referrals) : "None recorded"}
+              hint={
+                summary
+                  ? `${summary.duplicates} duplicate(s) excluded. From ${summary.distinctReferrers} referring graduate(s).`
+                  : "No referrals recorded"
+              }
+            />
+            <Readout
+              label="Conversion rate"
+              value={summary ? rateWithBase(summary.conversionRatePct, summary.outcomesKnown, "known outcomes") : "None recorded"}
+              hint={
+                summary
+                  ? `${summary.enrolled} enrolled of ${summary.outcomesKnown} with a known outcome. ${summary.pending} awaiting, ${summary.unreachable} unreachable.`
+                  : "No referrals recorded"
+              }
+            />
+            <Readout
+              label="Best channel"
+              value={summary && summary.topChannels.length > 0 ? summary.topChannels[0].channel : "None recorded"}
+              hint={
+                summary && summary.topChannels.length > 0
+                  ? `${summary.topChannels[0].count} referral(s) via this channel`
+                  : "No channel recorded"
+              }
+            />
+          </div>
+</>}
+/>
+
+<div className="rounded-xl border border-ink/10 bg-ink/[0.03] p-3 text-[11px] leading-relaxed text-ink-soft/70">
             One row per person a graduate referred. Use Awaiting decision or Unreachable rather than a failure
             when nobody has come back yet: those two are left out of the conversion rate, so the number describes
             what is actually known instead of the referrer&apos;s impatience.
           </div>
 
-          <Fieldset
+<Fieldset
             title="Prospective students referred by graduates"
           >
             <BlockRecordTable
@@ -1374,69 +1460,14 @@ export function ReferralSection({
             />
           </Fieldset>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <Readout
-              label="Referrals received"
-              value={summary ? count(summary.referrals) : "None recorded"}
-              hint={
-                summary
-                  ? `${summary.duplicates} duplicate(s) excluded. From ${summary.distinctReferrers} referring graduate(s).`
-                  : "No referrals recorded"
-              }
-            />
-            <Readout
-              label="Conversion rate"
-              value={summary ? rateWithBase(summary.conversionRatePct, summary.outcomesKnown, "known outcomes") : "None recorded"}
-              hint={
-                summary
-                  ? `${summary.enrolled} enrolled of ${summary.outcomesKnown} with a known outcome. ${summary.pending} awaiting, ${summary.unreachable} unreachable.`
-                  : "No referrals recorded"
-              }
-            />
-            <Readout
-              label="Best channel"
-              value={summary && summary.topChannels.length > 0 ? summary.topChannels[0].channel : "None recorded"}
-              hint={
-                summary && summary.topChannels.length > 0
-                  ? `${summary.topChannels[0].count} referral(s) via this channel`
-                  : "No channel recorded"
-              }
-            />
-          </div>
-
-          {summary && summary.outcomesKnown === 0 && summary.referrals > 0 && (
+{summary && summary.outcomesKnown === 0 && summary.referrals > 0 && (
             <div className="rounded-xl border border-amber-300/60 bg-amber-50/60 p-3 text-[11px] leading-relaxed text-amber-900/80">
               {summary.referrals} referral(s) recorded and none has a known outcome yet, so there is no conversion
               rate. Reporting 0% here would say every referral failed, which is not what is known.
             </div>
           )}
 
-          <AlumniWarningPreview
-            config={config}
-            items={[
-              {
-                kpi: countKpi,
-                value: summary?.referrals ?? null,
-                label: "Referrals Received",
-                emptyNote: summary?.totalRows
-                  ? "Every referral recorded was marked Duplicate, so no real referrals can be counted."
-                  : "Graduates have not referred anyone this period.",
-              },
-              {
-                kpi: conversionKpi,
-                value: summary?.conversionRatePct ?? null,
-                label: "Referral Conversion Rate",
-                emptyNote:
-                  summary && summary.referrals > 0 && summary.outcomesKnown === 0
-                    ? `${summary.referrals} referral(s) recorded but none has a known outcome yet, so there is no conversion rate.`
-                    : summary
-                      ? `None of the ${summary.outcomesKnown} referrals with a known outcome resulted in an enrolment.`
-                      : "No referrals were recorded.",
-              },
-            ]}
-          />
-
-          <Commentary
+<Commentary
             value={data.commentary}
             onChange={(v) => onChange({ ...data, commentary: v })}
             hint="What is working about the referral programme, and anything still pending."
@@ -1485,7 +1516,58 @@ export function MarketSection({
         />
       ) : (
         <>
-          <Fieldset
+          <SectionPanel
+  previewStatus={previewAlumniStatus}
+  items={[
+              {
+                kpi: participationKpi,
+                value: null,
+                label: "Market Participation Rate",
+                emptyNote: "A participation rate needs both a market register and a traced cohort to divide by. It is shown on the dashboard once both exist.",
+              },
+              {
+                kpi: revenueKpi,
+                value: summary?.totalMonthlyRevenue ?? null,
+                label: "Market Sales Revenue",
+                emptyNote: summary && summary.revenueReporting === 0
+                  ? "Markets were recorded but none reported a monthly sales value."
+                  : "No market recorded a monthly sales value.",
+              },
+            ]}
+  preview={(items) => <AlumniWarningPreview
+            config={config}
+            items={items}
+          />}
+  figures={<>
+<div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <Readout
+              label="Graduates selling"
+              value={summary ? count(summary.graduatesParticipating) : "None recorded"}
+              hint={
+                summary
+                  ? `Across ${summary.totalRows} market row(s) and ${summary.marketsServed} market(s). One graduate counts once however many markets they use.`
+                  : "No markets recorded"
+              }
+            />
+            <Readout
+              label="Monthly sales value"
+              value={summary ? money(summary.totalMonthlyRevenue, config.currencySymbol) : "Not derivable yet"}
+              hint={
+                summary
+                  ? `${summary.revenueReporting} of ${summary.totalRows} row(s) reported a figure.`
+                  : "No markets recorded"
+              }
+            />
+            <Readout
+              label="With a formal stand"
+              value={summary ? `${summary.withFormalSpace} of ${summary.totalRows}` : "None recorded"}
+              hint={summary ? "The rest are selling informally." : "No markets recorded"}
+            />
+          </div>
+</>}
+/>
+
+<Fieldset
             title="Where graduates sell"
           >
             <BlockRecordTable
@@ -1599,53 +1681,7 @@ export function MarketSection({
             />
           </Fieldset>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <Readout
-              label="Graduates selling"
-              value={summary ? count(summary.graduatesParticipating) : "None recorded"}
-              hint={
-                summary
-                  ? `Across ${summary.totalRows} market row(s) and ${summary.marketsServed} market(s). One graduate counts once however many markets they use.`
-                  : "No markets recorded"
-              }
-            />
-            <Readout
-              label="Monthly sales value"
-              value={summary ? money(summary.totalMonthlyRevenue, config.currencySymbol) : "Not derivable yet"}
-              hint={
-                summary
-                  ? `${summary.revenueReporting} of ${summary.totalRows} row(s) reported a figure.`
-                  : "No markets recorded"
-              }
-            />
-            <Readout
-              label="With a formal stand"
-              value={summary ? `${summary.withFormalSpace} of ${summary.totalRows}` : "None recorded"}
-              hint={summary ? "The rest are selling informally." : "No markets recorded"}
-            />
-          </div>
-
-          <AlumniWarningPreview
-            config={config}
-            items={[
-              {
-                kpi: participationKpi,
-                value: null,
-                label: "Market Participation Rate",
-                emptyNote: "A participation rate needs both a market register and a traced cohort to divide by. It is shown on the dashboard once both exist.",
-              },
-              {
-                kpi: revenueKpi,
-                value: summary?.totalMonthlyRevenue ?? null,
-                label: "Market Sales Revenue",
-                emptyNote: summary && summary.revenueReporting === 0
-                  ? "Markets were recorded but none reported a monthly sales value."
-                  : "No market recorded a monthly sales value.",
-              },
-            ]}
-          />
-
-          <Commentary
+<Commentary
             value={data.commentary}
             onChange={(v) => onChange({ ...data, commentary: v })}
             hint="Anything about access to markets that the numbers alone do not explain."
@@ -1693,13 +1729,60 @@ export function EngagementSection({
         />
       ) : (
         <>
-          <div className="rounded-xl border border-ink/10 bg-ink/[0.03] p-3 text-[11px] leading-relaxed text-ink-soft/70">
+          <SectionPanel
+  previewStatus={previewAlumniStatus}
+  items={[
+              {
+                kpi: engagementKpi,
+                value: null,
+                label: "Alumni Engagement Rate",
+                emptyNote: "An engagement rate needs both an engagement register and a traced cohort to divide by. It is shown on the dashboard once both exist.",
+              },
+            ]}
+  preview={(items) => <AlumniWarningPreview
+            config={config}
+            items={items}
+          />}
+  figures={<>
+<div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <Readout
+              label="Graduates engaged"
+              value={summary ? count(summary.graduatesEngaged) : "None recorded"}
+              hint={
+                summary
+                  ? `Across ${summary.totalRows} activity row(s). One graduate counts once however much they did.`
+                  : "No engagement recorded"
+              }
+            />
+            <Readout
+              label="Hours contributed"
+              value={summary ? `${summary.totalHours.toLocaleString("en-ZA")} hours` : "None recorded"}
+              hint={
+                summary
+                  ? `${summary.hoursReporting} of ${summary.totalRows} row(s) recorded hours, so this is a partial measure.`
+                  : "No engagement recorded"
+              }
+            />
+            <Readout
+              label="Most common activity"
+              value={summary && summary.activityBreakdown.length > 0 ? summary.activityBreakdown[0].activity : "None recorded"}
+              hint={
+                summary && summary.activityBreakdown.length > 0
+                  ? `${summary.activityBreakdown[0].count} occurrence(s)`
+                  : "No activity recorded"
+              }
+            />
+          </div>
+</>}
+/>
+
+<div className="rounded-xl border border-ink/10 bg-ink/[0.03] p-3 text-[11px] leading-relaxed text-ink-soft/70">
             Engagement means what a graduate does FOR the programme. Mentoring a learner, hosting a workshop,
             speaking at an event and donating all count. The activity date must fall inside this reporting period,
             because engagement is counted in the period it happened.
           </div>
 
-          <Fieldset
+<Fieldset
             title="What graduates contributed"
           >
             <BlockRecordTable
@@ -1787,49 +1870,7 @@ export function EngagementSection({
             />
           </Fieldset>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <Readout
-              label="Graduates engaged"
-              value={summary ? count(summary.graduatesEngaged) : "None recorded"}
-              hint={
-                summary
-                  ? `Across ${summary.totalRows} activity row(s). One graduate counts once however much they did.`
-                  : "No engagement recorded"
-              }
-            />
-            <Readout
-              label="Hours contributed"
-              value={summary ? `${summary.totalHours.toLocaleString("en-ZA")} hours` : "None recorded"}
-              hint={
-                summary
-                  ? `${summary.hoursReporting} of ${summary.totalRows} row(s) recorded hours, so this is a partial measure.`
-                  : "No engagement recorded"
-              }
-            />
-            <Readout
-              label="Most common activity"
-              value={summary && summary.activityBreakdown.length > 0 ? summary.activityBreakdown[0].activity : "None recorded"}
-              hint={
-                summary && summary.activityBreakdown.length > 0
-                  ? `${summary.activityBreakdown[0].count} occurrence(s)`
-                  : "No activity recorded"
-              }
-            />
-          </div>
-
-          <AlumniWarningPreview
-            config={config}
-            items={[
-              {
-                kpi: engagementKpi,
-                value: null,
-                label: "Alumni Engagement Rate",
-                emptyNote: "An engagement rate needs both an engagement register and a traced cohort to divide by. It is shown on the dashboard once both exist.",
-              },
-            ]}
-          />
-
-          <Commentary
+<Commentary
             value={data.commentary}
             onChange={(v) => onChange({ ...data, commentary: v })}
             hint="Which graduates are doing the most, and whether there is anybody worth asking for more."

@@ -1,5 +1,4 @@
 import { render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { act, useEffect } from "react";
 import { describe, expect, it } from "vitest";
 import { AuthProvider } from "../../../auth/AuthContext";
@@ -229,15 +228,11 @@ describe("Marketing health summary", () => {
     expect(quality().textContent).toMatch(/has not been submitted/i);
   });
 
-  it("opens the health summary as one Overview / Metrics / Notes accordion at a time", async () => {
+  it("is a normal visible panel with its table and notes, not an accordion", () => {
     renderSummary();
 
-    expect(screen.getByRole("button", { name: "Expand Overview" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Expand Notes" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Collapse Metrics" })).toBeTruthy();
-
-    await userEvent.setup().click(screen.getByRole("button", { name: "Expand Overview" }));
-    expect(screen.getByRole("button", { name: "Collapse Overview" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Expand Metrics" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^(Expand|Collapse) / })).toBeNull();
+    expect(screen.getByRole("table")).toBeTruthy();
+    expect(screen.getByText(/calculated from a Marketing register by the Marketing engine/)).toBeTruthy();
   });
 });

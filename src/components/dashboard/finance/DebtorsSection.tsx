@@ -1,3 +1,5 @@
+import { SectionPanel } from "../SectionPanel";
+import { previewFinanceStatus } from "../../../data/financeEngine";
 import {
   FinEmptyRow,
   FinFieldset,
@@ -80,9 +82,38 @@ export function DebtorsSection({
         <FinEmptyRow text="Debtors marked Not Applicable. No debtor KPI will be derived and submission will not be blocked." />
       ) : (
         <>
-          <AgeingPanel summary={summary} config={config} audience="Debtors" obligationLabel="money owed to Buhle" />
+          <SectionPanel
+  previewStatus={previewFinanceStatus}
+  items={[
+              {
+                kpi: kpi(FINANCE_KPI_IDS.debtorsTotal),
+                value: summary?.totalOutstanding ?? null,
+                emptyNote: "No debtor records supplied yet.",
+                label: "Total debtors",
+              },
+              {
+                kpi: kpi(FINANCE_KPI_IDS.debtors90Plus),
+                value: summary?.severeOverdue ?? null,
+                emptyNote: "No debtor records supplied yet.",
+                label: `Debtors ${summary?.severeBucketLabel ?? "90 days"} and beyond`,
+              },
+              {
+                kpi: kpi(FINANCE_KPI_IDS.collectionRate),
+                value: summary?.collectionRatePct ?? null,
+                emptyNote: "No debtor amounts supplied yet.",
+                label: "Collection rate",
+              },
+            ]}
+  preview={(items) => <FinanceWarningPreview
+            currencySymbol={config.currencySymbol}
+            items={items}
+          />}
+  figures={<>
+<AgeingPanel summary={summary} config={config} audience="Debtors" obligationLabel="money owed to Buhle" />
+  </>}
+/>
 
-          <EditableRegister<DebtorRecord>
+<EditableRegister<DebtorRecord>
             title="Customer invoices"
             description="Every unpaid or part-paid customer invoice at period end."
             addLabel="Add debtor"
@@ -181,7 +212,7 @@ export function DebtorsSection({
             }}
           />
 
-          <FinFieldset title="Section commentary">
+<FinFieldset title="Section commentary">
             <div className="col-span-full">
               <FinTextArea
                 label="Debtors commentary"
@@ -192,30 +223,6 @@ export function DebtorsSection({
               />
             </div>
           </FinFieldset>
-
-          <FinanceWarningPreview
-            currencySymbol={config.currencySymbol}
-            items={[
-              {
-                kpi: kpi(FINANCE_KPI_IDS.debtorsTotal),
-                value: summary?.totalOutstanding ?? null,
-                emptyNote: "No debtor records supplied yet.",
-                label: "Total debtors",
-              },
-              {
-                kpi: kpi(FINANCE_KPI_IDS.debtors90Plus),
-                value: summary?.severeOverdue ?? null,
-                emptyNote: "No debtor records supplied yet.",
-                label: `Debtors ${summary?.severeBucketLabel ?? "90 days"} and beyond`,
-              },
-              {
-                kpi: kpi(FINANCE_KPI_IDS.collectionRate),
-                value: summary?.collectionRatePct ?? null,
-                emptyNote: "No debtor amounts supplied yet.",
-                label: "Collection rate",
-              },
-            ]}
-          />
         </>
       )}
     </div>

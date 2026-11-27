@@ -1,3 +1,5 @@
+import { SectionPanel } from "../SectionPanel";
+import { previewFinanceStatus } from "../../../data/financeEngine";
 import {
   FinEmptyRow,
   FinFieldset,
@@ -83,7 +85,37 @@ export function CashFlowSection({
         <FinEmptyRow text="Cash flow marked Not Applicable. No cash KPI will be derived and submission will not be blocked." />
       ) : (
         <>
-          <FinFieldset
+          <SectionPanel
+  previewStatus={previewFinanceStatus}
+  items={[
+              {
+                kpi: kpi(FINANCE_KPI_IDS.cashBalance),
+                value: summary?.closingCash ?? null,
+                emptyNote: "Cash flow figures not supplied yet.",
+                label: "Closing cash balance",
+              },
+              {
+                kpi: kpi(FINANCE_KPI_IDS.netCashMovement),
+                value: summary?.netMovement ?? null,
+                emptyNote: "Cash flow figures not supplied yet.",
+                label: "Net cash movement",
+              },
+            ]}
+  preview={(items) => <FinanceWarningPreview
+            currencySymbol={config.currencySymbol}
+            items={items}
+          />}
+  figures={summary && (
+    <FinFieldset title="Cash totals (calculated)" description="Derived by the Finance engine from the figures below.">
+              <Readout label="Total cash inflows" value={formatCurrency(summary.totalInflows, config.currencySymbol)} />
+              <Readout label="Total cash outflows" value={formatCurrency(summary.totalOutflows, config.currencySymbol)} />
+              <Readout label="Net cash movement" value={formatCurrency(summary.netMovement, config.currencySymbol)} />
+              <Readout label="Closing cash balance" value={formatCurrency(summary.closingCash, config.currencySymbol)} />
+    </FinFieldset>
+  )}
+/>
+
+<FinFieldset
             title="Opening position"
             description="Balance carried into the period."
           >
@@ -111,7 +143,7 @@ export function CashFlowSection({
             />
           </FinFieldset>
 
-          <FinFieldset title="Cash inflows (Section 9)">
+<FinFieldset title="Cash inflows (Section 9)">
             {CASH_INFLOW_TYPES.map((type) => (
               <FinNumberField
                 key={type}
@@ -136,7 +168,7 @@ export function CashFlowSection({
             />
           </FinFieldset>
 
-          <FinFieldset title="Cash outflows (Section 9)">
+<FinFieldset title="Cash outflows (Section 9)">
             {CASH_OUTFLOW_TYPES.map((type) => (
               <FinNumberField
                 key={type}
@@ -156,7 +188,7 @@ export function CashFlowSection({
             />
           </FinFieldset>
 
-          <FinFieldset title="Forecast (Section 10)">
+<FinFieldset title="Forecast (Section 10)">
             <FinNumberField
               label="Forecast cash inflows"
               value={data.forecastInflows}
@@ -184,12 +216,8 @@ export function CashFlowSection({
             </div>
           </FinFieldset>
 
-          {summary && (
-            <FinFieldset title="Cash totals (calculated)" description="Derived by the Finance engine from the figures above.">
-              <Readout label="Total cash inflows" value={formatCurrency(summary.totalInflows, config.currencySymbol)} />
-              <Readout label="Total cash outflows" value={formatCurrency(summary.totalOutflows, config.currencySymbol)} />
-              <Readout label="Net cash movement" value={formatCurrency(summary.netMovement, config.currencySymbol)} />
-              <Readout label="Closing cash balance" value={formatCurrency(summary.closingCash, config.currencySymbol)} />
+{summary && (
+            <FinFieldset title="Cash reconciliation" description="Compare the calculated closing balance with the workbook.">
               <div className="col-span-full">
                 <FinNumberField
                   label="Closing balance as shown in the workbook (reconciliation)"
@@ -210,7 +238,7 @@ export function CashFlowSection({
             </FinFieldset>
           )}
 
-          <FinFieldset title="Section commentary">
+<FinFieldset title="Section commentary">
             <div className="col-span-full">
               <FinTextArea
                 label="Cash flow commentary"
@@ -221,24 +249,6 @@ export function CashFlowSection({
               />
             </div>
           </FinFieldset>
-
-          <FinanceWarningPreview
-            currencySymbol={config.currencySymbol}
-            items={[
-              {
-                kpi: kpi(FINANCE_KPI_IDS.cashBalance),
-                value: summary?.closingCash ?? null,
-                emptyNote: "Cash flow figures not supplied yet.",
-                label: "Closing cash balance",
-              },
-              {
-                kpi: kpi(FINANCE_KPI_IDS.netCashMovement),
-                value: summary?.netMovement ?? null,
-                emptyNote: "Cash flow figures not supplied yet.",
-                label: "Net cash movement",
-              },
-            ]}
-          />
         </>
       )}
     </div>

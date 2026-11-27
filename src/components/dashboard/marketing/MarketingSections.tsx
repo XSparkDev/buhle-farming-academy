@@ -1,3 +1,4 @@
+import { SectionPanel } from "../SectionPanel";
 import { useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import {
   Checkbox,
@@ -348,7 +349,55 @@ export function EnquirySection({
         />
       ) : (
         <>
-          <Fieldset
+          <SectionPanel
+  previewStatus={previewMarketingStatus}
+  items={[
+              { kpi: enqKpi, value: summary?.total ?? null, emptyNote: "No enquiries recorded.", label: "Student (Training) Enquiries" },
+              {
+                kpi: convKpi,
+                value: summary?.reportableConversionRatePct ?? null,
+                emptyNote: "No outcomes recorded, so no rate to calculate.",
+                label: "Enquiry to Enrolment Conversion",
+              },
+            ]}
+  preview={(items) => <MarketingWarningPreview
+            config={config}
+            items={items}
+          />}
+  figures={<>
+<ReadoutStrip
+            chips={[
+              { label: "Enquiries recorded", value: count(summary?.total) },
+              { label: "Converted", value: count(summary?.converted) },
+              {
+                label: "Conversion rate",
+                value: pct(summary?.conversionRatePct),
+                hint: summary?.conversionRatePct === null || summary?.conversionRatePct === undefined ? "Not derivable yet" : undefined,
+              },
+              { label: "Still deciding", value: count(summary?.open), hint: "Not a failure, just unresolved" },
+            ]}
+          />
+<div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <Readout label="Excluding duplicates" value={count(summary?.totalExcludingDuplicates)} />
+            <Readout label="Duplicates excluded" value={count(summary?.duplicates)} />
+            <Readout label="Unverifiable contacts" value={count(summary?.unverifiable)} />
+            <Readout label="Reportable rate" value={pct(summary?.reportableConversionRatePct)} />
+          </div>
+<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Readout
+              label="Average days to first contact"
+              value={
+                averageResponse === null
+                  ? "Not derivable yet"
+                  : `${averageResponse.toLocaleString("en-ZA", { maximumFractionDigits: 1 })} days`
+              }
+              hint="From New to first Contacted, from the status history on each enquiry"
+            />
+          </div>
+</>}
+/>
+
+<Fieldset
             title="Enquiry register"
             description="One compact row per person who asked about a programme. The outcome is what makes the conversion rate derivable, so an open enquiry stays blank rather than being guessed at."
           >
@@ -469,58 +518,14 @@ export function EnquirySection({
             </div>
           </Fieldset>
 
-          <ReadoutStrip
-            chips={[
-              { label: "Enquiries recorded", value: count(summary?.total) },
-              { label: "Converted", value: count(summary?.converted) },
-              {
-                label: "Conversion rate",
-                value: pct(summary?.conversionRatePct),
-                hint: summary?.conversionRatePct === null || summary?.conversionRatePct === undefined ? "Not derivable yet" : undefined,
-              },
-              { label: "Still deciding", value: count(summary?.open), hint: "Not a failure, just unresolved" },
-            ]}
-          />
-
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Readout label="Excluding duplicates" value={count(summary?.totalExcludingDuplicates)} />
-            <Readout label="Duplicates excluded" value={count(summary?.duplicates)} />
-            <Readout label="Unverifiable contacts" value={count(summary?.unverifiable)} />
-            <Readout label="Reportable rate" value={pct(summary?.reportableConversionRatePct)} />
-          </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Readout
-              label="Average days to first contact"
-              value={
-                averageResponse === null
-                  ? "Not derivable yet"
-                  : `${averageResponse.toLocaleString("en-ZA", { maximumFractionDigits: 1 })} days`
-              }
-              hint="From New to first Contacted, from the status history on each enquiry"
-            />
-          </div>
-
-          {summary && summary.outcomesRecorded === 0 && (
+{summary && summary.outcomesRecorded === 0 && (
             <NoDataNote
               what="Conversion rate"
               reason={`No outcome has been recorded for any of the ${summary.totalExcludingDuplicates} enquiries. Reporting 0% would say every enquiry failed, which is not what is known, so the KPI will be left uncalculated.`}
             />
           )}
 
-          <MarketingWarningPreview
-            config={config}
-            items={[
-              { kpi: enqKpi, value: summary?.total ?? null, emptyNote: "No enquiries recorded.", label: "Student (Training) Enquiries" },
-              {
-                kpi: convKpi,
-                value: summary?.reportableConversionRatePct ?? null,
-                emptyNote: "No outcomes recorded, so no rate to calculate.",
-                label: "Enquiry to Enrolment Conversion",
-              },
-            ]}
-          />
-
-          <Commentary
+<Commentary
             value={data.commentary}
             onChange={(v) => onChange({ ...data, commentary: v })}
             hint="What changed this month, and why"
@@ -621,27 +626,6 @@ export function CampaignSection({
     <div className="flex flex-col gap-4">
       <MarketingSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
       <DataSourceHint />
-      <ReadoutStrip
-        chips={[
-          { label: "Campaigns", value: data.records.length },
-          { label: "Total reach", value: data.records.reduce((s, r) => s + (r.reach ?? 0), 0) },
-          { label: "Reach target", value: data.records.reduce((s, r) => s + (r.reachTarget ?? 0), 0) },
-        ]}
-        details={
-          <div className="flex flex-col gap-3">
-            <ProgressBar
-              label="Reach against target"
-              value={data.records.reduce((s, r) => s + (r.reach ?? 0), 0)}
-              target={data.records.reduce((s, r) => s + (r.reachTarget ?? 0), 0)}
-            />
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              <Readout label="Campaigns" value={String(data.records.length)} />
-              <Readout label="Completed" value={count(summary?.completed)} />
-              <Readout label="Total spend" value={money(summary?.totalSpend, config.currencySymbol)} />
-            </div>
-          </div>
-        }
-      />
       <NotApplicable
         checked={data.notApplicable}
         onChange={(notApplicable) => onChange({ ...data, notApplicable })}
@@ -655,7 +639,95 @@ export function CampaignSection({
         />
       ) : (
         <>
-          <Fieldset
+          <SectionPanel
+  previewStatus={previewMarketingStatus}
+  items={[
+              {
+                kpi: kpis.find((k) => k.id === "kpi-campaigns-delivered"),
+                value: summary?.completed ?? null,
+                emptyNote: "No completed campaigns.",
+                label: "Campaigns Delivered",
+              },
+            ]}
+  preview={(items) => <MarketingWarningPreview
+            config={config}
+            items={items}
+          />}
+  figures={<>
+      <ReadoutStrip
+        chips={[
+          { label: "Campaigns", value: data.records.length },
+          { label: "Total reach", value: data.records.reduce((s, r) => s + (r.reach ?? 0), 0) },
+          { label: "Reach target", value: data.records.reduce((s, r) => s + (r.reachTarget ?? 0), 0) },
+        ]}
+        details={
+          <div className="flex flex-col gap-3">
+            <ProgressBar
+              label="Reach against target"
+              value={data.records.reduce((s, r) => s + (r.reach ?? 0), 0)}
+              target={data.records.reduce((s, r) => s + (r.reachTarget ?? 0), 0)}
+            />
+          </div>
+        }
+      />
+<div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <Readout label="Completed" value={count(summary?.completed)} />
+            <Readout label="Active" value={count(summary?.active)} />
+            <Readout label="Planned" value={count(summary?.planned)} />
+            <Readout label="Cancelled" value={count(summary?.cancelled)} />
+          </div>
+<div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <Readout label="Total spend" value={money(summary?.totalSpend, config.currencySymbol)} />
+            <Readout label="Total budget" value={money(summary?.totalBudget, config.currencySymbol)} />
+            <Readout
+              label="Over budget"
+              value={count(summary?.overBudget?.length)}
+              hint={summary?.overBudget?.length ? summary.overBudget.map((o) => o.name).join(", ") : undefined}
+            />
+          </div>
+<Fieldset title="Performance" description="Engagement recorded for each campaign, regardless of channel.">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Readout label="Total engagement" value={count((summary?.totalLikes ?? 0) + (summary?.totalComments ?? 0) + (summary?.totalShares ?? 0))} />
+            </div>
+          </Fieldset>
+<Fieldset
+            title="Cost per enquiry (derived)"
+            description="Calculated only where the enquiry register names this campaign. Where nothing is attributed, that is stated rather than divided by zero."
+          >
+            {summary && summary.costPerEnquiry.length > 0 ? (
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {summary.costPerEnquiry.map((c) => (
+                  <Readout
+                    key={c.name}
+                    label={c.name}
+                    value={money(c.cost, config.currencySymbol)}
+                    hint={`${count(c.enquiries)} enquiries`}
+                  />
+                ))}
+              </div>
+            ) : (
+              <NoDataNote
+                what="Cost per enquiry"
+                reason="No campaign is named on any enquiry, so no cost per enquiry can be derived. Reference the campaign name in the enquiry notes."
+              />
+            )}
+            {summary && summary.unattributed.length > 0 && (
+              <div className="mt-3 rounded-xl bg-amber-50 px-3 py-2">
+                <p className="text-xs font-semibold text-amber-800">Spend with no attributed enquiries</p>
+                <ul className="mt-1 list-inside list-disc text-[11px] text-amber-700">
+                  {summary.unattributed.map((u) => (
+                    <li key={u.name}>
+                      {u.name}: {money(u.spend, config.currencySymbol)} spent, nothing attributed
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </Fieldset>
+</>}
+/>
+
+<Fieldset
             title="Campaign register (typed)"
             description="One row per campaign. Spend is recorded here and the enquiries it produced are recorded on the enquiry register with the campaign named, which is what makes cost per enquiry derivable instead of typed."
           >
@@ -802,7 +874,7 @@ export function CampaignSection({
 
           </Fieldset>
 
-          <Fieldset title="Campaign mix" description="Counted from the campaign register. No figure here is typed.">
+<Fieldset title="Campaign mix" description="Counted from the campaign register. No figure here is typed.">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <p className="mb-2 text-xs font-semibold text-ink">Campaigns by channel group</p>
@@ -815,80 +887,10 @@ export function CampaignSection({
             </div>
           </Fieldset>
 
-          <Commentary
+<Commentary
             value={data.commentary}
             onChange={(v) => onChange({ ...data, commentary: v })}
             hint="What the campaigns were for and whether they worked"
-          />
-
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Readout label="Completed" value={count(summary?.completed)} />
-            <Readout label="Active" value={count(summary?.active)} />
-            <Readout label="Planned" value={count(summary?.planned)} />
-            <Readout label="Cancelled" value={count(summary?.cancelled)} />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <Readout label="Total spend" value={money(summary?.totalSpend, config.currencySymbol)} />
-            <Readout label="Total budget" value={money(summary?.totalBudget, config.currencySymbol)} />
-            <Readout
-              label="Over budget"
-              value={count(summary?.overBudget?.length)}
-              hint={summary?.overBudget?.length ? summary.overBudget.map((o) => o.name).join(", ") : undefined}
-            />
-          </div>
-
-          <Fieldset title="Performance" description="Engagement recorded for each campaign, regardless of channel.">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Readout label="Total engagement" value={count((summary?.totalLikes ?? 0) + (summary?.totalComments ?? 0) + (summary?.totalShares ?? 0))} />
-            </div>
-          </Fieldset>
-
-          <Fieldset
-            title="Cost per enquiry (derived)"
-            description="Calculated only where the enquiry register names this campaign. Where nothing is attributed, that is stated rather than divided by zero."
-          >
-            {summary && summary.costPerEnquiry.length > 0 ? (
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {summary.costPerEnquiry.map((c) => (
-                  <Readout
-                    key={c.name}
-                    label={c.name}
-                    value={money(c.cost, config.currencySymbol)}
-                    hint={`${count(c.enquiries)} enquiries`}
-                  />
-                ))}
-              </div>
-            ) : (
-              <NoDataNote
-                what="Cost per enquiry"
-                reason="No campaign is named on any enquiry, so no cost per enquiry can be derived. Reference the campaign name in the enquiry notes."
-              />
-            )}
-            {summary && summary.unattributed.length > 0 && (
-              <div className="mt-3 rounded-xl bg-amber-50 px-3 py-2">
-                <p className="text-xs font-semibold text-amber-800">Spend with no attributed enquiries</p>
-                <ul className="mt-1 list-inside list-disc text-[11px] text-amber-700">
-                  {summary.unattributed.map((u) => (
-                    <li key={u.name}>
-                      {u.name}: {money(u.spend, config.currencySymbol)} spent, nothing attributed
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </Fieldset>
-
-          <MarketingWarningPreview
-            config={config}
-            items={[
-              {
-                kpi: kpis.find((k) => k.id === "kpi-campaigns-delivered"),
-                value: summary?.completed ?? null,
-                emptyNote: "No completed campaigns.",
-                label: "Campaigns Delivered",
-              },
-            ]}
           />
         </>
       )}
@@ -948,22 +950,6 @@ export function LeadSection({
     <div className="flex flex-col gap-4">
       <MarketingSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
       <DataSourceHint />
-      <ReadoutStrip
-        chips={[
-          { label: "Leads generated", value: count(summary?.generated) },
-          { label: "Qualified", value: count(summary?.qualified) },
-          { label: "Converted", value: count(summary?.converted) },
-          { label: "Conversion rate", value: pct(summary?.conversionRatePct) },
-        ]}
-        details={
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Readout label="Leads generated" value={count(summary?.generated)} />
-            <Readout label="Qualified" value={count(summary?.qualified)} />
-            <Readout label="Converted" value={count(summary?.converted)} />
-            <Readout label="Spend" value={money(summary?.totalSpend, config.currencySymbol)} />
-          </div>
-        }
-      />
       <NotApplicable
         checked={data.notApplicable}
         onChange={(notApplicable) => onChange({ ...data, notApplicable })}
@@ -977,7 +963,68 @@ export function LeadSection({
         />
       ) : (
         <>
-          <Fieldset
+          <SectionPanel
+  previewStatus={previewMarketingStatus}
+  items={[
+              {
+                kpi: kpis.find((k) => k.id === "kpi-leads-generated"),
+                value: summary?.generated ?? null,
+                emptyNote: "No leads recorded.",
+                label: "Leads Generated",
+              },
+              {
+                kpi: kpis.find((k) => k.id === "kpi-lead-conversion-rate"),
+                value: summary?.conversionRatePct ?? null,
+                emptyNote: "No leads generated, so there is no rate.",
+                label: "Lead Conversion Rate",
+              },
+            ]}
+  preview={(items) => <MarketingWarningPreview
+            config={config}
+            items={items}
+          />}
+  figures={<>
+<div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <Readout label="Leads generated" value={count(summary?.generated)} />
+            <Readout label="Qualified" value={count(summary?.qualified)} />
+            <Readout label="Converted" value={count(summary?.converted)} />
+            <Readout label="Spend" value={money(summary?.totalSpend, config.currencySymbol)} />
+          </div>
+<div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <Readout label="Conversion rate" value={pct(summary?.conversionRatePct)} hint="Converted of generated" />
+            <Readout
+              label="Qualification rate"
+              value={pct(summary?.qualificationRatePct)}
+              hint="Qualified of generated"
+            />
+            <Readout
+              label="Cost per lead"
+              value={
+                summary?.generated && summary.totalSpend !== null
+                  ? money(summary.totalSpend / summary.generated, config.currencySymbol)
+                  : "Not derivable yet"
+              }
+              hint="Spend of generated leads"
+            />
+          </div>
+{summary?.bestSource && summary?.worstSource && (
+            <div className="grid grid-cols-2 gap-3">
+              <Readout
+                label="Best source"
+                value={summary.bestSource ?? "Not derivable yet"}
+                hint={pct(summary.bySource.find((b) => b.source === summary.bestSource)?.ratePct)}
+              />
+              <Readout
+                label="Weakest source"
+                value={summary.worstSource ?? "Not derivable yet"}
+                hint={pct(summary.bySource.find((b) => b.source === summary.worstSource)?.ratePct)}
+              />
+            </div>
+          )}
+</>}
+/>
+
+<Fieldset
             title="Lead register"
             description="One compact row per source per period, with the three counts that make a funnel: generated, qualified, converted. The rates are calculated from these, and the ordering is checked, because a funnel where more leads convert than were generated is a typing mistake rather than a result."
           >
@@ -1051,53 +1098,7 @@ export function LeadSection({
             </div>
           </Fieldset>
 
-          <Commentary
-            value={data.commentary}
-            onChange={(v) => onChange({ ...data, commentary: v })}
-            hint="Which sources worked and which wasted money"
-          />
-
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Readout label="Leads generated" value={count(summary?.generated)} />
-            <Readout label="Qualified" value={count(summary?.qualified)} />
-            <Readout label="Converted" value={count(summary?.converted)} />
-            <Readout label="Spend" value={money(summary?.totalSpend, config.currencySymbol)} />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <Readout label="Conversion rate" value={pct(summary?.conversionRatePct)} hint="Converted of generated" />
-            <Readout
-              label="Qualification rate"
-              value={pct(summary?.qualificationRatePct)}
-              hint="Qualified of generated"
-            />
-            <Readout
-              label="Cost per lead"
-              value={
-                summary?.generated && summary.totalSpend !== null
-                  ? money(summary.totalSpend / summary.generated, config.currencySymbol)
-                  : "Not derivable yet"
-              }
-              hint="Spend of generated leads"
-            />
-          </div>
-
-          {summary?.bestSource && summary?.worstSource && (
-            <div className="grid grid-cols-2 gap-3">
-              <Readout
-                label="Best source"
-                value={summary.bestSource ?? "Not derivable yet"}
-                hint={pct(summary.bySource.find((b) => b.source === summary.bestSource)?.ratePct)}
-              />
-              <Readout
-                label="Weakest source"
-                value={summary.worstSource ?? "Not derivable yet"}
-                hint={pct(summary.bySource.find((b) => b.source === summary.worstSource)?.ratePct)}
-              />
-            </div>
-          )}
-
-          {summary && summary.inconsistent.length > 0 && (
+{summary && summary.inconsistent.length > 0 && (
             <div className="rounded-xl bg-rose-50 px-3 py-2">
               <p className="text-xs font-semibold text-rose-800">The funnel does not add up</p>
               <ul className="mt-1 list-inside list-disc text-[11px] text-rose-700">
@@ -1111,22 +1112,10 @@ export function LeadSection({
             </div>
           )}
 
-          <MarketingWarningPreview
-            config={config}
-            items={[
-              {
-                kpi: kpis.find((k) => k.id === "kpi-leads-generated"),
-                value: summary?.generated ?? null,
-                emptyNote: "No leads recorded.",
-                label: "Leads Generated",
-              },
-              {
-                kpi: kpis.find((k) => k.id === "kpi-lead-conversion-rate"),
-                value: summary?.conversionRatePct ?? null,
-                emptyNote: "No leads generated, so there is no rate.",
-                label: "Lead Conversion Rate",
-              },
-            ]}
+<Commentary
+            value={data.commentary}
+            onChange={(v) => onChange({ ...data, commentary: v })}
+            hint="Which sources worked and which wasted money"
           />
         </>
       )}
@@ -1197,29 +1186,6 @@ export function PartnershipSection({
     <div className="flex flex-col gap-4">
       <MarketingSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
       <DataSourceHint />
-      <ReadoutStrip
-        chips={[
-          { label: "Active", value: count(summary?.active), tone: "good" },
-          { label: "Prospects", value: count(summary?.prospects) },
-          { label: "Ended", value: count(summary?.ended) },
-          { label: "Partnership value", value: money(summary?.totalValue, config.currencySymbol) },
-        ]}
-        details={
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <Readout label="Partnerships on record" value={count(summary?.total)} />
-            <Readout
-              label="Partnership value"
-              value={money(summary?.totalValue, config.currencySymbol)}
-              hint="Cash and in-kind combined"
-            />
-            <Readout
-              label="Contributing nothing"
-              value={count(summary?.inactiveActive?.length)}
-              hint="Active but recorded no value"
-            />
-          </div>
-        }
-      />
       <NotApplicable
         checked={data.notApplicable}
         onChange={(notApplicable) => onChange({ ...data, notApplicable })}
@@ -1233,7 +1199,44 @@ export function PartnershipSection({
         />
       ) : (
         <>
-          <Fieldset
+          <SectionPanel
+  previewStatus={previewMarketingStatus}
+  items={[
+              {
+                kpi: kpis.find((k) => k.id === "kpi-active-partnerships"),
+                value: summary?.active ?? null,
+                emptyNote: "No active partnerships.",
+                label: "Active Partnerships",
+              },
+            ]}
+  preview={(items) => <MarketingWarningPreview
+            config={config}
+            items={items}
+          />}
+  figures={<>
+<div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <Readout label="Active" value={count(summary?.active)} />
+            <Readout label="Prospects" value={count(summary?.prospects)} />
+            <Readout label="Ended" value={count(summary?.ended)} hint="Lapsed or terminated" />
+            <Readout label="Open-ended" value={count(summary?.openEnded)} hint="Active with no end date" />
+          </div>
+<div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <Readout label="Partnerships on record" value={count(summary?.total)} />
+            <Readout
+              label="Partnership value"
+              value={money(summary?.totalValue, config.currencySymbol)}
+              hint="Cash and in-kind combined"
+            />
+            <Readout
+              label="Contributing nothing"
+              value={count(summary?.inactiveActive?.length)}
+              hint="Active but recorded no value"
+            />
+          </div>
+</>}
+/>
+
+<Fieldset
             title="Partnership register"
             description="One compact row per partner relationship. Lapsed partnerships stay in the register rather than being deleted, because one that ended is a fact worth reporting. A partnership running since January belongs in this month, not in January."
           >
@@ -1313,34 +1316,7 @@ export function PartnershipSection({
             </div>
           </Fieldset>
 
-          <Commentary
-            value={data.commentary}
-            onChange={(v) => onChange({ ...data, commentary: v })}
-            hint="What each partner actually did this month"
-          />
-
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Readout label="Active" value={count(summary?.active)} />
-            <Readout label="Prospects" value={count(summary?.prospects)} />
-            <Readout label="Ended" value={count(summary?.ended)} hint="Lapsed or terminated" />
-            <Readout label="Open-ended" value={count(summary?.openEnded)} hint="Active with no end date" />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <Readout label="Partnerships on record" value={count(summary?.total)} />
-            <Readout
-              label="Partnership value"
-              value={money(summary?.totalValue, config.currencySymbol)}
-              hint="Cash and in-kind combined"
-            />
-            <Readout
-              label="Contributing nothing"
-              value={count(summary?.inactiveActive?.length)}
-              hint="Active but recorded no value"
-            />
-          </div>
-
-          {summary && summary.expired.length > 0 && (
+{summary && summary.expired.length > 0 && (
             <div className="rounded-xl bg-amber-50 px-3 py-2">
               <p className="text-xs font-semibold text-amber-800">Marked active, but the agreement has ended</p>
               <ul className="mt-1 list-inside list-disc text-[11px] text-amber-700">
@@ -1353,16 +1329,10 @@ export function PartnershipSection({
             </div>
           )}
 
-          <MarketingWarningPreview
-            config={config}
-            items={[
-              {
-                kpi: kpis.find((k) => k.id === "kpi-active-partnerships"),
-                value: summary?.active ?? null,
-                emptyNote: "No active partnerships.",
-                label: "Active Partnerships",
-              },
-            ]}
+<Commentary
+            value={data.commentary}
+            onChange={(v) => onChange({ ...data, commentary: v })}
+            hint="What each partner actually did this month"
           />
         </>
       )}
@@ -1395,6 +1365,40 @@ export function WebsiteSection({
     <div className="flex flex-col gap-5">
       <MarketingSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
       <DataSourceHint />
+      <NotApplicable
+        checked={data.notApplicable}
+        onChange={(notApplicable) => onChange({ ...data, notApplicable })}
+        what="Website activity reporting"
+      />
+
+      {data.notApplicable ? (
+        <NoDataNote
+          what="Website activity"
+          reason="Marked Not Applicable. No website KPI will be derived and submission is not blocked."
+        />
+      ) : (
+        <>
+          <SectionPanel
+  previewStatus={previewMarketingStatus}
+  items={[
+              {
+                kpi: kpis.find((k) => k.id === "kpi-website-sessions"),
+                value: summary?.sessions ?? null,
+                emptyNote: "No sessions recorded.",
+                label: "Website Sessions",
+              },
+              {
+                kpi: kpis.find((k) => k.id === "kpi-website-enquiry-rate"),
+                value: summary?.enquiryRatePct ?? null,
+                emptyNote: "No sessions recorded, so there is no rate.",
+                label: "Website Enquiry Rate",
+              },
+            ]}
+  preview={(items) => <MarketingWarningPreview
+            config={config}
+            items={items}
+          />}
+  figures={<>
       <ReadoutStrip
         chips={[
           { label: "Sessions", value: count(summary?.sessions) },
@@ -1419,20 +1423,10 @@ export function WebsiteSection({
           </div>
         }
       />
-      <NotApplicable
-        checked={data.notApplicable}
-        onChange={(notApplicable) => onChange({ ...data, notApplicable })}
-        what="Website activity reporting"
-      />
+  </>}
+/>
 
-      {data.notApplicable ? (
-        <NoDataNote
-          what="Website activity"
-          reason="Marked Not Applicable. No website KPI will be derived and submission is not blocked."
-        />
-      ) : (
-        <>
-          <Fieldset
+<Fieldset
             title="Website register (imported from analytics)"
             description="One read-only row per analytics period. The site enquiry figure is checked against the enquiry register, because the two describe the same month and if they disagree neither can be reported yet."
           >
@@ -1514,32 +1508,14 @@ export function WebsiteSection({
             )}
           </Fieldset>
 
-          {summary && (summary.unmatchedSiteEnquiries ?? 0) > 0 && (
+{summary && (summary.unmatchedSiteEnquiries ?? 0) > 0 && (
             <NoDataNote
               what="Website enquiry rate"
               reason={`Analytics records ${summary.enquiriesFromSite ?? 0} site-raised enquiries but the enquiry register holds ${(summary.enquiriesFromSite ?? 0) - (summary.unmatchedSiteEnquiries ?? 0)}. Add the missing enquiries, or correct the analytics figure, before the rate is reported.`}
             />
           )}
 
-          <MarketingWarningPreview
-            config={config}
-            items={[
-              {
-                kpi: kpis.find((k) => k.id === "kpi-website-sessions"),
-                value: summary?.sessions ?? null,
-                emptyNote: "No sessions recorded.",
-                label: "Website Sessions",
-              },
-              {
-                kpi: kpis.find((k) => k.id === "kpi-website-enquiry-rate"),
-                value: summary?.enquiryRatePct ?? null,
-                emptyNote: "No sessions recorded, so there is no rate.",
-                label: "Website Enquiry Rate",
-              },
-            ]}
-          />
-
-          <Commentary
+<Commentary
             value={data.commentary}
             onChange={(v) => onChange({ ...data, commentary: v })}
             hint="What the traffic did, and whether the numbers reconcile"

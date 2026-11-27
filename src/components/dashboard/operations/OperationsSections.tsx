@@ -1,3 +1,5 @@
+import { SectionPanel } from "../SectionPanel";
+import { previewOperationsStatus } from "../../../data/operationsEngine";
 import { BlockRecordTable } from "../BlockRecordTable";
 import { draftIssues } from "../blockRecordValidation";
 import { validateOperationsReport } from "../../../data/operationsValidation";
@@ -132,7 +134,51 @@ export function EnrolmentSection({
         />
       ) : (
         <>
-          <OpsFieldset
+          <SectionPanel
+  previewStatus={previewOperationsStatus}
+  items={[
+              {
+                kpi: kpis.find((k) => k.id === OPERATIONS_KPI_IDS.enrolment),
+                value: summary?.active ?? null,
+                emptyNote: "No registrations recorded, so active enrolment cannot be derived.",
+              },
+              {
+                kpi: kpis.find((k) => k.id === OPERATIONS_KPI_IDS.newEnrolments),
+                value: summary?.newThisPeriod ?? null,
+                emptyNote: "No registrations recorded, so new enrolments cannot be derived.",
+              },
+            ]}
+  preview={(items) => <OperationsWarningPreview
+            items={items}
+          />}
+  figures={<>
+<OpsFieldset title="Derived from this register" description="Calculated by the Operations engine. Never typed.">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <OpsReadout label="Active learners" value={count(summary?.active ?? null)} hint="Enrolled or In Progress" />
+              <OpsReadout label="New this period" value={count(summary?.newThisPeriod ?? null)} />
+              <OpsReadout label="On register" value={count(summary?.totalOnRegister ?? null)} />
+              <OpsReadout
+                label="Waitlisted"
+                value={count(summary?.waitlisted ?? null)}
+                hint="On the register, not training"
+              />
+            </div>
+            {summary && summary.byCourse.length > 0 && (
+              <p className="mt-2 text-[11px] text-ink-soft/50">
+                By course: {summary.byCourse.map((c) => `${c.course} ${c.active}`).join(" · ")}
+              </p>
+            )}
+            {summary && summary.duplicateLearners.length > 0 && (
+              <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
+                Duplicate registrations found for {summary.duplicateLearners.join(", ")}. A re-enrolment belongs in
+                Dropouts, not twice on this register.
+              </p>
+            )}
+          </OpsFieldset>
+</>}
+/>
+
+<OpsFieldset
             title="Register (typed)"
             description="One row per registration. Status is what decides whether a learner counts as active, so it is required rather than assumed."
           >
@@ -242,46 +288,7 @@ export function EnrolmentSection({
             />
           </OpsFieldset>
 
-          <OpsFieldset title="Derived from this register" description="Calculated by the Operations engine. Never typed.">
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <OpsReadout label="Active learners" value={count(summary?.active ?? null)} hint="Enrolled or In Progress" />
-              <OpsReadout label="New this period" value={count(summary?.newThisPeriod ?? null)} />
-              <OpsReadout label="On register" value={count(summary?.totalOnRegister ?? null)} />
-              <OpsReadout
-                label="Waitlisted"
-                value={count(summary?.waitlisted ?? null)}
-                hint="On the register, not training"
-              />
-            </div>
-            {summary && summary.byCourse.length > 0 && (
-              <p className="mt-2 text-[11px] text-ink-soft/50">
-                By course: {summary.byCourse.map((c) => `${c.course} ${c.active}`).join(" · ")}
-              </p>
-            )}
-            {summary && summary.duplicateLearners.length > 0 && (
-              <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
-                Duplicate registrations found for {summary.duplicateLearners.join(", ")}. A re-enrolment belongs in
-                Dropouts, not twice on this register.
-              </p>
-            )}
-          </OpsFieldset>
-
-          <OperationsWarningPreview
-            items={[
-              {
-                kpi: kpis.find((k) => k.id === OPERATIONS_KPI_IDS.enrolment),
-                value: summary?.active ?? null,
-                emptyNote: "No registrations recorded, so active enrolment cannot be derived.",
-              },
-              {
-                kpi: kpis.find((k) => k.id === OPERATIONS_KPI_IDS.newEnrolments),
-                value: summary?.newThisPeriod ?? null,
-                emptyNote: "No registrations recorded, so new enrolments cannot be derived.",
-              },
-            ]}
-          />
-
-          <Commentary
+<Commentary
             value={data.commentary}
             onChange={(commentary) => onChange({ ...data, commentary })}
             hint="Anything a reader needs about this cohort that the register does not show."
@@ -327,7 +334,53 @@ export function AttendanceSection({
         />
       ) : (
         <>
-          <OpsFieldset
+          <SectionPanel
+  previewStatus={previewOperationsStatus}
+  items={[
+              {
+                kpi: kpis.find((k) => k.id === OPERATIONS_KPI_IDS.attendanceRate),
+                value: summary?.ratePct ?? null,
+                emptyNote: "No sessions recorded, so attendance cannot be derived.",
+              },
+              {
+                kpi: kpis.find((k) => k.id === OPERATIONS_KPI_IDS.sessionsDelivered),
+                value: summary?.sessions ?? null,
+                emptyNote: "No sessions recorded.",
+              },
+            ]}
+  preview={(items) => <OperationsWarningPreview
+            items={items}
+          />}
+  figures={<>
+<OpsFieldset title="Derived from these sessions" description="Calculated by the Operations engine.">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <OpsReadout label="Attendance rate" value={pct(summary?.ratePct ?? null)} hint="Attended / registered" />
+              <OpsReadout label="Learner-sessions attended" value={count(summary?.attended ?? null)} />
+              <OpsReadout label="Sessions delivered" value={count(summary?.sessions ?? null)} />
+              <OpsReadout label="Sanctioned absences" value={count(summary?.excusedAbsences ?? null)} />
+            </div>
+            {summary?.sessionsBelowBand != null && (
+              <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
+                {summary.sessionsBelowBand} of {summary.sessions} session(s) fell below {summary.bandFloorLabel} (
+                {summary.bandFloorPct}%).
+              </p>
+            )}
+            {summary?.sessionsOutsidePeriod != null && (
+              <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
+                {summary.sessionsOutsidePeriod} session(s) are dated before this reporting period began. They are
+                counted, but they probably belong to the previous cohort.
+              </p>
+            )}
+            {summary && summary.byCourse.length > 0 && (
+              <p className="mt-2 text-[11px] text-ink-soft/50">
+                Worst attending: {summary.byCourse.map((c) => `${c.course} ${pct(c.ratePct)}`).join(" · ")}
+              </p>
+            )}
+          </OpsFieldset>
+</>}
+/>
+
+<OpsFieldset
             title="Session register (typed)"
             description="Counts only. There is no attendance percentage input: the rate is calculated from these rows, because a typed rate and the register behind it can disagree."
           >
@@ -425,48 +478,7 @@ export function AttendanceSection({
             />
           </OpsFieldset>
 
-          <OpsFieldset title="Derived from these sessions" description="Calculated by the Operations engine.">
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <OpsReadout label="Attendance rate" value={pct(summary?.ratePct ?? null)} hint="Attended / registered" />
-              <OpsReadout label="Learner-sessions attended" value={count(summary?.attended ?? null)} />
-              <OpsReadout label="Sessions delivered" value={count(summary?.sessions ?? null)} />
-              <OpsReadout label="Sanctioned absences" value={count(summary?.excusedAbsences ?? null)} />
-            </div>
-            {summary?.sessionsBelowBand != null && (
-              <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
-                {summary.sessionsBelowBand} of {summary.sessions} session(s) fell below {summary.bandFloorLabel} (
-                {summary.bandFloorPct}%).
-              </p>
-            )}
-            {summary?.sessionsOutsidePeriod != null && (
-              <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
-                {summary.sessionsOutsidePeriod} session(s) are dated before this reporting period began. They are
-                counted, but they probably belong to the previous cohort.
-              </p>
-            )}
-            {summary && summary.byCourse.length > 0 && (
-              <p className="mt-2 text-[11px] text-ink-soft/50">
-                Worst attending: {summary.byCourse.map((c) => `${c.course} ${pct(c.ratePct)}`).join(" · ")}
-              </p>
-            )}
-          </OpsFieldset>
-
-          <OperationsWarningPreview
-            items={[
-              {
-                kpi: kpis.find((k) => k.id === OPERATIONS_KPI_IDS.attendanceRate),
-                value: summary?.ratePct ?? null,
-                emptyNote: "No sessions recorded, so attendance cannot be derived.",
-              },
-              {
-                kpi: kpis.find((k) => k.id === OPERATIONS_KPI_IDS.sessionsDelivered),
-                value: summary?.sessions ?? null,
-                emptyNote: "No sessions recorded.",
-              },
-            ]}
-          />
-
-          <Commentary
+<Commentary
             value={data.commentary}
             onChange={(commentary) => onChange({ ...data, commentary })}
             hint="Explain anything unusual about attendance, especially a low-rate session."
@@ -512,7 +524,39 @@ export function TrainingSection({
         />
       ) : (
         <>
-          <OpsFieldset
+          <SectionPanel
+  previewStatus={previewOperationsStatus}
+  items={[
+              {
+                kpi: kpis.find((k) => k.id === OPERATIONS_KPI_IDS.trainingHours),
+                value: summary?.hours ?? null,
+                emptyNote: "No delivery records, so training hours cannot be derived.",
+              },
+            ]}
+  preview={(items) => <OperationsWarningPreview
+            items={items}
+          />}
+  figures={<>
+<OpsFieldset title="Derived from these deliveries" description="Calculated by the Operations engine.">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <OpsReadout label="Contact hours delivered" value={count(summary?.hours ?? null)} />
+              <OpsReadout label="Courses delivered" value={count(summary?.courses ?? null)} />
+              <OpsReadout label="Fill rate" value={pct(summary?.fillRatePct ?? null)} hint="Started / capacity" />
+              <OpsReadout label="Learners started" value={count(summary?.learnersStarted ?? null)} />
+            </div>
+            {summary && Object.keys(summary.byDeliveryMode).length > 0 && (
+              <p className="mt-2 text-[11px] text-ink-soft/50">
+                By mode:{" "}
+                {Object.entries(summary.byDeliveryMode)
+                  .map(([mode, n]) => `${mode} ${n}`)
+                  .join(" · ")}
+              </p>
+            )}
+          </OpsFieldset>
+</>}
+/>
+
+<OpsFieldset
             title="Delivery records (typed)"
             description="One row per delivery. Hours are contact hours, not sessions: a half-day and a full day are not the same amount of training."
           >
@@ -610,34 +654,7 @@ export function TrainingSection({
             />
           </OpsFieldset>
 
-          <OpsFieldset title="Derived from these deliveries" description="Calculated by the Operations engine.">
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <OpsReadout label="Contact hours delivered" value={count(summary?.hours ?? null)} />
-              <OpsReadout label="Courses delivered" value={count(summary?.courses ?? null)} />
-              <OpsReadout label="Fill rate" value={pct(summary?.fillRatePct ?? null)} hint="Started / capacity" />
-              <OpsReadout label="Learners started" value={count(summary?.learnersStarted ?? null)} />
-            </div>
-            {summary && Object.keys(summary.byDeliveryMode).length > 0 && (
-              <p className="mt-2 text-[11px] text-ink-soft/50">
-                By mode:{" "}
-                {Object.entries(summary.byDeliveryMode)
-                  .map(([mode, n]) => `${mode} ${n}`)
-                  .join(" · ")}
-              </p>
-            )}
-          </OpsFieldset>
-
-          <OperationsWarningPreview
-            items={[
-              {
-                kpi: kpis.find((k) => k.id === OPERATIONS_KPI_IDS.trainingHours),
-                value: summary?.hours ?? null,
-                emptyNote: "No delivery records, so training hours cannot be derived.",
-              },
-            ]}
-          />
-
-          <Commentary
+<Commentary
             value={data.commentary}
             onChange={(commentary) => onChange({ ...data, commentary })}
             hint="Note any delivery that was cut short, moved online or run below capacity."
@@ -683,7 +700,31 @@ export function CompletionSection({
         />
       ) : (
         <>
-          <OpsFieldset
+          <SectionPanel
+  previewStatus={previewOperationsStatus}
+  items={[
+              {
+                kpi: kpis.find((k) => k.id === OPERATIONS_KPI_IDS.completion),
+                value: summary?.completionRatePct ?? null,
+                emptyNote: "No outcomes recorded, so completion cannot be derived.",
+              },
+            ]}
+  preview={(items) => <OperationsWarningPreview
+            items={items}
+          />}
+  figures={<>
+<OpsFieldset title="Derived from these outcomes" description="Calculated by the Operations engine.">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <OpsReadout label="Completion rate" value={pct(summary?.completionRatePct ?? null)} hint="Completed / all outcomes" />
+              <OpsReadout label="Learners completed" value={count(summary?.completed ?? null)} />
+              <OpsReadout label="Outcomes recorded" value={count(summary?.outcomesRecorded ?? null)} />
+              <OpsReadout label="Certified" value={count(summary?.certified ?? null)} />
+            </div>
+          </OpsFieldset>
+</>}
+/>
+
+<OpsFieldset
             title="Outcomes (typed)"
             description="One row per recorded outcome. Withdrawn learners appear here too: a learner who left is a real outcome of the course."
           >
@@ -782,26 +823,7 @@ export function CompletionSection({
             />
           </OpsFieldset>
 
-          <OpsFieldset title="Derived from these outcomes" description="Calculated by the Operations engine.">
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <OpsReadout label="Completion rate" value={pct(summary?.completionRatePct ?? null)} hint="Completed / all outcomes" />
-              <OpsReadout label="Learners completed" value={count(summary?.completed ?? null)} />
-              <OpsReadout label="Outcomes recorded" value={count(summary?.outcomesRecorded ?? null)} />
-              <OpsReadout label="Certified" value={count(summary?.certified ?? null)} />
-            </div>
-          </OpsFieldset>
-
-          <OperationsWarningPreview
-            items={[
-              {
-                kpi: kpis.find((k) => k.id === OPERATIONS_KPI_IDS.completion),
-                value: summary?.completionRatePct ?? null,
-                emptyNote: "No outcomes recorded, so completion cannot be derived.",
-              },
-            ]}
-          />
-
-          <Commentary
+<Commentary
             value={data.commentary}
             onChange={(commentary) => onChange({ ...data, commentary })}
             hint="Explain a low completion rate or a cohort that finished ahead of schedule."
@@ -847,7 +869,62 @@ export function DropoutsSection({
         />
       ) : (
         <>
-          <OpsFieldset
+          <SectionPanel
+  previewStatus={previewOperationsStatus}
+  items={[
+              {
+                kpi: kpis.find((k) => k.id === OPERATIONS_KPI_IDS.dropoutRate),
+                value: summary?.dropoutRatePct ?? null,
+                emptyNote: "No dropouts recorded, and no enrolment register to measure them against.",
+              },
+              {
+                kpi: kpis.find((k) => k.id === OPERATIONS_KPI_IDS.dropouts),
+                value: summary?.counted ?? null,
+                emptyNote: "No dropouts recorded.",
+              },
+            ]}
+  preview={(items) => <OperationsWarningPreview
+            items={items}
+          />}
+  figures={<>
+<OpsFieldset title="Derived from this register" description="Calculated by the Operations engine.">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <OpsReadout
+                label="Dropout rate"
+                value={pct(summary?.dropoutRatePct ?? null)}
+                hint="Counted / everyone who began"
+              />
+              <OpsReadout label="Dropouts counted" value={count(summary?.counted ?? null)} />
+              <OpsReadout label="Re-enrolled later" value={count(summary?.reEnrolled ?? null)} />
+              <OpsReadout
+                label="Mean weeks completed"
+                value={summary?.meanWeeksCompleted === null || summary?.meanWeeksCompleted === undefined
+                  ? "Not derivable yet"
+                  : `${summary.meanWeeksCompleted} weeks`}
+              />
+            </div>
+            {summary && summary.byReason.length > 0 && (
+              <p className="mt-2 text-[11px] text-ink-soft/50">
+                By reason: {summary.byReason.map((r) => `${r.reason} ${r.count}`).join(" · ")}
+              </p>
+            )}
+            {summary?.earlyDropouts != null && summary.earlyDropouts > 0 && (
+              <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
+                {summary.earlyDropouts} dropout(s) left before half the course was done. That is a programme problem,
+                not a learner one.
+              </p>
+            )}
+            {summary && summary.unmatchedDropouts.length > 0 && (
+              <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
+                Not on this submission&apos;s register: {summary.unmatchedDropouts.join(", ")}. The dropout rate is
+                measured against the register, so a learner who was never counted as enrolled weakens it.
+              </p>
+            )}
+          </OpsFieldset>
+</>}
+/>
+
+<OpsFieldset
             title="Dropout register (typed)"
             description="One row per learner who left. The reason is a configured category, because comparing reasons across terms is the only reason this register exists."
           >
@@ -960,57 +1037,7 @@ export function DropoutsSection({
             />
           </OpsFieldset>
 
-          <OpsFieldset title="Derived from this register" description="Calculated by the Operations engine.">
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <OpsReadout
-                label="Dropout rate"
-                value={pct(summary?.dropoutRatePct ?? null)}
-                hint="Counted / everyone who began"
-              />
-              <OpsReadout label="Dropouts counted" value={count(summary?.counted ?? null)} />
-              <OpsReadout label="Re-enrolled later" value={count(summary?.reEnrolled ?? null)} />
-              <OpsReadout
-                label="Mean weeks completed"
-                value={summary?.meanWeeksCompleted === null || summary?.meanWeeksCompleted === undefined
-                  ? "Not derivable yet"
-                  : `${summary.meanWeeksCompleted} weeks`}
-              />
-            </div>
-            {summary && summary.byReason.length > 0 && (
-              <p className="mt-2 text-[11px] text-ink-soft/50">
-                By reason: {summary.byReason.map((r) => `${r.reason} ${r.count}`).join(" · ")}
-              </p>
-            )}
-            {summary?.earlyDropouts != null && summary.earlyDropouts > 0 && (
-              <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
-                {summary.earlyDropouts} dropout(s) left before half the course was done. That is a programme problem,
-                not a learner one.
-              </p>
-            )}
-            {summary && summary.unmatchedDropouts.length > 0 && (
-              <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
-                Not on this submission&apos;s register: {summary.unmatchedDropouts.join(", ")}. The dropout rate is
-                measured against the register, so a learner who was never counted as enrolled weakens it.
-              </p>
-            )}
-          </OpsFieldset>
-
-          <OperationsWarningPreview
-            items={[
-              {
-                kpi: kpis.find((k) => k.id === OPERATIONS_KPI_IDS.dropoutRate),
-                value: summary?.dropoutRatePct ?? null,
-                emptyNote: "No dropouts recorded, and no enrolment register to measure them against.",
-              },
-              {
-                kpi: kpis.find((k) => k.id === OPERATIONS_KPI_IDS.dropouts),
-                value: summary?.counted ?? null,
-                emptyNote: "No dropouts recorded.",
-              },
-            ]}
-          />
-
-          <Commentary
+<Commentary
             value={data.commentary}
             onChange={(commentary) => onChange({ ...data, commentary })}
             hint="A reason that keeps recurring is worth a sentence here."
@@ -1056,7 +1083,46 @@ export function ProjectsSection({
         />
       ) : (
         <>
-          <OpsFieldset
+          <SectionPanel
+  previewStatus={previewOperationsStatus}
+  items={[
+              {
+                kpi: kpis.find((k) => k.id === OPERATIONS_KPI_IDS.activeProjects),
+                value: summary?.active ?? null,
+                emptyNote: "No projects recorded.",
+              },
+              {
+                kpi: kpis.find((k) => k.id === OPERATIONS_KPI_IDS.projectsOnSchedule),
+                value: summary?.onSchedulePct ?? null,
+                emptyNote: "No projects recorded, so on-schedule share cannot be derived.",
+              },
+            ]}
+  preview={(items) => <OperationsWarningPreview
+            items={items}
+          />}
+  figures={<>
+<OpsFieldset title="Derived from this register" description="Calculated by the Operations engine.">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <OpsReadout label="Live projects" value={count(summary?.active ?? null)} hint="Not completed" />
+              <OpsReadout
+                label="On schedule"
+                value={pct(summary?.onSchedulePct ?? null)}
+                hint="Of live projects only"
+              />
+              <OpsReadout label="At risk or delayed" value={count(summary?.atRiskOrDelayed ?? null)} />
+              <OpsReadout label="Beneficiaries" value={count(summary?.beneficiaries ?? null)} />
+            </div>
+            {summary && summary.staleReviews.length > 0 && (
+              <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
+                Status not reviewed in over {PROJECT_REVIEW_STALE_DAYS} days:{" "}
+                {summary.staleReviews.map((s) => `${s.projectName} (${s.daysSinceReview}d)`).join(", ")}.
+              </p>
+            )}
+          </OpsFieldset>
+</>}
+/>
+
+<OpsFieldset
             title="Project register (typed)"
             description="A status nobody has refreshed is not a current status, so the review date is required."
           >
@@ -1185,41 +1251,7 @@ export function ProjectsSection({
             />
           </OpsFieldset>
 
-          <OpsFieldset title="Derived from this register" description="Calculated by the Operations engine.">
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <OpsReadout label="Live projects" value={count(summary?.active ?? null)} hint="Not completed" />
-              <OpsReadout
-                label="On schedule"
-                value={pct(summary?.onSchedulePct ?? null)}
-                hint="Of live projects only"
-              />
-              <OpsReadout label="At risk or delayed" value={count(summary?.atRiskOrDelayed ?? null)} />
-              <OpsReadout label="Beneficiaries" value={count(summary?.beneficiaries ?? null)} />
-            </div>
-            {summary && summary.staleReviews.length > 0 && (
-              <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
-                Status not reviewed in over {PROJECT_REVIEW_STALE_DAYS} days:{" "}
-                {summary.staleReviews.map((s) => `${s.projectName} (${s.daysSinceReview}d)`).join(", ")}.
-              </p>
-            )}
-          </OpsFieldset>
-
-          <OperationsWarningPreview
-            items={[
-              {
-                kpi: kpis.find((k) => k.id === OPERATIONS_KPI_IDS.activeProjects),
-                value: summary?.active ?? null,
-                emptyNote: "No projects recorded.",
-              },
-              {
-                kpi: kpis.find((k) => k.id === OPERATIONS_KPI_IDS.projectsOnSchedule),
-                value: summary?.onSchedulePct ?? null,
-                emptyNote: "No projects recorded, so on-schedule share cannot be derived.",
-              },
-            ]}
-          />
-
-          <Commentary
+<Commentary
             value={data.commentary}
             onChange={(commentary) => onChange({ ...data, commentary })}
             hint="Say why a project is behind, and what would bring it back on track."
@@ -1265,7 +1297,55 @@ export function AssetsSection({
         />
       ) : (
         <>
-          <OpsFieldset
+          <SectionPanel
+  previewStatus={previewOperationsStatus}
+  items={[
+              {
+                kpi: kpis.find((k) => k.id === OPERATIONS_KPI_IDS.assetsInService),
+                value: summary?.inServiceRatePct ?? null,
+                emptyNote: "No assets recorded.",
+              },
+              {
+                kpi: kpis.find((k) => k.id === OPERATIONS_KPI_IDS.assetsIdle),
+                value: summary?.idle ?? null,
+                emptyNote: "No assets recorded, so the idle count cannot be derived.",
+              },
+            ]}
+  preview={(items) => <OperationsWarningPreview
+            items={items}
+            currencySymbol={config.currencySymbol}
+          />}
+  figures={<>
+<OpsFieldset title="Derived from this register" description="Calculated by the Operations engine.">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <OpsReadout
+                label="In service"
+                value={pct(summary?.inServiceRatePct ?? null)}
+                hint="Excludes not-yet-in-service and disposed"
+              />
+              <OpsReadout label="In use" value={count(summary?.inUse ?? null)} />
+              <OpsReadout
+                label="Idle"
+                value={count(summary?.idle ?? null)}
+                hint={
+                  summary?.idleValue === null || summary?.idleValue === undefined
+                    ? "No values recorded"
+                    : `${config.currencySymbol}${Math.round(summary.idleValue).toLocaleString("en-ZA")} of capital`
+                }
+              />
+              <OpsReadout label="Not yet in service" value={count(summary?.notYetInService ?? null)} />
+            </div>
+            {summary && summary.idle != null && summary.idle > 0 && (
+              <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
+                {summary.idle} asset(s) idle: {summary.byCategory.filter((c) => c.idle > 0).map((c) => `${c.category} ${c.idle}`).join(" · ")}.
+                Capital already spent producing nothing.
+              </p>
+            )}
+          </OpsFieldset>
+</>}
+/>
+
+<OpsFieldset
             title="Asset register (typed)"
             description="A tag is required: without one an asset cannot be located, de-duplicated or reconciled with an invoice."
           >
@@ -1389,50 +1469,7 @@ export function AssetsSection({
             />
           </OpsFieldset>
 
-          <OpsFieldset title="Derived from this register" description="Calculated by the Operations engine.">
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <OpsReadout
-                label="In service"
-                value={pct(summary?.inServiceRatePct ?? null)}
-                hint="Excludes not-yet-in-service and disposed"
-              />
-              <OpsReadout label="In use" value={count(summary?.inUse ?? null)} />
-              <OpsReadout
-                label="Idle"
-                value={count(summary?.idle ?? null)}
-                hint={
-                  summary?.idleValue === null || summary?.idleValue === undefined
-                    ? "No values recorded"
-                    : `${config.currencySymbol}${Math.round(summary.idleValue).toLocaleString("en-ZA")} of capital`
-                }
-              />
-              <OpsReadout label="Not yet in service" value={count(summary?.notYetInService ?? null)} />
-            </div>
-            {summary && summary.idle != null && summary.idle > 0 && (
-              <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
-                {summary.idle} asset(s) idle: {summary.byCategory.filter((c) => c.idle > 0).map((c) => `${c.category} ${c.idle}`).join(" · ")}.
-                Capital already spent producing nothing.
-              </p>
-            )}
-          </OpsFieldset>
-
-          <OperationsWarningPreview
-            items={[
-              {
-                kpi: kpis.find((k) => k.id === OPERATIONS_KPI_IDS.assetsInService),
-                value: summary?.inServiceRatePct ?? null,
-                emptyNote: "No assets recorded.",
-              },
-              {
-                kpi: kpis.find((k) => k.id === OPERATIONS_KPI_IDS.assetsIdle),
-                value: summary?.idle ?? null,
-                emptyNote: "No assets recorded, so the idle count cannot be derived.",
-              },
-            ]}
-            currencySymbol={config.currencySymbol}
-          />
-
-          <Commentary
+<Commentary
             value={data.commentary}
             onChange={(commentary) => onChange({ ...data, commentary })}
             hint="Explain anything idle or awaiting service, and what it is costing."

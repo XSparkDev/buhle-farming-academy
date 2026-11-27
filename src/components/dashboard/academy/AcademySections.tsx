@@ -1,3 +1,4 @@
+import { SectionPanel } from "../SectionPanel";
 import { BlockRecordTable } from "../BlockRecordTable";
 import { draftIssues } from "../blockRecordValidation";
 import { validateAcademyReport } from "../../../data/academyValidation";
@@ -134,7 +135,29 @@ export function ProgrammeSection({ report, data, onChange, kpis, config }: Secti
       what="Programme reporting"
       purpose={ACADEMY_SECTION_PURPOSE.programmes}
     >
-      <Fieldset
+      <SectionPanel
+  previewStatus={previewAcademyStatus}
+  items={[
+          {
+            kpi: kpis.find((k) => k.id === ACADEMY_KPI_IDS.accreditedProgrammes),
+            value: summary?.accreditedRatePct ?? null,
+            emptyNote: "No accreditable programmes recorded.",
+          },
+        ]}
+  preview={(items) => <Preview
+        items={items}
+      />}
+  figures={<>
+<div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Readout label="Active programmes" value={count(summary?.active)} />
+        <Readout label="Need accreditation" value={count(summary?.accreditable)} />
+        <Readout label="Currently accredited" value={count(summary?.accredited)} />
+        <Readout label="Accredited rate" value={pct(summary?.accreditedRatePct)} />
+      </div>
+</>}
+/>
+
+<Fieldset
         title="Programme register (typed)"
         description="One row per programme. Accreditation is judged on the expiry date as well as the status, so a lapsed accreditation is caught even if nobody updated the status."
       >
@@ -233,36 +256,20 @@ export function ProgrammeSection({ report, data, onChange, kpis, config }: Secti
         />
       </Fieldset>
 
-      <Commentary value={data.commentary} onChange={(v) => onChange({ ...data, commentary: v })} />
-
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Readout label="Active programmes" value={count(summary?.active)} />
-        <Readout label="Need accreditation" value={count(summary?.accreditable)} />
-        <Readout label="Currently accredited" value={count(summary?.accredited)} />
-        <Readout label="Accredited rate" value={pct(summary?.accreditedRatePct)} />
-      </div>
-
-      {summary && summary.lapsed.length > 0 && (
+{summary && summary.lapsed.length > 0 && (
         <NoDataNote
           what="Lapsed accreditation"
           reason={`${summary.lapsed.map((l) => `${l.name} (expired ${l.expiry})`).join(", ")} - marked Accredited but past expiry, so not counted as accredited.`}
         />
       )}
-      {summary && summary.expiringSoon.length > 0 && (
+
+{summary && summary.expiringSoon.length > 0 && (
         <p className="rounded-xl bg-butter/20 px-3 py-2 text-[11px] text-ink-soft/70">
           Expiring within 90 days: {summary.expiringSoon.map((l) => `${l.name} (${l.expiry})`).join(", ")}.
         </p>
       )}
 
-      <Preview
-        items={[
-          {
-            kpi: kpis.find((k) => k.id === ACADEMY_KPI_IDS.accreditedProgrammes),
-            value: summary?.accreditedRatePct ?? null,
-            emptyNote: "No accreditable programmes recorded.",
-          },
-        ]}
-      />
+<Commentary value={data.commentary} onChange={(v) => onChange({ ...data, commentary: v })} />
     </SectionShell>
   );
 }
@@ -283,7 +290,39 @@ export function IntakeSection({ report, data, onChange, kpis, config }: SectionP
       what="Intake reporting"
       purpose={ACADEMY_SECTION_PURPOSE.intakes}
     >
-      <Fieldset
+      <SectionPanel
+  previewStatus={previewAcademyStatus}
+  items={[
+          {
+            kpi: kpis.find((k) => k.id === ACADEMY_KPI_IDS.applicationAcceptance),
+            value: summary?.acceptanceRatePct ?? null,
+            emptyNote: "Applications not recorded.",
+          },
+          {
+            kpi: kpis.find((k) => k.id === ACADEMY_KPI_IDS.intakeFillRate),
+            value: summary?.fillRatePct ?? null,
+            emptyNote: "Capacity or registrations not recorded.",
+          },
+        ]}
+  preview={(items) => <Preview
+        items={items}
+      />}
+  figures={<>
+<div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Readout label="Applications" value={count(summary?.applications)} />
+        <Readout label="Accepted" value={count(summary?.accepted)} />
+        <Readout label="Registered" value={count(summary?.registered)} />
+        <Readout label="Accepted, not registered" value={count(summary?.noShows)} />
+      </div>
+<div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Readout label="Places offered" value={count(summary?.capacity)} />
+        <Readout label="Acceptance rate" value={pct(summary?.acceptanceRatePct)} />
+        <Readout label="Fill rate" value={pct(summary?.fillRatePct)} hint="Registered of places offered" />
+      </div>
+</>}
+/>
+
+<Fieldset
         title="Intake register (typed)"
         description="One row per programme intake. Applications, acceptances and registrations are separate counts, so an accepted applicant who never arrived is visible rather than hidden in a percentage."
       >
@@ -395,34 +434,7 @@ export function IntakeSection({ report, data, onChange, kpis, config }: SectionP
         />
       </Fieldset>
 
-      <Commentary value={data.commentary} onChange={(v) => onChange({ ...data, commentary: v })} />
-
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Readout label="Applications" value={count(summary?.applications)} />
-        <Readout label="Accepted" value={count(summary?.accepted)} />
-        <Readout label="Registered" value={count(summary?.registered)} />
-        <Readout label="Accepted, not registered" value={count(summary?.noShows)} />
-      </div>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Readout label="Places offered" value={count(summary?.capacity)} />
-        <Readout label="Acceptance rate" value={pct(summary?.acceptanceRatePct)} />
-        <Readout label="Fill rate" value={pct(summary?.fillRatePct)} hint="Registered of places offered" />
-      </div>
-
-      <Preview
-        items={[
-          {
-            kpi: kpis.find((k) => k.id === ACADEMY_KPI_IDS.applicationAcceptance),
-            value: summary?.acceptanceRatePct ?? null,
-            emptyNote: "Applications not recorded.",
-          },
-          {
-            kpi: kpis.find((k) => k.id === ACADEMY_KPI_IDS.intakeFillRate),
-            value: summary?.fillRatePct ?? null,
-            emptyNote: "Capacity or registrations not recorded.",
-          },
-        ]}
-      />
+<Commentary value={data.commentary} onChange={(v) => onChange({ ...data, commentary: v })} />
     </SectionShell>
   );
 }
@@ -442,7 +454,40 @@ export function AssessmentSection({ report, data, onChange, kpis, config }: Sect
       what="Assessment reporting"
       purpose={ACADEMY_SECTION_PURPOSE.assessments}
     >
-      <Fieldset
+      <SectionPanel
+  previewStatus={previewAcademyStatus}
+  items={[
+          {
+            kpi: kpis.find((k) => k.id === ACADEMY_KPI_IDS.competencyRate),
+            value: summary?.competencyRatePct ?? null,
+            emptyNote: "No assessed results recorded.",
+          },
+          {
+            kpi: kpis.find((k) => k.id === ACADEMY_KPI_IDS.moderationCoverage),
+            value: summary?.moderationCoveragePct ?? null,
+            emptyNote: "No assessed results recorded.",
+          },
+        ]}
+  preview={(items) => <Preview
+        items={items}
+      />}
+  figures={<>
+<div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Readout label="Assessed" value={count(summary?.assessed)} hint="Excludes absentees" />
+        <Readout label="Competent" value={count(summary?.competent)} />
+        <Readout label="Not yet competent" value={count(summary?.notYetCompetent)} />
+        <Readout label="Absent" value={count(summary?.absent)} />
+      </div>
+<div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Readout label="Competency rate" value={pct(summary?.competencyRatePct)} />
+        <Readout label="Moderated" value={count(summary?.moderated)} />
+        <Readout label="Moderation coverage" value={pct(summary?.moderationCoveragePct)} />
+        <Readout label="Re-assessments" value={count(summary?.reassessments)} />
+      </div>
+</>}
+/>
+
+<Fieldset
         title="Assessment register (typed)"
         description="One row per learner per module. Absent is its own result: a learner who did not sit the assessment is excluded from the competency rate rather than counted as not competent."
       >
@@ -532,35 +577,7 @@ export function AssessmentSection({ report, data, onChange, kpis, config }: Sect
         />
       </Fieldset>
 
-      <Commentary value={data.commentary} onChange={(v) => onChange({ ...data, commentary: v })} />
-
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Readout label="Assessed" value={count(summary?.assessed)} hint="Excludes absentees" />
-        <Readout label="Competent" value={count(summary?.competent)} />
-        <Readout label="Not yet competent" value={count(summary?.notYetCompetent)} />
-        <Readout label="Absent" value={count(summary?.absent)} />
-      </div>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Readout label="Competency rate" value={pct(summary?.competencyRatePct)} />
-        <Readout label="Moderated" value={count(summary?.moderated)} />
-        <Readout label="Moderation coverage" value={pct(summary?.moderationCoveragePct)} />
-        <Readout label="Re-assessments" value={count(summary?.reassessments)} />
-      </div>
-
-      <Preview
-        items={[
-          {
-            kpi: kpis.find((k) => k.id === ACADEMY_KPI_IDS.competencyRate),
-            value: summary?.competencyRatePct ?? null,
-            emptyNote: "No assessed results recorded.",
-          },
-          {
-            kpi: kpis.find((k) => k.id === ACADEMY_KPI_IDS.moderationCoverage),
-            value: summary?.moderationCoveragePct ?? null,
-            emptyNote: "No assessed results recorded.",
-          },
-        ]}
-      />
+<Commentary value={data.commentary} onChange={(v) => onChange({ ...data, commentary: v })} />
     </SectionShell>
   );
 }
@@ -580,7 +597,38 @@ export function CertificationSection({ report, data, onChange, kpis, config }: S
       what="Certification reporting"
       purpose={ACADEMY_SECTION_PURPOSE.certification}
     >
-      <Fieldset
+      <SectionPanel
+  previewStatus={previewAcademyStatus}
+  items={[
+          {
+            kpi: kpis.find((k) => k.id === ACADEMY_KPI_IDS.certificationRate),
+            value: summary?.certificationRatePct ?? null,
+            emptyNote: "No certification statuses recorded.",
+          },
+          {
+            kpi: kpis.find((k) => k.id === ACADEMY_KPI_IDS.graduates),
+            value: summary ? summary.graduated : null,
+            emptyNote: "No completers recorded.",
+          },
+        ]}
+  preview={(items) => <Preview
+        items={items}
+      />}
+  figures={<>
+<div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Readout label="Completers" value={count(summary?.completers)} />
+        <Readout label="Certified" value={count(summary?.certified)} />
+        <Readout label="Awaiting SETA" value={count(summary?.awaitingSeta)} />
+        <Readout label="Withheld" value={count(summary?.withheld)} />
+      </div>
+<div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Readout label="Certification rate" value={pct(summary?.certificationRatePct)} />
+        <Readout label="Graduates" value={count(summary?.graduated)} hint="Feeds the Alumni tracer study" />
+      </div>
+</>}
+/>
+
+<Fieldset
         title="Certification register (typed)"
         description="One row per learner who completed a programme. Certificates are issued by the SETA, so Eligible, Submitted and Certified are kept apart: the wait between them is what this register exists to show. Graduates join the Alumni population."
       >
@@ -680,33 +728,7 @@ export function CertificationSection({ report, data, onChange, kpis, config }: S
         />
       </Fieldset>
 
-      <Commentary value={data.commentary} onChange={(v) => onChange({ ...data, commentary: v })} />
-
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Readout label="Completers" value={count(summary?.completers)} />
-        <Readout label="Certified" value={count(summary?.certified)} />
-        <Readout label="Awaiting SETA" value={count(summary?.awaitingSeta)} />
-        <Readout label="Withheld" value={count(summary?.withheld)} />
-      </div>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Readout label="Certification rate" value={pct(summary?.certificationRatePct)} />
-        <Readout label="Graduates" value={count(summary?.graduated)} hint="Feeds the Alumni tracer study" />
-      </div>
-
-      <Preview
-        items={[
-          {
-            kpi: kpis.find((k) => k.id === ACADEMY_KPI_IDS.certificationRate),
-            value: summary?.certificationRatePct ?? null,
-            emptyNote: "No certification statuses recorded.",
-          },
-          {
-            kpi: kpis.find((k) => k.id === ACADEMY_KPI_IDS.graduates),
-            value: summary ? summary.graduated : null,
-            emptyNote: "No completers recorded.",
-          },
-        ]}
-      />
+<Commentary value={data.commentary} onChange={(v) => onChange({ ...data, commentary: v })} />
     </SectionShell>
   );
 }

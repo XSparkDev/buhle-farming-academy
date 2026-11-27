@@ -1,4 +1,6 @@
 import type { Kpi } from "../../../types";
+import { RegisterCsvBar } from "../../common/RegisterCsvBar";
+import { trainingCsvSpec, skillsGapCsvSpec } from "../../../data/hrCsv";
 import {
   DEPARTMENT_OPTIONS,
   HrEmptyRow,
@@ -109,6 +111,13 @@ export function HrSkillsSection({
         addLabel="Add programme"
         onAdd={addProgramme}
       >
+        <RegisterCsvBar
+          spec={trainingCsvSpec()}
+          records={data.programmes}
+          onImport={(imported, mode) =>
+            onChange({ ...data, programmes: mode === "replace" ? imported : [...data.programmes, ...imported] })
+          }
+        />
         {data.programmes.length === 0 ? (
           <HrEmptyRow text="No training programmes recorded this period." />
         ) : (
@@ -156,6 +165,13 @@ export function HrSkillsSection({
       )}
 
       <HrRecordList title="Skills gaps" addLabel="Add gap" onAdd={addGap}>
+        <RegisterCsvBar
+          spec={skillsGapCsvSpec()}
+          records={data.gaps}
+          onImport={(imported, mode) =>
+            onChange({ ...data, gaps: mode === "replace" ? imported : [...data.gaps, ...imported] })
+          }
+        />
         {data.gaps.length === 0 ? (
           <HrEmptyRow text="No skills gaps recorded this period." />
         ) : (

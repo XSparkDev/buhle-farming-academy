@@ -1,4 +1,6 @@
 import type { Kpi } from "../../../types";
+import { RegisterCsvBar } from "../../common/RegisterCsvBar";
+import { vacancyCsvSpec } from "../../../data/hrCsv";
 import {
   DEPARTMENT_OPTIONS,
   HrEmptyRow,
@@ -96,6 +98,13 @@ export function HrVacancySection({
         addLabel="Add vacancy"
         onAdd={addVacancy}
       >
+        <RegisterCsvBar
+          spec={vacancyCsvSpec()}
+          records={data.vacancies}
+          onImport={(imported, mode) =>
+            onChange({ ...data, vacancies: mode === "replace" ? imported : [...data.vacancies, ...imported] })
+          }
+        />
         {data.vacancies.length === 0 ? (
           <HrEmptyRow text="No vacancies recorded. Add one, or mark vacancies Not Applicable if none are open." />
         ) : (

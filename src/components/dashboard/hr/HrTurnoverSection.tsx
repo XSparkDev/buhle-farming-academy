@@ -1,4 +1,6 @@
 import type { Kpi } from "../../../types";
+import { RegisterCsvBar } from "../../common/RegisterCsvBar";
+import { newHireCsvSpec, exitCsvSpec } from "../../../data/hrCsv";
 import {
   DEPARTMENT_OPTIONS,
   HrEmptyRow,
@@ -92,6 +94,13 @@ export function HrTurnoverSection({
       </HrFieldset>
 
       <HrRecordList title="New employees" addLabel="Add new employee" onAdd={addHire}>
+        <RegisterCsvBar
+          spec={newHireCsvSpec()}
+          records={data.newHires}
+          onImport={(imported, mode) =>
+            onChange({ ...data, newHires: mode === "replace" ? imported : [...data.newHires, ...imported] })
+          }
+        />
         {data.newHires.length === 0 ? (
           <HrEmptyRow text="No new employees recorded this period." />
         ) : (
@@ -111,6 +120,13 @@ export function HrTurnoverSection({
       </HrRecordList>
 
       <HrRecordList title="Employee exits" addLabel="Add exit" onAdd={addExit}>
+        <RegisterCsvBar
+          spec={exitCsvSpec()}
+          records={data.exits}
+          onImport={(imported, mode) =>
+            onChange({ ...data, exits: mode === "replace" ? imported : [...data.exits, ...imported] })
+          }
+        />
         {data.exits.length === 0 ? (
           <HrEmptyRow text="No exits recorded this period." />
         ) : (

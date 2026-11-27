@@ -171,6 +171,9 @@ export const EXIT_REASONS = [
 export type ExitReason = (typeof EXIT_REASONS)[number];
 
 export interface NewHire {
+  /** Set when the row is first created, typed or imported. */
+  id?: string;
+  createdAt?: string;
   employeeCode: string;
   department: Department;
   position: string;
@@ -179,6 +182,9 @@ export interface NewHire {
 }
 
 export interface ExitRecord {
+  /** Set when the row is first created, typed or imported. */
+  id?: string;
+  createdAt?: string;
   employeeCode: string;
   department: Department;
   position: string;
@@ -203,6 +209,8 @@ export interface HrTurnoverData {
 export type TrainingStatus = "Planned" | "In Progress" | "Completed" | "Cancelled";
 
 export interface TrainingProgramme {
+  /** ISO timestamp set when the row is first created. */
+  createdAt?: string;
   id: string;
   programme: string;
   provider: string;
@@ -216,6 +224,8 @@ export interface TrainingProgramme {
 export type SkillPriority = "Low" | "Medium" | "High" | "Critical";
 
 export interface SkillsGap {
+  /** ISO timestamp set when the row is first created. */
+  createdAt?: string;
   id: string;
   department: Department;
   role: string;
@@ -249,6 +259,8 @@ export type VacancyPriority = "Low" | "Medium" | "High" | "Critical";
  * Time to Fill is a date subtraction rather than a typed number (Section 15).
  */
 export interface Vacancy {
+  /** ISO timestamp set when the row is first created. */
+  createdAt?: string;
   id: string;
   vacancyId: string;
   position: string;

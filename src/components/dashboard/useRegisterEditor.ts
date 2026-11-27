@@ -26,14 +26,18 @@ function unchanged<T extends { id: string }>(edit: RecordEditState<T>): boolean 
   return !edit.isNew && strip(edit.draft) === strip(edit.original);
 }
 
-function revealBlock(id: string, block: ScrollLogicalPosition = "center") {
+function revealBlock(id: string) {
   if (typeof document === "undefined") return;
   const blocks = Array.from(document.querySelectorAll<HTMLElement>("[data-record-id]"));
   const node = blocks.find((element) => element.dataset.recordId === id);
   // jsdom has no scrollIntoView; the guard keeps the behaviour testable.
-  if (node && typeof node.scrollIntoView === "function") {
-    node.scrollIntoView({ block, behavior: "smooth" });
-  }
+  if (!node || typeof node.scrollIntoView !== "function") return;
+  const room = node.closest<HTMLElement>(".overflow-y-auto")?.clientHeight || window.innerHeight;
+  // A block that fits is centred. A taller one cannot be, without hiding its
+  // first fields, so it starts a little way down the window instead.
+  const fits = node.offsetHeight <= room * 0.8;
+  node.style.scrollMarginTop = fits ? "" : `${Math.round(room * 0.2)}px`;
+  node.scrollIntoView({ block: fits ? "center" : "start", behavior: "smooth" });
 }
 
 /**
@@ -73,10 +77,10 @@ export function useRegisterEditor<T extends { id: string }>({
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const [newId, setNewId] = useState<string | null>(null);
 
-  // Runs after the new block has rendered, so the whole form comes into view
-  // without the user having to scroll to it.
+  // Runs after the new block has rendered, so the form comes into view without
+  // the user having to scroll to it.
   useEffect(() => {
-    if (newId) revealBlock(newId, "start");
+    if (newId) revealBlock(newId);
   }, [newId]);
 
   useEffect(() => {

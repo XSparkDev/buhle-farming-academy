@@ -99,7 +99,7 @@ export function RecordBlock<T extends { id: string }>({
   return (
     <article
       data-record-id={row.id}
-      className={`scroll-mt-4 overflow-hidden rounded-2xl border bg-white transition-shadow ${
+      className={`overflow-hidden rounded-2xl border bg-white transition-shadow ${
         highlight ? "border-butter-dark ring-2 ring-butter-dark/40" : "border-ink/10"
       }`}
     >

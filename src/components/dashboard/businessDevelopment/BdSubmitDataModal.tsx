@@ -462,7 +462,7 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ink/10 pt-4">
+          <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-2 border-t border-ink/10 bg-white/95 py-3 backdrop-blur">
             <button
               type="button"
               onClick={handleSaveDraft}

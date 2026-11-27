@@ -1,3 +1,4 @@
+import { FilteredTable } from "../components/dashboard/FilteredTable";
 import type { ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useDataStore } from "../data/DataStoreContext";
@@ -132,7 +133,9 @@ export function Reports() {
                 <Empty what="cycles" />
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[48rem] text-left text-sm">
+                  <FilteredTable rows={cycles} searchLabel="Search department or dataset" textOf={(c) => `${departmentDisplayName(c.department)} ${c.dataset} ${c.reportingPeriod}`} statusOf={(c) => getEffectiveStatus(c)} ownerOf={(c) => c.submittedBy ?? ""} dateOf={(c) => c.dueDate}>
+{(visible) => (
+<table className="w-full min-w-[48rem] text-left text-sm">
                     <thead className="border-b border-ink/10 text-xs uppercase text-ink-soft/40">
                       <tr>
                         <th className="py-2 font-medium">Department</th>
@@ -144,7 +147,7 @@ export function Reports() {
                       </tr>
                     </thead>
                     <tbody>
-                      {cycles.map((c) => (
+                      {visible.map((c) => (
                         <tr key={c.cycleId} className="border-b border-ink/5 last:border-0">
                           <td className="py-2 pr-3 text-ink-soft/80">{departmentDisplayName(c.department)}</td>
                           <td className="py-2 pr-3 text-ink-soft/60">{c.dataset}</td>
@@ -161,6 +164,8 @@ export function Reports() {
                       ))}
                     </tbody>
                   </table>
+)}
+</FilteredTable>
                 </div>
               )}
             </Panel>
@@ -255,7 +260,9 @@ export function Reports() {
                 <Empty what="project reports" />
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[52rem] text-left text-sm">
+                  <FilteredTable rows={reportRows} searchLabel="Search project or client" textOf={(r) => `${r.project} ${r.client}`} statusOf={(r) => r.status} dateOf={(r) => r.dueDate}>
+{(visible) => (
+<table className="w-full min-w-[52rem] text-left text-sm">
                     <thead className="border-b border-ink/10 text-xs uppercase text-ink-soft/40">
                       <tr>
                         <th className="py-2 font-medium">Project</th>
@@ -267,7 +274,7 @@ export function Reports() {
                       </tr>
                     </thead>
                     <tbody>
-                      {reportRows.map((r, index) => (
+                      {visible.map((r, index) => (
                         <tr key={`${r.project}-${r.dueDate}-${index}`} className="border-b border-ink/5 last:border-0">
                           <td className="py-2 pr-3 font-medium text-ink">{r.project}</td>
                           <td className="py-2 pr-3 text-ink-soft/60">{r.client}</td>
@@ -291,6 +298,8 @@ export function Reports() {
                       ))}
                     </tbody>
                   </table>
+)}
+</FilteredTable>
                 </div>
               )}
             </Panel>
@@ -310,7 +319,9 @@ export function Reports() {
                 <Empty what="KPIs" />
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[52rem] text-left text-sm">
+                  <FilteredTable rows={kpis} searchLabel="Search KPI or department" textOf={(k) => `${k.name} ${departmentDisplayName(k.department)}`} statusOf={(k) => statusLabel[getStatus(k)]} ownerOf={(k) => k.owner}>
+{(visible) => (
+<table className="w-full min-w-[52rem] text-left text-sm">
                     <thead className="border-b border-ink/10 text-xs uppercase text-ink-soft/40">
                       <tr>
                         <th className="py-2 font-medium">KPI</th>
@@ -321,7 +332,7 @@ export function Reports() {
                       </tr>
                     </thead>
                     <tbody>
-                      {kpis.map((k) => (
+                      {visible.map((k) => (
                         <tr key={k.id} className="border-b border-ink/5 last:border-0">
                           <td className="py-2 pr-3 font-medium text-ink">{k.name}</td>
                           <td className="py-2 pr-3 text-ink-soft/60">{departmentDisplayName(k.department)}</td>
@@ -332,6 +343,8 @@ export function Reports() {
                       ))}
                     </tbody>
                   </table>
+)}
+</FilteredTable>
                 </div>
               )}
             </Panel>

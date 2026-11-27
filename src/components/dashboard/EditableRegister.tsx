@@ -1,8 +1,9 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { ConfirmRemoveButton } from "./ConfirmDialog";
 import { RecordBlock, type SummaryColumn } from "./RecordBlock";
 import { RegisterFilterBar } from "./RegisterFilterBar";
-import { RegisterGuardNote, useRegisterEditor, type RecordEditState } from "./useRegisterEditor";
+import { RegisterGuardNote, useRegisterEditor } from "./useRegisterEditor";
+import { useRegisterDraft } from "./registerDraftStore";
 import { useRegisterFilter } from "./useRegisterFilter";
 
 /**
@@ -62,7 +63,7 @@ export function EditableRegister<T extends { id: string; createdAt?: string; upd
   dateKey?: string;
   extraFields?: readonly { key: string; label: string; options: readonly string[] }[];
 }) {
-  const [edit, setEdit] = useState<RecordEditState<T> | null>(null);
+  const [edit, setEdit] = useRegisterDraft<T>(title);
   const filter = useRegisterFilter(rows, {
     searchKeys,
     statusKey,
@@ -79,7 +80,7 @@ export function EditableRegister<T extends { id: string; createdAt?: string; upd
   });
 
   return (
-    <div className={embedded ? "" : "rounded-2xl border border-ink/10 bg-white/50 p-4"}>
+    <div className={embedded ? "" : "rounded-2xl border border-ink/10 bg-white/50 p-5 sm:p-6"}>
       <div className={`mb-3 flex flex-wrap items-start gap-3 ${embedded ? "justify-end" : "justify-between"}`}>
         <div className={embedded ? "sr-only" : ""}>
           <span className="text-xs font-semibold uppercase tracking-wide text-ink-soft/50">{title}</span>

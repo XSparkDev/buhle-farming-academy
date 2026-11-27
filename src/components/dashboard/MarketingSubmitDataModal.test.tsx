@@ -191,7 +191,9 @@ describe("Marketing submission modal", () => {
     expect((await screen.findAllByText(/No outcome has been recorded for any of the 1 enquiries/i)).length).toBeGreaterThan(
       0
     );
-    expect((await screen.findAllByText(/Not derivable yet/)).length).toBeGreaterThan(0);
+    // The unrecorded rate reads "-", with the reason on hover.
+    expect((await screen.findAllByTitle(/Not derivable yet/)).length).toBeGreaterThan(0);
+    expect(screen.queryByText("0.0%")).toBeNull();
   });
 
   it("calculates the conversion rate from the enquiry outcomes on submission", async () => {

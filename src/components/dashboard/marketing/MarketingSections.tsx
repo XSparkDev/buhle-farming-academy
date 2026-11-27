@@ -1,3 +1,4 @@
+import { panelValue } from "../panelContext";
 import { SectionPanel } from "../SectionPanel";
 import { useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import {
@@ -383,7 +384,7 @@ export function EnquirySection({
             <Readout label="Unverifiable contacts" value={count(summary?.unverifiable)} />
             <Readout label="Reportable rate" value={pct(summary?.reportableConversionRatePct)} />
           </div>
-<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+<div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2">
             <Readout
               label="Average days to first contact"
               value={
@@ -592,8 +593,8 @@ export function CampaignSection({
     { key: "channel", label: "Channel", render: (row) => row.channel || "-" },
     { key: "status", label: "Status", render: (row) => row.status || "-" },
     { key: "startDate", label: "Start", render: (row) => row.startDate || "-" },
-    { key: "reach", label: "Reach", render: (row) => count(row.reach) },
-    { key: "spend", label: "Spend", render: (row) => money(row.spend, config.currencySymbol) },
+    { key: "reach", label: "Reach", render: (row) => panelValue(count(row.reach)).text },
+    { key: "spend", label: "Spend", render: (row) => panelValue(money(row.spend, config.currencySymbol)).text },
   ];
 
   // One view of the same records by channel: the donut counts campaigns, the
@@ -686,7 +687,7 @@ export function CampaignSection({
             />
           </div>
 <Fieldset title="Performance" description="Engagement recorded for each campaign, regardless of channel.">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2">
               <Readout label="Total engagement" value={count((summary?.totalLikes ?? 0) + (summary?.totalComments ?? 0) + (summary?.totalShares ?? 0))} />
             </div>
           </Fieldset>
@@ -830,15 +831,15 @@ export function CampaignSection({
                           <ReadOnlyField label="Channel" value={source.channel || "-"} />
                           <ReadOnlyField label="Start date" value={source.startDate || "-"} />
                           <ReadOnlyField label="End date" value={source.endDate || "-"} />
-                          <ReadOnlyField label="Budget" value={money(source.budget, config.currencySymbol)} />
-                          <ReadOnlyField label="Spend" value={money(source.spend, config.currencySymbol)} />
-                          <ReadOnlyField label="Reach" value={count(source.reach)} />
-                          <ReadOnlyField label="Reach target" value={count(source.reachTarget)} />
-                          <ReadOnlyField label="Impressions" value={count(source.impressions)} />
-                          <ReadOnlyField label="Clicks" value={count(source.clicks)} />
-                          <ReadOnlyField label="Likes" value={count(source.likes)} />
-                          <ReadOnlyField label="Comments" value={count(source.comments)} />
-                          <ReadOnlyField label="Shares" value={count(source.shares)} />
+                          <ReadOnlyField label="Budget" value={panelValue(money(source.budget, config.currencySymbol)).text} />
+                          <ReadOnlyField label="Spend" value={panelValue(money(source.spend, config.currencySymbol)).text} />
+                          <ReadOnlyField label="Reach" value={panelValue(count(source.reach)).text} />
+                          <ReadOnlyField label="Reach target" value={panelValue(count(source.reachTarget)).text} />
+                          <ReadOnlyField label="Impressions" value={panelValue(count(source.impressions)).text} />
+                          <ReadOnlyField label="Clicks" value={panelValue(count(source.clicks)).text} />
+                          <ReadOnlyField label="Likes" value={panelValue(count(source.likes)).text} />
+                          <ReadOnlyField label="Comments" value={panelValue(count(source.comments)).text} />
+                          <ReadOnlyField label="Shares" value={panelValue(count(source.shares)).text} />
                         </>
                       }
                       actions={
@@ -849,7 +850,7 @@ export function CampaignSection({
                         />
                       }
                     >
-                      <div className="sm:col-span-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      <div className="sm:col-span-3 grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-3">
                         {row.reachTarget !== null && row.reachTarget !== undefined ? (
                           <ProgressBar label="Reach vs target" value={row.reach ?? 0} target={row.reachTarget} />
                         ) : (
@@ -875,7 +876,7 @@ export function CampaignSection({
           </Fieldset>
 
 <Fieldset title="Campaign mix" description="Counted from the campaign register. No figure here is typed.">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2">
               <div>
                 <p className="mb-2 text-xs font-semibold text-ink">Campaigns by channel group</p>
                 <DonutChart slices={channelSlices} title="Campaigns by channel group" />
@@ -940,10 +941,10 @@ export function LeadSection({
   const summaryColumns: SummaryColumn<LeadSourceRecord>[] = [
     { key: "source", label: "Source", render: (row) => row.source || "-" },
     { key: "period", label: "Period", render: (row) => row.period || "-" },
-    { key: "generated", label: "Generated", render: (row) => count(row.leadsGenerated) },
-    { key: "qualified", label: "Qualified", render: (row) => count(row.leadsQualified) },
-    { key: "converted", label: "Converted", render: (row) => count(row.leadsConverted) },
-    { key: "spend", label: "Spend", render: (row) => money(row.spend, config.currencySymbol) },
+    { key: "generated", label: "Generated", render: (row) => panelValue(count(row.leadsGenerated)).text },
+    { key: "qualified", label: "Qualified", render: (row) => panelValue(count(row.leadsQualified)).text },
+    { key: "converted", label: "Converted", render: (row) => panelValue(count(row.leadsConverted)).text },
+    { key: "spend", label: "Spend", render: (row) => panelValue(money(row.spend, config.currencySymbol)).text },
   ];
 
   return (
@@ -1084,10 +1085,10 @@ export function LeadSection({
                       readOnly={
                         <>
                           <ReadOnlyField label="Period" value={row.period || "-"} />
-                          <ReadOnlyField label="Leads generated" value={count(row.leadsGenerated)} />
-                          <ReadOnlyField label="Leads qualified" value={count(row.leadsQualified)} />
-                          <ReadOnlyField label="Leads converted" value={count(row.leadsConverted)} />
-                          <ReadOnlyField label="Spend" value={money(row.spend, config.currencySymbol)} />
+                          <ReadOnlyField label="Leads generated" value={panelValue(count(row.leadsGenerated)).text} />
+                          <ReadOnlyField label="Leads qualified" value={panelValue(count(row.leadsQualified)).text} />
+                          <ReadOnlyField label="Leads converted" value={panelValue(count(row.leadsConverted)).text} />
+                          <ReadOnlyField label="Spend" value={panelValue(money(row.spend, config.currencySymbol)).text} />
                           <ReadOnlyField label="Notes" value={row.notes || "-"} />
                         </>
                       }
@@ -1178,7 +1179,7 @@ export function PartnershipSection({
     },
     { key: "type", label: "Type", render: (row) => row.type || "-" },
     { key: "startDate", label: "Started", render: (row) => row.startDate || "-" },
-    { key: "value", label: "Value", render: (row) => money(row.value, config.currencySymbol) },
+    { key: "value", label: "Value", render: (row) => panelValue(money(row.value, config.currencySymbol)).text },
     { key: "contribution", label: "Contribution", render: (row) => row.contribution || "-" },
   ];
 
@@ -1304,7 +1305,7 @@ export function PartnershipSection({
                           <ReadOnlyField label="Start date" value={row.startDate || "-"} />
                           <ReadOnlyField label="End date" value={row.endDate || "-"} />
                           <ReadOnlyField label="Contribution" value={row.contribution || "-"} />
-                          <ReadOnlyField label="Value" value={money(row.value, config.currencySymbol)} />
+                          <ReadOnlyField label="Value" value={panelValue(money(row.value, config.currencySymbol)).text} />
                           <ReadOnlyField label="Contact person" value={row.contactPerson || "-"} />
                           <ReadOnlyField label="Notes" value={row.notes || "-"} />
                         </>
@@ -1495,10 +1496,10 @@ export function WebsiteSection({
                     {data.records.map((row) => (
                       <tr key={row.id} className="border-t border-ink/5 text-xs text-ink-soft/75">
                         <td className="px-4 py-3 font-semibold text-ink">{row.period || "-"}</td>
-                        <td className="px-4 py-3">{count(row.sessions)}</td>
-                        <td className="px-4 py-3">{count(row.uniqueVisitors)}</td>
-                        <td className="px-4 py-3">{count(row.enquiriesFromSite)}</td>
-                        <td className="px-4 py-3">{count(row.conversions)}</td>
+                        <td className="px-4 py-3">{panelValue(count(row.sessions)).text}</td>
+                        <td className="px-4 py-3">{panelValue(count(row.uniqueVisitors)).text}</td>
+                        <td className="px-4 py-3">{panelValue(count(row.enquiriesFromSite)).text}</td>
+                        <td className="px-4 py-3">{panelValue(count(row.conversions)).text}</td>
                         <td className="px-4 py-3">{row.topLandingPage || "-"}</td>
                       </tr>
                     ))}

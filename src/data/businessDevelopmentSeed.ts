@@ -256,7 +256,7 @@ export const BD_SUBMISSION_KPIS: Kpi[] = [
     history: hist([4, 5, 5, 6, 6, 7]),
     insight:
       "Projects that have not reached Project close-out. Derived from the project register, so a project nobody has closed is still counted.",
-    sourceSystem: "BD submission - opportunity register",
+    sourceSystem: "BD submission - Active Project register",
   },
   {
     ...base,
@@ -271,7 +271,7 @@ export const BD_SUBMISSION_KPIS: Kpi[] = [
     history: hist([2100000, 2450000, 2600000, 2900000, 3150000, 3800000]),
     insight:
       "Sum of the project value of every project not yet at Project close-out. It says what the active portfolio is worth if everything in it proceeds.",
-    sourceSystem: "BD submission - opportunity register",
+    sourceSystem: "BD submission - Active Project register",
   },
   {
     ...base,
@@ -422,7 +422,7 @@ export const BD_SUBMISSION_KPIS: Kpi[] = [
     history: hist([4, 3, 3, 2, 2, 1]),
     insight:
       "Active projects with fewer than the configured minimum contacts in the last 90 days. Lower is better: a project nobody has contacted is a project nobody is working.",
-    sourceSystem: "BD submission - opportunity register",
+    sourceSystem: "BD submission - Active Project register",
   },
 ];
 

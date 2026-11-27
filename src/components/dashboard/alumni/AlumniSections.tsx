@@ -200,7 +200,7 @@ export function CohortBlockSection({
 
       <SectionPanel
         figures={
-  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+  <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-3">
         <Readout
           label="Response rate"
           value={
@@ -243,7 +243,7 @@ export function CohortBlockSection({
       </div>
 
       <Fieldset title="Who was in this cohort">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2">
           <NumberField
             label="Graduates in cohort"
             value={cohort.graduatesInCohort}
@@ -364,7 +364,7 @@ export function EmploymentSection({
             items={items}
           />}
   figures={<>
-<div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+<div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-3">
             <Readout
               label="Economically active"
               value={
@@ -580,7 +580,7 @@ export function BusinessSection({
             items={items}
           />}
   figures={<>
-<div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+<div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-3">
             <Readout
               label="Still trading"
               value={summary ? rateWithBase(summary.survivalRatePct, summary.total, "businesses") : "Not derivable yet"}
@@ -809,7 +809,7 @@ export function FarmSection({
             items={items}
           />}
   figures={<>
-<div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+<div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-3">
             <Readout
               label="Mean yield per hectare"
               value={
@@ -849,7 +849,7 @@ export function FarmSection({
               blank={() => ({ ...blankFarmRecord(), id: uid() })}
               summary={["graduateId", "crop", "livestockCategory", "areaHa", "totalHarvest"]}
               filterKeys={["crop", "livestockCategory"]}
-              display={{ derivedYield: (r: FarmRecord) => { const value = yieldPerHectare(r); return value === null ? "Not derivable" : `${value.toLocaleString("en-ZA")} kg/ha`; } }}
+              display={{ derivedYield: (r: FarmRecord) => { const value = yieldPerHectare(r); return value === null ? "-" : `${value.toLocaleString("en-ZA")} kg/ha`; } }}
               validate={(draft, others) =>
                 draftIssues("farm", draft, others, (records) =>
                   validateAlumniReport({ ...report, farm: { ...data, notApplicable: false, records } }, { config }).issues
@@ -1056,7 +1056,7 @@ export function LoanSection({
             items={items}
           />}
   figures={<>
-<div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+<div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-3">
             <Readout
               label="Repayment rate"
               value={summary ? rateWithBase(summary.repaymentRatePct, summary.totalLoans, "loans") : "Not derivable yet"}
@@ -1312,7 +1312,7 @@ export function ReferralSection({
             items={items}
           />}
   figures={<>
-<div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+<div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-3">
             <Readout
               label="Referrals received"
               value={summary ? count(summary.referrals) : "None recorded"}
@@ -1539,7 +1539,7 @@ export function MarketSection({
             items={items}
           />}
   figures={<>
-<div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+<div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-3">
             <Readout
               label="Graduates selling"
               value={summary ? count(summary.graduatesParticipating) : "None recorded"}
@@ -1744,7 +1744,7 @@ export function EngagementSection({
             items={items}
           />}
   figures={<>
-<div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+<div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-3">
             <Readout
               label="Graduates engaged"
               value={summary ? count(summary.graduatesEngaged) : "None recorded"}

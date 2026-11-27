@@ -1,3 +1,4 @@
+import { departmentDisplayName } from "../../../data/masterData";
 import { SectionPanel } from "../SectionPanel";
 import { previewStatus } from "../../../data/hrEngine";
 import { useInSectionPanel } from "../panelContext";
@@ -58,7 +59,7 @@ export function HrSkillsSection({
 
   const gapColumns: SummaryColumn<SkillsGap>[] = [
     { key: "role", label: "Role", render: (row) => row.role || row.requiredSkill || "New gap" },
-    { key: "department", label: "Department", render: (row) => row.department },
+    { key: "department", label: "Department", render: (row) => departmentDisplayName(row.department) },
     { key: "requiredSkill", label: "Required skill", render: (row) => row.requiredSkill || "-" },
     { key: "priority", label: "Priority", render: (row) => row.priority },
     { key: "owner", label: "Owner", render: (row) => row.owner || "-" },
@@ -264,7 +265,7 @@ export function HrSkillsSection({
         )}
         readOnly={(source) => (
           <>
-            <ReadOnlyField label="Department" value={source.department} />
+            <ReadOnlyField label="Department" value={departmentDisplayName(source.department)} />
             <ReadOnlyField label="Current level" value={source.currentLevel || "-"} />
             <ReadOnlyField label="Required level" value={source.requiredLevel || "-"} />
             <ReadOnlyField label="Development action" value={source.developmentAction || "No plan captured"} />

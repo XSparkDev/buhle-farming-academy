@@ -259,7 +259,7 @@ export function Fieldset({
   aside?: ReactNode;
 }) {
   return (
-    <section className="rounded-2xl border border-ink/10 bg-white/60 p-4">
+    <section className="rounded-2xl border border-ink/10 bg-white/60 p-5 sm:p-6">
       <header className="mb-3 flex flex-wrap items-start justify-between gap-2">
         <div>
           <h3 className="text-sm font-semibold text-ink">{title}</h3>

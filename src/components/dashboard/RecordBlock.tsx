@@ -1,6 +1,9 @@
-import { useEffect, useId, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, type ReactNode } from "react";
 import { StatusChip, type ChipTone } from "./StatusChip";
 import { formatTimestamp } from "../../data/format";
+
+/** Labels the expanded view has already printed, so no field appears twice. */
+const ShownFieldsContext = createContext<ReadonlySet<string>>(new Set());
 
 export interface SummaryColumn<T> {
   key: string;
@@ -139,8 +142,8 @@ export function RecordBlock<T extends { id: string }>({
         </button>
       </div>
       {expanded && !editing && (
-        <div className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-ink/5 px-4 py-3 sm:grid-cols-3 lg:grid-cols-4">
-          {summaryColumns.map((column) => (
+        <div className="grid grid-cols-2 gap-x-6 gap-y-5 border-t border-ink/5 px-5 py-4 sm:grid-cols-3 lg:grid-cols-4">
+          {summaryColumns.filter((column) => column.key !== "createdAt").map((column) => (
             <div key={column.key} className="min-w-0">
               <div className="text-[10px] uppercase tracking-wide text-ink-soft/40">{column.label}</div>
               <div className="truncate text-xs text-ink-soft/80">{column.render(row) || "-"}</div>
@@ -157,7 +160,7 @@ export function RecordBlock<T extends { id: string }>({
         </div>
       )}
       {expanded && (
-        <div id={bodyId} className="border-t border-ink/5 px-4 py-3">
+        <div id={bodyId} className="border-t border-ink/5 px-5 py-4">
           {editing ? (
             <div className="flex flex-col gap-3">
               {errors.length > 0 && (
@@ -167,7 +170,7 @@ export function RecordBlock<T extends { id: string }>({
                   ))}
                 </ul>
               )}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{editFields}</div>
+              <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">{editFields}</div>
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
@@ -187,7 +190,13 @@ export function RecordBlock<T extends { id: string }>({
             </div>
           ) : (
             <div className="flex flex-col gap-3">
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">{readOnly}</div>
+              <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+                <ShownFieldsContext.Provider
+                  value={new Set([...summaryColumns.map((column) => column.label), ...(status ? ["Status"] : []), "Created", "Updated"])}
+                >
+                  {readOnly}
+                </ShownFieldsContext.Provider>
+              </div>
               {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
             </div>
           )}
@@ -199,6 +208,7 @@ export function RecordBlock<T extends { id: string }>({
 }
 
 export function ReadOnlyField({ label, value }: { label: string; value: ReactNode }) {
+  if (useContext(ShownFieldsContext).has(label)) return null;
   return (
     <div className="min-w-0">
       <div className="text-[10px] uppercase tracking-wide text-ink-soft/40">{label}</div>

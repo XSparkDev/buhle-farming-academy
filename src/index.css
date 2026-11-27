@@ -19,10 +19,26 @@ body {
 }
 
 .app-gradient-bg {
+  /* Hidden tooltips near the right edge must not widen the page. */
+  overflow-x: clip;
   background:
     radial-gradient(1100px 500px at 85% -10%, rgba(244, 199, 68, 0.35), transparent 60%),
     radial-gradient(900px 500px at -10% 10%, rgba(244, 199, 68, 0.18), transparent 55%),
     linear-gradient(180deg, #f5efe1 0%, #efe8d6 100%);
+}
+
+/*
+ * Spacing scale, used app-wide:
+ *   page container   16px mobile, 32px from 640px (px-4 sm:px-8, py-8)
+ *   section gap      24px (gap-6)
+ *   card padding     20px mobile, 24px from 640px (p-5 sm:p-6)
+ *   form field grid  24px across, 20px down (gap-x-6 gap-y-5)
+ *   table cells      16px x 12px (set once, below)
+ *   modal body       24px mobile, 32px desktop (p-6 sm:p-8)
+ *   label to input   4px (gap-1)
+ */
+table :is(th, td) {
+  padding: 0.75rem 1rem;
 }
 
 .card-surface {

@@ -1,3 +1,4 @@
+import { departmentDisplayName } from "../../../data/masterData";
 import { SectionPanel } from "../SectionPanel";
 import { previewFinanceStatus } from "../../../data/financeEngine";
 import {
@@ -67,7 +68,7 @@ export function ProfitabilitySection({
     { key: "description", label: "Description", render: (row) => row.description || "New expense line" },
     { key: "category", label: "Category", render: (row) => categoryName(row.categoryId) },
     { key: "costType", label: "Cost type", render: (row) => row.costType || "Overhead" },
-    { key: "department", label: "Department", render: (row) => row.department || "-" },
+    { key: "department", label: "Department", render: (row) => departmentDisplayName(row.department) || "-" },
     { key: "budget", label: "Budget", render: (row) => money(row.budget) },
     { key: "actual", label: "Actual", render: (row) => money(row.actual) },
     { key: "createdAt", label: "Created", render: (row) => formatTimestamp(row.createdAt) },
@@ -238,7 +239,7 @@ export function ProfitabilitySection({
               <>
                 <ReadOnlyField label="Cost type" value={source.costType || "Overhead"} />
                 <ReadOnlyField label="Cost centre" value={source.costCentre || "-"} />
-                <ReadOnlyField label="Department" value={source.department || "-"} />
+                <ReadOnlyField label="Department" value={departmentDisplayName(source.department) || "-"} />
                 <ReadOnlyField label="Project" value={source.project || "-"} />
                 <ReadOnlyField label="Budget" value={money(source.budget)} />
                 <ReadOnlyField label="Actual" value={money(source.actual)} />

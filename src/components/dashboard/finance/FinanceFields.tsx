@@ -218,13 +218,13 @@ export function FinFieldset({
   children: ReactNode;
 }) {
   return (
-    <fieldset className="min-w-0 rounded-2xl border border-ink/10 bg-white/50 p-4">
+    <fieldset className="min-w-0 rounded-2xl border border-ink/10 bg-white/50 p-5 sm:p-6">
       {/* <legend> is the accessible name but is visually hidden: browsers give
           it special layout that draws it across the fieldset's top border. */}
       <legend className="sr-only">{title}</legend>
       <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-soft/50">{title}</h3>
       {description && <p className="mt-1 text-[11px] text-ink-soft/40">{description}</p>}
-      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{children}</div>
+      <div className="mt-3 grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">{children}</div>
     </fieldset>
   );
 }
@@ -309,7 +309,7 @@ export function FinRecordCard({
         <span className="truncate text-xs font-semibold text-ink-soft/70">{title}</span>
         <FinRemoveButton onClick={onRemove} label={removeLabel} />
       </div>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">{children}</div>
+      <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">{children}</div>
     </div>
   );
 }

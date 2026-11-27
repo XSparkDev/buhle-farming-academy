@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { Modal } from "../common/Modal";
+import { SubmissionModal } from "./SubmissionModal";
 import { HowItWorksPanel } from "../common/HowItWorksPanel";
 import { StatusBadge } from "../kpi/StatusBadge";
 import { useDataStore } from "../../data/DataStoreContext";
@@ -273,7 +274,13 @@ export function MarketingSubmitDataModal({ open, onClose }: { open: boolean; onC
     (MARKETING_SECTION_KEYS as readonly string[]).includes(candidate);
 
   return (
-    <Modal
+    <SubmissionModal
+      alsoOpen={[
+        enquiryEdit ? "Enquiries / Leads" : "",
+        campaignEdit ? "Campaigns" : "",
+        leadEdit ? "Lead Generation" : "",
+        partnershipEdit ? "Partnerships" : "",
+      ].filter(Boolean)}
       open={open}
       onClose={handleClose}
       size="xl"
@@ -414,7 +421,7 @@ export function MarketingSubmitDataModal({ open, onClose }: { open: boolean; onC
             </div>
           )}
 
-          <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-2 border-t border-ink/10 bg-white/95 py-3 backdrop-blur">
+          <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-2 border-t border-ink/10 bg-white px-4 py-4 backdrop-blur">
             <button
               type="button"
               onClick={handleSaveDraft}
@@ -474,7 +481,7 @@ export function MarketingSubmitDataModal({ open, onClose }: { open: boolean; onC
           </div>
         </div>
       )}
-    </Modal>
+    </SubmissionModal>
   );
 }
 

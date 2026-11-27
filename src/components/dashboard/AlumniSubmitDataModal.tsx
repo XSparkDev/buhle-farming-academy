@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Modal } from "../common/Modal";
+import { SubmissionModal } from "./SubmissionModal";
 import { StatusBadge } from "../kpi/StatusBadge";
 import { useDataStore } from "../../data/DataStoreContext";
 import { useAuth } from "../../auth/AuthContext";
@@ -301,19 +301,19 @@ export function AlumniSubmitDataModal({ open, onClose }: { open: boolean; onClos
 
   if (!cycle || !working || !validation || !computation || !completion) {
     return (
-      <Modal open={open} onClose={handleClose} title="Submit Alumni Data" subtitle="No open Alumni reporting cycle.">
+      <SubmissionModal open={open} onClose={handleClose} title="Submit Alumni Data" subtitle="No open Alumni reporting cycle.">
         <p className="text-sm text-ink-soft/60">
           There is no open Alumni reporting cycle to submit against. An administrator can open one from Data /
           Submissions.
         </p>
-      </Modal>
+      </SubmissionModal>
     );
   }
   const cohortSummary = summariseCohort(working, alumniConfig);
   const orderedSteps: Step[] = ["cohort", ...ALUMNI_SECTION_KEYS];
 
   return (
-    <Modal
+    <SubmissionModal
       open={open}
       onClose={handleClose}
       size="xl"
@@ -505,7 +505,7 @@ export function AlumniSubmitDataModal({ open, onClose }: { open: boolean; onClos
             </div>
           )}
 
-          <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-2 border-t border-ink/10 bg-white/95 py-3 backdrop-blur">
+          <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-2 border-t border-ink/10 bg-white px-4 py-4 backdrop-blur">
             <button
               type="button"
               onClick={handleSaveDraft}
@@ -561,7 +561,7 @@ export function AlumniSubmitDataModal({ open, onClose }: { open: boolean; onClos
           </div>
         </div>
       )}
-    </Modal>
+    </SubmissionModal>
   );
 }
 

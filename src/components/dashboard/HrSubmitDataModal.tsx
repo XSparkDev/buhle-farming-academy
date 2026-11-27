@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Modal } from "../common/Modal";
+import { SubmissionModal } from "./SubmissionModal";
 import { StatusBadge } from "../kpi/StatusBadge";
 import { useDataStore } from "../../data/DataStoreContext";
 import { useAuth } from "../../auth/AuthContext";
@@ -215,17 +215,17 @@ export function HrSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
 
   if (!cycle || !working || !validation || !computation) {
     return (
-      <Modal open={open} onClose={handleClose} title="Submit HR Data" subtitle="No open HR reporting cycle.">
+      <SubmissionModal open={open} onClose={handleClose} title="Submit HR Data" subtitle="No open HR reporting cycle.">
         <p className="text-sm text-ink-soft/60">
           There is no open HR reporting cycle to submit against. An administrator can open one from Data /
           Submissions.
         </p>
-      </Modal>
+      </SubmissionModal>
     );
   }
 
   return (
-    <Modal
+    <SubmissionModal
       open={open}
       onClose={handleClose}
       size="xl"
@@ -328,7 +328,7 @@ export function HrSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
           )}
 
           {/* Footer - navigation, draft, submit */}
-          <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-2 border-t border-ink/10 bg-white/95 py-3 backdrop-blur">
+          <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-2 border-t border-ink/10 bg-white px-4 py-4 backdrop-blur">
             <button
               type="button"
               onClick={handleSaveDraft}
@@ -386,7 +386,7 @@ export function HrSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
           </div>
         </div>
       )}
-    </Modal>
+    </SubmissionModal>
   );
 }
 

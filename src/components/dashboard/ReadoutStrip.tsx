@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { panelValue } from "./panelContext";
 
 export interface ReadoutChip {
   label: string;
@@ -28,16 +29,20 @@ export function ReadoutStrip({
   return (
     <div className="flex flex-col gap-2 rounded-2xl border border-ink/10 bg-white/50 p-3">
       <div className="flex flex-wrap gap-2">
-        {chips.map((chip) => (
+        {chips.map(({ value, ...chip }) => {
+          // A figure the registers cannot support reads "-", with the reason on hover.
+          const shown = typeof value === "string" ? panelValue(value) : null;
+          return (
           <div
             key={chip.label}
-            title={chip.hint}
+            title={shown?.tooltip ?? chip.hint}
             className="flex min-w-[7rem] flex-1 flex-col gap-0.5 rounded-xl border border-ink/5 bg-white px-3 py-2"
           >
             <span className="text-[10px] uppercase tracking-wide text-ink-soft/50">{chip.label}</span>
-            <span className={`text-sm font-semibold ${tone[chip.tone ?? "default"]}`}>{chip.value}</span>
+            <span className={`text-sm font-semibold ${tone[chip.tone ?? "default"]}`}>{shown ? shown.text : value}</span>
           </div>
-        ))}
+          );
+        })}
       </div>
       {details && (
         <>

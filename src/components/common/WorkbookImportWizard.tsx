@@ -226,7 +226,7 @@ export function WorkbookImportWizard<T extends string, Run extends ImportRunLike
             <p className="text-[11px] text-ink-soft/40">Suggested from the headers - check each one</p>
           </div>
 
-          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div className="mt-3 grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2">
             {fields.map((field) => (
               <label key={field.key} className="flex flex-col gap-1">
                 <span className="text-xs font-medium text-ink-soft/60">

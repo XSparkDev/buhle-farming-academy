@@ -1,3 +1,4 @@
+import { FilteredTable } from "../components/dashboard/FilteredTable";
 import { ConfirmRemoveButton } from "../components/dashboard/ConfirmDialog";
 import { useRef, useState } from "react";
 import { NAV_ITEMS, ROLE_LABELS } from "../auth/permissions";
@@ -158,7 +159,7 @@ function CategoryList({
     <div>
       <p className="text-xs font-semibold text-ink-soft/60">{title}</p>
       <p className="mt-1 text-[11px] text-ink-soft/40">{description}</p>
-      <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="mt-2 grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((item, index) => (
           <div key={`${item.label}-${index}`} className="flex items-center gap-1">
             <input
@@ -288,7 +289,7 @@ export function Administration() {
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-ink-soft/50">
           Master Data <span className="normal-case text-ink-soft/40">- shared reference codes, governed centrally rather than hard-coded per department</span>
         </h2>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-x-6 gap-y-5 md:grid-cols-2">
           <MasterDataList title="Departments" items={DEPARTMENTS} />
           <MasterDataList title="Cost Centres" items={COST_CENTRES} />
           <MasterDataList title="Funder / Project Codes" items={FUNDER_CODES} />
@@ -321,7 +322,9 @@ export function Administration() {
           {filteredKpis.length === 0 ? (
             <p className="p-4 text-sm text-ink-soft/40">No KPI thresholds configured for this department.</p>
           ) : (
-          <table className="w-full text-left text-sm">
+          <FilteredTable rows={filteredKpis} searchLabel="Search KPI thresholds" textOf={(k) => `${k.name} ${k.sourceSystem ?? ""}`} ownerOf={(k) => k.owner}>
+{(visible) => (
+<table className="w-full text-left text-sm">
             <thead className="border-b border-ink/10 bg-ink/[0.03] text-xs uppercase text-ink-soft/40">
               <tr>
                 <th className="px-4 py-2.5 font-medium">KPI</th>
@@ -334,7 +337,7 @@ export function Administration() {
               </tr>
             </thead>
             <tbody>
-              {filteredKpis.map((k) => (
+              {visible.map((k) => (
                 <tr key={k.id} className="border-b border-ink/5 last:border-0">
                   <td className="px-4 py-2 font-medium text-ink">
                     <Tooltip text={k.insight}>{k.name}</Tooltip>
@@ -381,6 +384,8 @@ export function Administration() {
               ))}
             </tbody>
           </table>
+)}
+</FilteredTable>
           )}
         </div>
         <p className="mt-2 text-xs text-ink-soft/40">
@@ -1469,7 +1474,9 @@ export function Administration() {
           demo session. Administrators always have every page; a user needs at least one page.
         </p>
         <div className="card-surface overflow-x-auto rounded-3xl border border-ink/10 p-4 shadow-sm">
-          <table className="w-full min-w-[60rem] text-left text-xs">
+          <FilteredTable rows={users} searchLabel="Search user access" textOf={(u) => `${u.name} ${u.email}`} statusOf={(u) => (u.active === false ? "Deactivated" : "Active")}>
+{(visible) => (
+<table className="w-full min-w-[60rem] text-left text-xs">
             <thead className="border-b border-ink/10 text-[10px] uppercase tracking-wide text-ink-soft/50">
               <tr>
                 <th className="py-2 pr-3 font-medium">User</th>
@@ -1481,7 +1488,7 @@ export function Administration() {
               </tr>
             </thead>
             <tbody>
-              {users.map((user) => {
+              {visible.map((user) => {
                 const activeAdmins = users.filter((u) => u.role === "admin" && u.active !== false);
                 const lastAdmin = user.role === "admin" && activeAdmins.length <= 1;
                 const isAdmin = user.role === "admin";
@@ -1552,6 +1559,8 @@ export function Administration() {
               })}
             </tbody>
           </table>
+)}
+</FilteredTable>
           <button
             type="button"
             onClick={() => {
@@ -1586,7 +1595,9 @@ export function Administration() {
               Nothing recorded yet. Submissions, threshold changes and due-date overrides are logged here.
             </p>
           ) : (
-            <table className="w-full text-left text-sm">
+            <FilteredTable rows={[...auditLog].reverse()} searchLabel="Search audit log" textOf={(a) => `${a.summary} ${departmentDisplayName(a.department)}`} ownerOf={(a) => a.actor} dateOf={(a) => a.timestamp.slice(0, 10)}>
+{(visible) => (
+<table className="w-full text-left text-sm">
               <thead className="border-b border-ink/10 bg-ink/[0.03] text-xs uppercase text-ink-soft/40">
                 <tr>
                   <th className="px-4 py-2.5 font-medium">When</th>
@@ -1596,7 +1607,7 @@ export function Administration() {
                 </tr>
               </thead>
               <tbody>
-                {[...auditLog].reverse().map((a) => (
+                {visible.map((a) => (
                   <tr key={a.id} className="border-b border-ink/5 last:border-0">
                     <td className="px-4 py-2 text-xs text-ink-soft/50">
                       {new Date(a.timestamp).toLocaleString("en-ZA")}
@@ -1608,6 +1619,8 @@ export function Administration() {
                 ))}
               </tbody>
             </table>
+)}
+</FilteredTable>
           )}
         </div>
       </section>
@@ -1615,7 +1628,9 @@ export function Administration() {
       <section>
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-ink-soft/50">Users &amp; Roles</h2>
         <div className="card-surface overflow-hidden rounded-3xl border border-ink/10 shadow-sm">
-          <table className="w-full text-left text-sm">
+          <FilteredTable rows={users} searchLabel="Search users and roles" textOf={(u) => `${u.name} ${u.email}`} statusOf={(u) => ROLE_LABELS[u.role] ?? u.role}>
+{(visible) => (
+<table className="w-full text-left text-sm">
             <thead className="border-b border-ink/10 bg-ink/[0.03] text-xs uppercase text-ink-soft/40">
               <tr>
                 <th className="px-4 py-2.5 font-medium">Name</th>
@@ -1625,7 +1640,7 @@ export function Administration() {
               </tr>
             </thead>
             <tbody>
-              {users.map((u) => (
+              {visible.map((u) => (
                 <tr key={u.id} className="border-b border-ink/5 last:border-0">
                   <td className="px-4 py-2 text-ink">{u.name}</td>
                   <td className="px-4 py-2 text-ink-soft/50">{u.email}</td>
@@ -1635,6 +1650,8 @@ export function Administration() {
               ))}
             </tbody>
           </table>
+)}
+</FilteredTable>
         </div>
         <p className="mt-2 text-xs text-ink-soft/40">
           Board members are not application users - Board reporting is generated from the Executive environment

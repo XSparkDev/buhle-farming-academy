@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Modal } from "../common/Modal";
+import { SubmissionModal } from "./SubmissionModal";
 import { StatusBadge } from "../kpi/StatusBadge";
 import { useDataStore } from "../../data/DataStoreContext";
 import { useAuth } from "../../auth/AuthContext";
@@ -260,7 +260,7 @@ export function OperationsSubmitDataModal({ open, onClose }: { open: boolean; on
 
   if (!cycle || !working || !validation || !computation) {
     return (
-      <Modal
+      <SubmissionModal
         open={open}
         onClose={handleClose}
         title="Submit Operations Data"
@@ -270,14 +270,14 @@ export function OperationsSubmitDataModal({ open, onClose }: { open: boolean; on
           There is no open Operations reporting cycle to submit against. An administrator can open one from Data /
           Submissions.
         </p>
-      </Modal>
+      </SubmissionModal>
     );
   }
   const isSectionStep = (candidate: Step): candidate is OperationsSectionKey =>
     (OPERATIONS_SECTION_KEYS as readonly string[]).includes(candidate);
 
   return (
-    <Modal
+    <SubmissionModal
       open={open}
       onClose={handleClose}
       size="xl"
@@ -451,7 +451,7 @@ export function OperationsSubmitDataModal({ open, onClose }: { open: boolean; on
             </div>
           )}
 
-          <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-2 border-t border-ink/10 bg-white/95 py-3 backdrop-blur">
+          <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-2 border-t border-ink/10 bg-white px-4 py-4 backdrop-blur">
             <button
               type="button"
               onClick={handleSaveDraft}
@@ -518,7 +518,7 @@ export function OperationsSubmitDataModal({ open, onClose }: { open: boolean; on
           </div>
         </div>
       )}
-    </Modal>
+    </SubmissionModal>
   );
 }
 

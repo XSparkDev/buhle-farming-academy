@@ -1,3 +1,4 @@
+import { departmentDisplayName } from "../../data/masterData";
 import type { RegisterFilterState } from "./useRegisterFilter";
 
 /** Compact search/status/owner/date bar used above every register. Filter
@@ -53,7 +54,7 @@ export function RegisterFilterBar({
               <option value="">All</option>
               {statuses.map((s) => (
                 <option key={s} value={s}>
-                  {s}
+                  {departmentDisplayName(s)}
                 </option>
               ))}
             </select>
@@ -71,7 +72,7 @@ export function RegisterFilterBar({
               <option value="">All</option>
               {owners.map((o) => (
                 <option key={o} value={o}>
-                  {o}
+                  {departmentDisplayName(o)}
                 </option>
               ))}
             </select>
@@ -91,7 +92,7 @@ export function RegisterFilterBar({
               <option value="">All</option>
               {field.options.map((option) => (
                 <option key={option} value={option}>
-                  {option}
+                  {departmentDisplayName(option)}
                 </option>
               ))}
             </select>

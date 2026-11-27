@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Modal } from "../common/Modal";
+import { SubmissionModal } from "./SubmissionModal";
 import { StatusBadge } from "../kpi/StatusBadge";
 import { useDataStore } from "../../data/DataStoreContext";
 import { useAuth } from "../../auth/AuthContext";
@@ -183,12 +183,12 @@ export function AcademySubmitDataModal({ open, onClose }: { open: boolean; onClo
 
   if (!cycle || !working || !validation || !computation) {
     return (
-      <Modal open={open} onClose={handleClose} title="Submit Academy Data" subtitle="No open Academy reporting cycle.">
+      <SubmissionModal open={open} onClose={handleClose} title="Submit Academy Data" subtitle="No open Academy reporting cycle.">
         <p className="text-sm text-ink-soft/60">
           There is no open Academy reporting cycle to submit against. An administrator can open one from Data /
           Submissions.
         </p>
-      </Modal>
+      </SubmissionModal>
     );
   }
   const isSectionStep = (candidate: Step): candidate is AcademySectionKey =>
@@ -196,7 +196,7 @@ export function AcademySubmitDataModal({ open, onClose }: { open: boolean; onClo
   const stepIndex = isSectionStep(step) ? ACADEMY_SECTION_KEYS.indexOf(step) : -1;
 
   return (
-    <Modal
+    <SubmissionModal
       open={open}
       onClose={handleClose}
       size="xl"
@@ -311,7 +311,7 @@ export function AcademySubmitDataModal({ open, onClose }: { open: boolean; onClo
             </div>
           )}
 
-          <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-2 border-t border-ink/10 bg-white/95 py-3 backdrop-blur">
+          <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-2 border-t border-ink/10 bg-white px-4 py-4 backdrop-blur">
             <button
               type="button"
               onClick={handleSaveDraft}
@@ -366,7 +366,7 @@ export function AcademySubmitDataModal({ open, onClose }: { open: boolean; onClo
           </div>
         </div>
       )}
-    </Modal>
+    </SubmissionModal>
   );
 }
 

@@ -1,3 +1,4 @@
+import { departmentDisplayName } from "../../../data/masterData";
 import { SectionPanel } from "../SectionPanel";
 import { previewStatus } from "../../../data/hrEngine";
 import { useInSectionPanel } from "../panelContext";
@@ -78,7 +79,7 @@ export function HrVacancySection({
   const columns: SummaryColumn<Vacancy>[] = [
     { key: "vacancyId", label: "Vacancy ID", render: (row) => row.vacancyId || "New vacancy" },
     { key: "position", label: "Position", render: (row) => row.position || "-" },
-    { key: "department", label: "Department", render: (row) => row.department },
+    { key: "department", label: "Department", render: (row) => departmentDisplayName(row.department) },
     { key: "status", label: "Status", render: (row) => row.status },
     { key: "priority", label: "Priority", render: (row) => row.priority },
     { key: "createdAt", label: "Created", render: (row) => formatTimestamp(row.createdAt) },
@@ -212,7 +213,7 @@ export function HrVacancySection({
         )}
         readOnly={(source) => (
           <>
-            <ReadOnlyField label="Department" value={source.department} />
+            <ReadOnlyField label="Department" value={departmentDisplayName(source.department)} />
             <ReadOnlyField label="Location" value={source.location || "-"} />
             <ReadOnlyField label="Hiring manager" value={source.hiringManager || "-"} />
             <ReadOnlyField label="Date opened" value={source.dateOpened || "-"} />

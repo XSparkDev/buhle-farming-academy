@@ -1,3 +1,4 @@
+import { departmentDisplayName } from "./masterData";
 import type { CorrectiveAction, Department, Kpi, RagStatus, Risk, RiskCategory, RiskLevel } from "../types";
 
 /**
@@ -84,8 +85,8 @@ export function reconcileRiskForKpi(
       // the audit trail claims a performance recovery that never happened.
       const message =
         newStatus === "green"
-          ? `Resolved: "${kpi.name}" is back on target - ${kpi.department}.`
-          : `Closed: "${kpi.name}" no longer has an assessable status (${newStatus.replace("_", " ")}) - ${kpi.department}.`;
+          ? `Resolved: "${kpi.name}" is back on target - ${departmentDisplayName(kpi.department)}.`
+          : `Closed: "${kpi.name}" no longer has an assessable status (${newStatus.replace("_", " ")}) - ${departmentDisplayName(kpi.department)}.`;
       return {
         risks: prevRisks.map((r) => (r.id === existing.id ? resolved : r)),
         alert: {
@@ -128,7 +129,7 @@ export function reconcileRiskForKpi(
             id: `alert-${existing.id}-${Date.now()}`,
             kind: "escalated",
             level: newStatus,
-            message: `${newStatus === "red" ? "Escalated to Critical" : "Downgraded to Emerging"}: "${kpi.name}" - ${kpi.department}.`,
+            message: `${newStatus === "red" ? "Escalated to Critical" : "Downgraded to Emerging"}: "${kpi.name}" - ${departmentDisplayName(kpi.department)}.`,
             timestamp: today,
           }
         : null,
@@ -169,7 +170,7 @@ export function reconcileRiskForKpi(
               status: "Resolved" as const,
               resolutionDate: today,
               level: "green" as const,
-              notes: `Closed: "${kpi.name}" is now reported by the ${kpi.department} submission, so the data gap this risk recorded no longer applies.`,
+              notes: `Closed: "${kpi.name}" is now reported by the ${departmentDisplayName(kpi.department)} submission, so the data gap this risk recorded no longer applies.`,
             }
           : r
       )
@@ -181,7 +182,7 @@ export function reconcileRiskForKpi(
       id: `alert-${id}-${Date.now()}`,
       kind: "created",
       level: newStatus,
-      message: `${newStatus === "red" ? "New Critical risk" : "New Emerging risk"}: "${kpi.name}" - ${kpi.department}.`,
+      message: `${newStatus === "red" ? "New Critical risk" : "New Emerging risk"}: "${kpi.name}" - ${departmentDisplayName(kpi.department)}.`,
       timestamp: today,
     },
   };

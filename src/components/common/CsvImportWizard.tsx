@@ -1,10 +1,9 @@
 import { useMemo, useState } from "react";
-import { parseCsv, downloadCsv } from "../../data/csv";
+import { parseCsv } from "../../data/csv";
 import {
   buildCsvPreview,
   newCsvId,
   suggestCsvMapping,
-  templateCsv,
   type CsvPreview,
   type CsvRegisterSpec,
 } from "../../data/csvRegister";
@@ -119,13 +118,6 @@ export function CsvImportWizard<T>({
               className={`${inputClass} text-xs file:mr-3 file:rounded-full file:border-0 file:bg-ink file:px-3 file:py-1 file:text-xs file:text-butter`}
             />
           </label>
-          <button
-            type="button"
-            onClick={() => downloadCsv(`${spec.id}-template.csv`, templateCsv(spec))}
-            className="self-start rounded-full border border-ink/15 px-3 py-1 text-[11px] font-semibold text-ink hover:bg-ink/5"
-          >
-            Download template
-          </button>
           {fileName && <p className="text-[11px] text-ink-soft/50">Read {fileName} - {headers.length} column(s), {rows.length} row(s).</p>}
           {error && <p className="rounded-xl bg-rose-50 px-3 py-2 text-[11px] text-rose-700">{error}</p>}
         </div>
@@ -138,7 +130,7 @@ export function CsvImportWizard<T>({
             <p className="text-[11px] text-ink-soft/40">Suggested from the headers - check each one</p>
           </div>
 
-          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div className="mt-3 grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2">
             {spec.fields.map((field) => (
               <label key={field.key} className="flex flex-col gap-1">
                 <span className="text-xs font-medium text-ink-soft/60">

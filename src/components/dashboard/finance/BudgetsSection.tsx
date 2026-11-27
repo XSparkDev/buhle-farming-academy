@@ -1,3 +1,4 @@
+import { departmentDisplayName } from "../../../data/masterData";
 import { SectionPanel } from "../SectionPanel";
 import { previewFinanceStatus } from "../../../data/financeEngine";
 import {
@@ -59,7 +60,7 @@ export function BudgetsSection({
   const columns: SummaryColumn<BudgetLine>[] = [
     { key: "budgetId", label: "Budget ID", render: (row) => row.budgetId || "-" },
     { key: "budgetLine", label: "Budget line", render: (row) => row.budgetLine || row.category || "-" },
-    { key: "department", label: "Department", render: (row) => row.department || "-" },
+    { key: "department", label: "Department", render: (row) => departmentDisplayName(row.department) || "-" },
     { key: "status", label: "Status", render: (row) => row.status || "-" },
     { key: "approvedBudget", label: "Approved", render: (row) => money(row.approvedBudget) },
     { key: "actualExpenditure", label: "Actual", render: (row) => money(row.actualExpenditure) },
@@ -228,7 +229,7 @@ export function BudgetsSection({
                 <ReadOnlyField label="Financial year" value={source.financialYear || "-" } />
                 <ReadOnlyField label="Period" value={source.period || "-" } />
                 <ReadOnlyField label="Category" value={source.category || "-" } />
-                <ReadOnlyField label="Department" value={source.department || "-" } />
+                <ReadOnlyField label="Department" value={departmentDisplayName(source.department) || "-"} />
                 <ReadOnlyField label="Cost centre" value={source.costCentre || "-" } />
                 <ReadOnlyField label="Project" value={source.project || "-" } />
                 <ReadOnlyField label="Funder" value={source.funder || "-" } />

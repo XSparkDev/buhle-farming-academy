@@ -86,3 +86,33 @@ describe("submission section panel", () => {
     expect(follows(register, commentary)).toBe(true);
   });
 });
+
+describe("open record safety in a submission", () => {
+  it("keeps an open record across steps, and asks before closing would lose it", async () => {
+    const user = userEvent.setup();
+    renderModal(OperationsSubmitDataModal);
+
+    await user.click(await screen.findByRole("button", { name: /Add registration/ }));
+    await user.type(screen.getByRole("textbox", { name: /^Learner/ }), "Thandi");
+
+    await user.click(screen.getByRole("button", { name: /^Attendance/ }));
+    await user.click(screen.getByRole("button", { name: /^Enrolment/ }));
+    expect((screen.getByRole("textbox", { name: /^Learner/ }) as HTMLInputElement).value).toBe("Thandi");
+
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.getByRole("dialog").textContent).toMatch(/still open for editing/);
+    await user.click(screen.getByRole("button", { name: "Keep editing" }));
+    expect(screen.getByRole("button", { name: "Save" })).toBeTruthy();
+  });
+
+  it("lets Escape cancel the open record without closing the submission", async () => {
+    const user = userEvent.setup();
+    renderModal(OperationsSubmitDataModal);
+
+    await user.click(await screen.findByRole("button", { name: /Add registration/ }));
+    await user.keyboard("{Escape}");
+
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    expect(screen.getByRole("button", { name: /Add registration/ })).toBeTruthy();
+  });
+});

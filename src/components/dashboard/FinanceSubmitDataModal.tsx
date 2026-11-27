@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Modal } from "../common/Modal";
+import { SubmissionModal } from "./SubmissionModal";
 import { StatusBadge } from "../kpi/StatusBadge";
 import { useDataStore, type DataStoreValue } from "../../data/DataStoreContext";
 import { useAuth } from "../../auth/AuthContext";
@@ -295,12 +295,12 @@ export function FinanceSubmitDataModal({ open, onClose }: { open: boolean; onClo
 
   if (!cycle || !working || !validation || !computation) {
     return (
-      <Modal open={open} onClose={handleClose} title="Submit Finance Data" subtitle="No open Finance reporting cycle.">
+      <SubmissionModal open={open} onClose={handleClose} title="Submit Finance Data" subtitle="No open Finance reporting cycle.">
         <p className="text-sm text-ink-soft/60">
           There is no open Finance reporting cycle to submit against. An administrator can open one from Data /
           Submissions.
         </p>
-      </Modal>
+      </SubmissionModal>
     );
   }
   // Type guard rather than a boolean, so the footer navigation can index into
@@ -309,7 +309,7 @@ export function FinanceSubmitDataModal({ open, onClose }: { open: boolean; onClo
     (FINANCE_SECTION_KEYS as readonly string[]).includes(candidate);
 
   return (
-    <Modal
+    <SubmissionModal
       open={open}
       onClose={handleClose}
       size="xl"
@@ -480,7 +480,7 @@ export function FinanceSubmitDataModal({ open, onClose }: { open: boolean; onClo
           )}
 
           {/* Footer - navigation, draft, submit */}
-          <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-2 border-t border-ink/10 bg-white/95 py-3 backdrop-blur">
+          <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-2 border-t border-ink/10 bg-white px-4 py-4 backdrop-blur">
             <button
               type="button"
               onClick={handleSaveDraft}
@@ -546,7 +546,7 @@ export function FinanceSubmitDataModal({ open, onClose }: { open: boolean; onClo
           </div>
         </div>
       )}
-    </Modal>
+    </SubmissionModal>
   );
 }
 

@@ -382,7 +382,7 @@ export function ExecutiveOverview() {
       {/* Strategic KPIs */}
       <section>
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-ink-soft/50">Strategic KPIs</h2>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
           {strategicKpis.map((k) => (
             <KpiCard
               key={k.id}

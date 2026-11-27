@@ -200,7 +200,7 @@ export function HrCheckbox({
 /** Titled group of fields inside a section. */
 export function HrFieldset({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
   return (
-    <fieldset className="min-w-0 rounded-2xl border border-ink/10 bg-white/50 p-4">
+    <fieldset className="min-w-0 rounded-2xl border border-ink/10 bg-white/50 p-5 sm:p-6">
       {/*
         The <legend> stays as the fieldset's accessible name, but visually
         hidden. Browsers give <legend> special layout that renders it *on* the
@@ -210,7 +210,7 @@ export function HrFieldset({ title, description, children }: { title: string; de
       <legend className="sr-only">{title}</legend>
       <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-soft/50">{title}</h3>
       {description && <p className="mt-1 text-[11px] text-ink-soft/40">{description}</p>}
-      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{children}</div>
+      <div className="mt-3 grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">{children}</div>
     </fieldset>
   );
 }

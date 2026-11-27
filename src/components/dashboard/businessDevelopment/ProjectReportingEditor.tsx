@@ -105,7 +105,7 @@ export function ProjectReportingEditor({
   return (
     <div className="flex flex-col gap-2 rounded-xl bg-ink/[0.03] p-3">
       <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">Reporting schedule</span>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-3">
         <div className="max-w-xs">
           <SelectField
             label="Frequency"

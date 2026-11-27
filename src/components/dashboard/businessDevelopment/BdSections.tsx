@@ -1,3 +1,5 @@
+import { panelValue } from "../panelContext";
+import { FilteredTable } from "../FilteredTable";
 import { SectionPanel } from "../SectionPanel";
 import { useEffect, useState, type Dispatch, type ReactNode, type MutableRefObject, type SetStateAction } from "react";
 import { RecordBlock, ReadOnlyField, type SummaryColumn } from "../RecordBlock";
@@ -321,7 +323,7 @@ export function LeadSection({
     },
     { key: "source", label: "Source", render: (row) => row.source || "-" },
     { key: "nextAction", label: "Next action", render: (row) => row.nextAction || "-" },
-    { key: "estimatedValue", label: "Estimated value", render: (row) => money(row.estimatedValue) },
+    { key: "estimatedValue", label: "Estimated value", render: (row) => panelValue(money(row.estimatedValue)).text },
     { key: "owner", label: "Owner", render: (row) => row.owner || "-" },
   ];
 
@@ -357,7 +359,7 @@ export function LeadSection({
         <Readout label="Conversion rate" value={pct(summary?.convertedPct)} />
         <Readout label="Estimated value" value={money(summary?.estimatedValue)} />
       </div>
-<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+<div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2">
         <Readout
           label="Converted leads by stage reached"
           value={Object.entries(convertedByNextAction(data.leads))
@@ -591,7 +593,7 @@ export function OpportunitySection({
         </span>
       ),
     },
-    { key: "estimatedValue", label: "Project value", render: (row) => money(row.estimatedValue) },
+    { key: "estimatedValue", label: "Project value", render: (row) => panelValue(money(row.estimatedValue)).text },
     {
       key: "reporting",
       label: "Reports",
@@ -672,7 +674,7 @@ export function OpportunitySection({
         />
         <Readout label="Closed out" value={num(summary?.closed)} />
       </div>
-<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+<div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2">
         <Readout
           label="Reports on time / due"
           value={`${num(summary?.reportsOnTime)} / ${num(summary?.reportsDue)}`}
@@ -799,7 +801,7 @@ export function OpportunitySection({
                         label="Project status"
                         value={row.projectStatus ? <StatusChip status={row.projectStatus} compact /> : "-"}
                       />
-                      <ReadOnlyField label="Project value" value={money(row.estimatedValue)} />
+                      <ReadOnlyField label="Project value" value={panelValue(money(row.estimatedValue)).text} />
                       <ReadOnlyField label="Close-out date" value={row.closeOutDate || "-"} />
                       <ReadOnlyField label="Reporting frequency" value={row.reporting?.frequency || "-"} />
                       <ReadOnlyField label="Contacts logged" value={`${(row.contacts ?? []).length} in total`} />
@@ -949,7 +951,9 @@ function ClientListPanel({ report }: { report: BdReport }) {
       ) : (
         <div className="flex flex-col gap-2">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[20rem] text-left text-xs">
+            <FilteredTable rows={clients} searchLabel="Search client list" textOf={(c) => c.client}>
+{(visible) => (
+<table className="w-full min-w-[20rem] text-left text-xs">
               <thead className="border-b border-ink/10 text-ink-soft/50">
                 <tr>
                   <th className="py-1.5 font-medium">Client</th>
@@ -959,7 +963,7 @@ function ClientListPanel({ report }: { report: BdReport }) {
                 </tr>
               </thead>
               <tbody>
-                {clients.map((client) => (
+                {visible.map((client) => (
                   <tr key={client.client} className="border-b border-ink/5 last:border-0">
                     <td className="py-1.5 text-ink-soft/80">{client.client}</td>
                     <td className="py-1.5 text-ink-soft/70">{client.projects}</td>
@@ -978,6 +982,8 @@ function ClientListPanel({ report }: { report: BdReport }) {
                 ))}
               </tbody>
             </table>
+)}
+</FilteredTable>
           </div>
           {openClient && (
             <div className="rounded-xl border border-ink/10 bg-white px-3 py-2">
@@ -1067,7 +1073,7 @@ export function ProposalSection({
   // Status is the chip in the header; Created and Updated come from RecordBlock.
   const summaryColumns: SummaryColumn<Proposal>[] = [
     { key: "client", label: "Client", render: (row) => row.client || "-" },
-    { key: "proposalValue", label: "Value", render: (row) => money(row.proposalValue) },
+    { key: "proposalValue", label: "Value", render: (row) => panelValue(money(row.proposalValue)).text },
     { key: "dateSubmitted", label: "Submitted date", render: (row) => row.dateSubmitted || "-" },
     { key: "owner", label: "Owner", render: (row) => row.owner || "-" },
   ];
@@ -1211,7 +1217,7 @@ export function ProposalSection({
                   readOnly={
                     <>
                       <ReadOnlyField label="Date submitted" value={row.dateSubmitted || "-"} />
-                      <ReadOnlyField label="Proposal value" value={money(row.proposalValue)} />
+                      <ReadOnlyField label="Proposal value" value={panelValue(money(row.proposalValue)).text} />
                       <ReadOnlyField label="Status" value={<StatusChip status={row.status} compact />} />
                       <ReadOnlyField label="What was won" value={row.whatWasWon || "-"} />
                       <ReadOnlyField label="Expected decision" value={row.expectedDecisionDate || "-"} />
@@ -1360,7 +1366,7 @@ export function NewBusinessSection({
   const summaryColumns: SummaryColumn<NewBusiness>[] = [
     { key: "client", label: "Client", render: (row) => row.client || "-" },
     { key: "businessService", label: "What was won", render: (row) => row.businessService || "-" },
-    { key: "wonValue", label: "Won value", render: (row) => money(row.wonValue) },
+    { key: "wonValue", label: "Won value", render: (row) => panelValue(money(row.wonValue)).text },
     { key: "awardDate", label: "Award date", render: (row) => row.awardDate || "-" },
     { key: "owner", label: "Owner", render: (row) => row.owner || "-" },
   ];
@@ -1471,7 +1477,7 @@ export function NewBusinessSection({
                       <ReadOnlyField label="What was won" value={row.businessService || "-"} />
                       <ReadOnlyField label="Award date" value={row.awardDate || "-"} />
                       <ReadOnlyField label="Contract start" value={row.contractStartDate || "-"} />
-                      <ReadOnlyField label="Won value" value={money(row.wonValue)} />
+                      <ReadOnlyField label="Won value" value={panelValue(money(row.wonValue)).text} />
                       <ReadOnlyField label="Category" value={row.businessCategory || "-"} />
                       <ReadOnlyField label="Notes" value={row.notes || "-"} />
                     </>

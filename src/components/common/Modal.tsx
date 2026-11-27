@@ -20,7 +20,8 @@ export function Modal({
   useEffect(() => {
     if (!open) return;
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
+      // A record editor or confirmation inside the modal takes Escape first.
+      if (e.key === "Escape" && !e.defaultPrevented) onClose();
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -34,7 +35,7 @@ export function Modal({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-ink/40 backdrop-blur-sm" onClick={onClose} />
       <div
-        className={`card-surface relative z-10 flex max-h-[92vh] w-full ${width} flex-col rounded-3xl border border-ink/10 bg-white p-6 shadow-[0_20px_60px_rgba(23,20,15,0.25)]`}
+        className={`card-surface relative z-10 flex max-h-[92vh] w-full ${width} flex-col rounded-3xl border border-ink/10 bg-white p-6 sm:p-8 shadow-[0_20px_60px_rgba(23,20,15,0.25)]`}
       >
         <div className="mb-4 flex items-start justify-between gap-3">
           <div>

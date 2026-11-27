@@ -1,3 +1,4 @@
+import { departmentDisplayName } from "../../../data/masterData";
 import { SectionPanel } from "../SectionPanel";
 import { previewStatus } from "../../../data/hrEngine";
 import { useInSectionPanel } from "../panelContext";
@@ -45,7 +46,7 @@ export function HrTurnoverSection({
   const hireColumns: SummaryColumn<NewHire>[] = [
     { key: "employeeCode", label: "Employee code", render: (row) => row.employeeCode || "New employee" },
     { key: "position", label: "Position", render: (row) => row.position || "-" },
-    { key: "department", label: "Department", render: (row) => row.department },
+    { key: "department", label: "Department", render: (row) => departmentDisplayName(row.department) },
     { key: "startDate", label: "Start date", render: (row) => row.startDate || "-" },
     { key: "employmentType", label: "Type", render: (row) => row.employmentType },
     { key: "createdAt", label: "Created", render: (row) => formatTimestamp(row.createdAt) },
@@ -54,7 +55,7 @@ export function HrTurnoverSection({
   const exitColumns: SummaryColumn<ExitRecord>[] = [
     { key: "employeeCode", label: "Employee code", render: (row) => row.employeeCode || "New exit" },
     { key: "position", label: "Position", render: (row) => row.position || "-" },
-    { key: "department", label: "Department", render: (row) => row.department },
+    { key: "department", label: "Department", render: (row) => departmentDisplayName(row.department) },
     { key: "exitDate", label: "Exit date", render: (row) => row.exitDate || "-" },
     { key: "reason", label: "Reason", render: (row) => row.reason },
     { key: "createdAt", label: "Created", render: (row) => formatTimestamp(row.createdAt) },
@@ -167,7 +168,7 @@ export function HrTurnoverSection({
         readOnly={(source) => (
           <>
             <ReadOnlyField label="Position" value={source.position || "-"} />
-            <ReadOnlyField label="Department" value={source.department} />
+            <ReadOnlyField label="Department" value={departmentDisplayName(source.department)} />
             <ReadOnlyField label="Start date" value={source.startDate || "-"} />
             <ReadOnlyField label="Employment type" value={source.employmentType} />
           </>
@@ -234,7 +235,7 @@ export function HrTurnoverSection({
         readOnly={(source) => (
           <>
             <ReadOnlyField label="Position" value={source.position || "-"} />
-            <ReadOnlyField label="Department" value={source.department} />
+            <ReadOnlyField label="Department" value={departmentDisplayName(source.department)} />
             <ReadOnlyField label="Exit date" value={source.exitDate || "-"} />
             <ReadOnlyField label="Exit reason" value={source.reason} />
             <ReadOnlyField label="Exit interview" value={source.exitInterviewCompleted ? "Completed" : "Not completed"} />

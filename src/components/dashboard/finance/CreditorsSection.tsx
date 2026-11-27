@@ -1,3 +1,4 @@
+import { departmentDisplayName } from "../../../data/masterData";
 import { SectionPanel } from "../SectionPanel";
 import { previewFinanceStatus } from "../../../data/financeEngine";
 import {
@@ -175,7 +176,7 @@ export function CreditorsSection({
                 <ReadOnlyField label="Invoice number" value={source.invoiceNumber || "-"} />
                 <ReadOnlyField label="Invoice date" value={source.invoiceDate || "-"} />
                 <ReadOnlyField label="Due date" value={source.dueDate || "-"} />
-                <ReadOnlyField label="Department" value={source.department || "-"} />
+                <ReadOnlyField label="Department" value={departmentDisplayName(source.department) || "-"} />
                 <ReadOnlyField label="Cost centre" value={source.costCentre || "-"} />
                 <ReadOnlyField label="Project" value={source.project || "-"} />
                 <ReadOnlyField label="Invoice amount" value={source.invoiceAmount === null ? "-" : formatCurrency(source.invoiceAmount, config.currencySymbol)} />

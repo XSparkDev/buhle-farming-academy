@@ -60,7 +60,8 @@ describe("submitter names on shared pages", () => {
     act(() => currentStore.submitCycle("cyc-finance-2026-09", "Thabiso"));
 
     expect(screen.getByText("Submitted by")).toBeTruthy();
-    expect(screen.getByText("Thabiso")).toBeTruthy();
+    // The name also appears in the owner filter, so look in the table itself.
+    expect(screen.getByRole("cell", { name: "Thabiso" })).toBeTruthy();
   });
 
   it("shows who submitted the current cycle on the department dashboard", () => {

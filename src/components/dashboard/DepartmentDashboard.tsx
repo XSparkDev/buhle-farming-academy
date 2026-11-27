@@ -1,3 +1,4 @@
+import { FilteredTable } from "./FilteredTable";
 import { useState, type ComponentType, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { Department } from "../../types";
@@ -408,7 +409,9 @@ export function DepartmentDashboard({
           {risks.length === 0 ? (
             <p className="p-4 text-sm text-ink-soft/40">No active risks for this department.</p>
           ) : (
-            <table className="w-full text-left text-sm">
+            <FilteredTable rows={risks} searchLabel="Search department risks" textOf={(r) => `${r.name} ${r.description}`} statusOf={(r) => (r.level === "red" ? "Critical" : "Emerging")} ownerOf={(r) => r.owner} dateOf={(r) => r.dateDetected.slice(0, 10)}>
+{(visible) => (
+<table className="w-full text-left text-sm">
               <thead className="border-b border-ink/10 bg-ink/[0.03] text-xs uppercase text-ink-soft/40">
                 <tr>
                   <th className="px-4 py-2.5 font-medium">Risk</th>
@@ -418,7 +421,7 @@ export function DepartmentDashboard({
                 </tr>
               </thead>
               <tbody>
-                {risks.map((r) => {
+                {visible.map((r) => {
                   const action = actionMap.get(r.id);
                   return (
                     <tr key={r.id} className="border-b border-ink/5 last:border-0">
@@ -438,6 +441,8 @@ export function DepartmentDashboard({
                 })}
               </tbody>
             </table>
+)}
+</FilteredTable>
           )}
         </div>
       </section>

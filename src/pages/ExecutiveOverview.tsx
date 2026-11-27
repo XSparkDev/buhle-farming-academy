@@ -1,3 +1,4 @@
+import { FilteredTable } from "../components/dashboard/FilteredTable";
 import type { ReactNode } from "react";
 import type { Risk } from "../types";
 import { useDataStore } from "../data/DataStoreContext";
@@ -341,7 +342,9 @@ export function ExecutiveOverview() {
           </span>
         </h2>
         <div className="card-surface overflow-x-auto rounded-3xl border border-ink/10 shadow-sm">
-          <table className="w-full min-w-[48rem] text-left text-sm">
+          <FilteredTable rows={submissionRows} searchLabel="Search submissions by department" textOf={({ department, cycle }) => `${departmentDisplayName(department)} ${cycle.reportingPeriod}`} statusOf={({ cycle }) => getEffectiveStatus(cycle)} ownerOf={({ cycle }) => cycle.submittedBy ?? ""} dateOf={({ cycle }) => cycle.dueDate}>
+{(visible) => (
+<table className="w-full min-w-[48rem] text-left text-sm">
             <thead className="border-b border-ink/10 bg-ink/[0.03] text-xs uppercase text-ink-soft/40">
               <tr>
                 <th className="px-4 py-2.5 font-medium">Department</th>
@@ -353,7 +356,7 @@ export function ExecutiveOverview() {
               </tr>
             </thead>
             <tbody>
-              {submissionRows.map(({ department, cycle }) => {
+              {visible.map(({ department, cycle }) => {
                 const status = getEffectiveStatus(cycle);
                 const days = daysUntilDue(cycle);
                 return (
@@ -376,6 +379,8 @@ export function ExecutiveOverview() {
               })}
             </tbody>
           </table>
+)}
+</FilteredTable>
         </div>
       </section>
 

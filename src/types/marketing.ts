@@ -152,6 +152,7 @@ export interface EnquiryRecord {
   id: string;
   /** ISO timestamp set when the row is first created. */
   createdAt?: string;
+  updatedAt?: string;
   firstName?: string;
   surname?: string;
   cell?: string;
@@ -202,6 +203,7 @@ export interface CampaignRecord {
   id: string;
   /** ISO timestamp set when the row is first created. */
   createdAt?: string;
+  updatedAt?: string;
   /** Campaign name, which the enquiry register references. */
   name: string;
   channel: CampaignChannel | "";
@@ -253,6 +255,7 @@ export interface LeadSourceRecord {
   id: string;
   /** ISO timestamp set when the row is first created. */
   createdAt?: string;
+  updatedAt?: string;
   /** Configured lead source. */
   source: LeadSource | "";
   /** ISO period the figures cover. */
@@ -287,6 +290,7 @@ export interface PartnershipRecord {
   id: string;
   /** ISO timestamp set when the row is first created. */
   createdAt?: string;
+  updatedAt?: string;
   /** Partner organisation or person. */
   partner: string;
   type: PartnershipType | "";

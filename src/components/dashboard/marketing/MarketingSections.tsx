@@ -4,7 +4,6 @@ import {
   Fieldset,
   NumberField,
   Readout,
-  RecordTable,
   SelectField,
   TextArea,
   TextField,
@@ -53,10 +52,12 @@ import {
   type RecordEditState,
   type RegisterEditHandle,
 } from "../useRegisterEditor";
-import { validateMarketingReport } from "../../../data/marketingValidation";
+import { normaliseCell, validateMarketingReport } from "../../../data/marketingValidation";
+import { formatTimestamp } from "../../../data/format";
 import { websiteCsvSpec } from "../../../data/marketingCsv";
 import { CsvImportWizard } from "../../common/CsvImportWizard";
 import { Modal } from "../../common/Modal";
+import { ConfirmRemoveButton } from "../ConfirmDialog";
 
 /**
  * The five Marketing registers.
@@ -235,6 +236,9 @@ export function EnquirySection({
   kpis,
   config,
   actor,
+  edit,
+  setEdit,
+  editRef,
 }: {
   report: MarketingReport;
   data: MarketingEnquiryData;
@@ -242,7 +246,7 @@ export function EnquirySection({
   kpis: Kpi[];
   config: MarketingConfig;
   actor: string;
-}) {
+} & MarketingRegisterEditProps<EnquiryRecord>) {
   const summary = summariseEnquiries(report);
   const update = (id: string, patch: Partial<EnquiryRecord>) =>
     onChange({
@@ -257,9 +261,7 @@ export function EnquirySection({
       }),
     });
 
-  const responseTimes = data.records
-    .map((r) => responseTimeDays(r))
-    .filter((v): v is number => v !== null);
+  const responseTimes = data.records.map((r) => responseTimeDays(r)).filter((v): v is number => v !== null);
   const averageResponse =
     responseTimes.length > 0
       ? Math.round((responseTimes.reduce((sum, v) => sum + v, 0) / responseTimes.length) * 10) / 10
@@ -267,6 +269,67 @@ export function EnquirySection({
 
   const enqKpi = kpis.find((k) => k.id === "kpi-enquiries");
   const convKpi = kpis.find((k) => k.id === "kpi-conversion");
+
+  const filterFields = [
+    { key: "channel", label: "Channel", options: config.enquiryChannels as string[] },
+    { key: "programmeInterest", label: "Programme", options: config.programmes as string[] },
+    { key: "province", label: "Province", options: config.provinces as string[] },
+  ];
+  const filter = useRegisterFilter(data.records, {
+    searchKeys: ["firstName", "surname", "cell"],
+    statusKey: "status",
+    dateKey: "dateReceived",
+    fields: filterFields,
+  });
+
+  const editor = useRegisterEditor<EnquiryRecord>({
+    edit,
+    setEdit,
+    editRef,
+    validate: (draft) =>
+      draftIssues(
+        report,
+        data,
+        data.records.filter((r) => r.id !== draft.id),
+        draft,
+        "enquiries",
+        config
+      ),
+    // A South African cell is stored in one canonical form so the duplicate
+    // check cannot miss "082..." and "+2782..." describing the same person.
+    commit: (id, draft) => update(id, { ...draft, cell: normaliseCell(draft.cell ?? "") }),
+    dropRow: (id) => onChange({ ...data, records: data.records.filter((r) => r.id !== id) }),
+  });
+  const { patchDraft } = editor;
+
+  const summaryColumns: SummaryColumn<EnquiryRecord>[] = [
+    {
+      key: "name",
+      label: "Name",
+      render: (row) => [row.firstName, row.surname].filter(Boolean).join(" ") || "-",
+    },
+    { key: "cell", label: "Cell", render: (row) => row.cell || "-" },
+    { key: "programmeInterest", label: "Programme", render: (row) => row.programmeInterest || "-" },
+    { key: "channel", label: "Channel", render: (row) => row.channel || "-" },
+    { key: "dateReceived", label: "Received", render: (row) => row.dateReceived || "-" },
+    { key: "createdAt", label: "Created", render: (row) => formatTimestamp(row.createdAt) },
+  ];
+
+  const statusHistory = (row: EnquiryRecord) => (
+    <div className="sm:col-span-3 flex flex-col gap-1 rounded-xl bg-ink/[0.03] px-3 py-2">
+      <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">Status history</span>
+      {(row.statusChanges ?? []).length === 0 ? (
+        <span className="text-[11px] text-ink-soft/50">No changes recorded.</span>
+      ) : (
+        (row.statusChanges ?? []).map((change, i) => (
+          <span key={i} className="text-[11px] text-ink-soft/70">
+            {change.from || "Not set"} → {change.to} · {change.by} · {new Date(change.at).toLocaleDateString("en-ZA")}
+          </span>
+        ))
+      )}
+      <span className="text-[10px] text-ink-soft/40">Kept for this demo session only.</span>
+    </div>
+  );
 
   return (
     <div className="flex flex-col gap-4">
@@ -286,204 +349,124 @@ export function EnquirySection({
       ) : (
         <>
           <Fieldset
-            title="Enquiry register (typed)"
-            description="One row per person who asked about a programme. The outcome is what makes the conversion rate derivable, so an open enquiry stays blank rather than being guessed at."
+            title="Enquiry register"
+            description="One compact row per person who asked about a programme. The outcome is what makes the conversion rate derivable, so an open enquiry stays blank rather than being guessed at."
           >
-            <RecordTable<EnquiryRecord>
-              rows={data.records}
-              onUpdate={update}
-              onRemove={(id) => onChange({ ...data, records: data.records.filter((r) => r.id !== id) })}
-              onAdd={() => onChange({ ...data, records: [...data.records, { ...blankEnquiryRecord(), id: uid() }] })}
-              addLabel="Add enquiry"
-              emptyText="No enquiries recorded yet."
-              columns={[
-                {
-                  key: "firstName",
-                  label: "First name",
-                  render: (row, patch) => (
-                    <TextField label="First name" value={row.firstName ?? ""} onChange={(v) => patch({ firstName: v } as never)} />
-                  ),
-                },
-                {
-                  key: "surname",
-                  label: "Surname",
-                  render: (row, patch) => (
-                    <TextField label="Surname" value={row.surname ?? ""} onChange={(v) => patch({ surname: v } as never)} />
-                  ),
-                },
-                {
-                  key: "cell",
-                  label: "Cell number",
-                  render: (row, patch) => (
-                    <TextField label="Cell number" value={row.cell ?? ""} onChange={(v) => patch({ cell: v } as never)} />
-                  ),
-                },
-                {
-                  key: "email",
-                  label: "Email",
-                  render: (row, patch) => (
-                    <TextField label="Email" value={row.email ?? ""} onChange={(v) => patch({ email: v } as never)} />
-                  ),
-                },
-                {
-                  key: "channel",
-                  label: "Channel",
-                  required: true,
-                  render: (row, patch) => (
-                    <SelectField
-                      label="Channel"
-                      value={row.channel}
-                      options={config.enquiryChannels}
-                      required
-                      onChange={(v) => patch({ channel: v } as never)}
-                    />
-                  ),
-                },
-                {
-                  key: "dateReceived",
-                  label: "Date received",
-                  required: true,
-                  render: (row, patch) => (
-                    <TextField
-                      label="Date received"
-                      type="date"
-                      value={row.dateReceived}
-                      required
-                      onChange={(v) => patch({ dateReceived: v } as never)}
-                    />
-                  ),
-                },
-                {
-                  key: "programmeInterest",
-                  label: "Programme",
-                  required: true,
-                  render: (row, patch) => (
-                    <SelectField
-                      label="Programme of interest"
-                      value={row.programmeInterest}
-                      options={config.programmes}
-                      required
-                      onChange={(v) => patch({ programmeInterest: v } as never)}
-                    />
-                  ),
-                },
-                {
-                  key: "courseOfInterest",
-                  label: "Course of interest",
-                  render: (row, patch) => (
-                    <SelectField
-                      label="Course of interest"
-                      value={row.courseOfInterest ?? ""}
-                      options={config.courses}
-                      blankLabel={config.courses.length === 0 ? "No courses added yet" : "Not set"}
-                      blankDisabled={config.courses.length === 0}
-                      onChange={(v) => patch({ courseOfInterest: v } as never)}
-                      hint="Courses are added in Administration."
-                    />
-                  ),
-                },
-                {
-                  key: "province",
-                  label: "Province",
-                  render: (row, patch) => (
-                    <SelectField
-                      label="Province"
-                      value={row.province}
-                      options={config.provinces}
-                      onChange={(v) => patch({ province: v } as never)}
-                    />
-                  ),
-                },
-                {
-                  key: "status",
-                  label: "Status",
-                  required: true,
-                  render: (row, patch) => (
-                    <SelectField
-                      label="Status"
-                      value={row.status}
-                      options={config.enquiryStatuses}
-                      required
-                      onChange={(v) => patch({ status: v } as never)}
-                    />
-                  ),
-                },
-                {
-                  key: "statusChanges",
-                  label: "Status history",
-                  render: (row) => (
-                    <div className="flex flex-col gap-1 rounded-xl bg-ink/[0.03] px-2 py-1.5">
-                      <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">
-                        Status history
-                      </span>
-                      {(row.statusChanges ?? []).length === 0 ? (
-                        <span className="text-[11px] text-ink-soft/50">No changes recorded.</span>
-                      ) : (
-                        (row.statusChanges ?? []).map((change, i) => (
-                          <span key={i} className="text-[11px] text-ink-soft/70">
-                            {change.from || "Not set"} → {change.to} · {change.by} ·{" "}
-                            {new Date(change.at).toLocaleDateString("en-ZA")}
-                          </span>
-                        ))
-                      )}
-                      <span className="text-[10px] text-ink-soft/40">Kept for this demo session only.</span>
-                    </div>
-                  ),
-                },
-                {
-                  key: "outcome",
-                  label: "Outcome",
-                  render: (row, patch) => (
-                    <SelectField
-                      label="Outcome"
-                      value={row.outcome}
-                      options={config.enquiryOutcomes}
-                      onChange={(v) => patch({ outcome: v } as never)}
-                      hint="Leave blank while the enquiry is still open."
-                    />
-                  ),
-                },
-                {
-                  key: "outcomeDate",
-                  label: "Outcome date",
-                  render: (row, patch) => (
-                    <TextField label="Outcome date" type="date" value={row.outcomeDate} onChange={(v) => patch({ outcomeDate: v } as never)} />
-                  ),
-                },
-                {
-                  key: "contactVerified",
-                  label: "Contact verified",
-                  render: (row, patch) => (
-                    <Checkbox
-                      label="Contact details verified"
-                      checked={row.contactVerified}
-                      onChange={(v) => patch({ contactVerified: v } as never)}
-                      hint="An unverified contact is excluded from the reportable conversion rate."
-                    />
-                  ),
-                },
-                {
-                  key: "handledBy",
-                  label: "Handled by",
-                  render: (row, patch) => (
-                    <TextField label="Handled by" value={row.handledBy} onChange={(v) => patch({ handledBy: v } as never)} />
-                  ),
-                },
-                {
-                  key: "notes",
-                  label: "Notes",
-                  render: (row, patch) => (
-                    <TextArea
-                      label="Notes"
-                      value={row.notes}
-                      onChange={(v) => patch({ notes: v } as never)}
-                      rows={1}
-                      placeholder="Name the campaign here if the enquiry came from one"
-                    />
-                  ),
-                },
-              ]}
+            <RegisterFilterBar
+              filter={filter.filter}
+              setFilter={filter.setFilter}
+              onClear={filter.clear}
+              showing={filter.filtered.length}
+              total={data.records.length}
+              statuses={config.enquiryStatuses as string[]}
+              fields={filterFields}
+              searchLabel="Search name or cell"
             />
+            <RegisterControls
+              blocked={Boolean(edit)}
+              message={editor.blockedMessage}
+              addLabel="Add enquiry"
+              onAdd={() => {
+                const row = {
+                  ...blankEnquiryRecord(),
+                  id: uid(),
+                  createdAt: new Date().toISOString(),
+                };
+                onChange({ ...data, records: [...data.records, row] });
+                editor.startEdit(row, true);
+              }}
+            />
+            <div className="flex flex-col gap-2">
+              {filter.filtered.length === 0 ? (
+                <p className="rounded-xl bg-ink/[0.03] px-3 py-3 text-xs text-ink-soft/50">
+                  No enquiries recorded yet. Adjust the filters or add an enquiry.
+                </p>
+              ) : (
+                filter.filtered.map((row, index) => {
+                  const isEditing = editor.isEditing(row.id);
+                  const source = isEditing && edit ? edit.draft : row;
+                  return (
+                    <RecordBlock<EnquiryRecord>
+                      key={row.id}
+                      row={source}
+                      index={index}
+                      summaryColumns={summaryColumns}
+                      status={row.status}
+                      highlight={editor.highlightId === row.id}
+                      expanded={editor.expanded.includes(row.id) || isEditing}
+                      editing={isEditing}
+                      errors={isEditing ? editor.errors : []}
+                      onToggle={() => editor.toggle(row.id)}
+                      onEdit={() => (isEditing ? editor.discardEdit() : editor.startEdit(row))}
+                      onSave={editor.saveEdit}
+                      onCancel={editor.discardEdit}
+                      createdAt={row.createdAt}
+                      updatedAt={row.updatedAt}
+                      editFields={
+                        <>
+                          <div className="sm:col-span-3 flex flex-col gap-2">
+                            <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">Person</p>
+                            <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+                              <TextField label="First name" value={source.firstName ?? ""} onChange={(v) => patchDraft({ firstName: v })} />
+                              <TextField label="Surname" value={source.surname ?? ""} onChange={(v) => patchDraft({ surname: v })} />
+                              <TextField label="Cell number" value={source.cell ?? ""} onChange={(v) => patchDraft({ cell: v })} hint="0XXXXXXXXX or +27XXXXXXXXX" />
+                              <TextField label="Email" value={source.email ?? ""} onChange={(v) => patchDraft({ email: v })} />
+                              <SelectField label="Province" value={source.province} options={config.provinces} onChange={(v) => patchDraft({ province: v })} />
+                            </div>
+                          </div>
+                          <div className="sm:col-span-3 flex flex-col gap-2">
+                            <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">Enquiry</p>
+                            <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+                              <SelectField label="Channel" value={source.channel} options={config.enquiryChannels} required onChange={(v) => patchDraft({ channel: v })} />
+                              <TextField label="Date received" type="date" value={source.dateReceived} required onChange={(v) => patchDraft({ dateReceived: v })} />
+                              <SelectField label="Programme of interest" value={source.programmeInterest} options={config.programmes} required onChange={(v) => patchDraft({ programmeInterest: v })} />
+                              <SelectField label="Course of interest" value={source.courseOfInterest ?? ""} options={config.courses} blankLabel={config.courses.length === 0 ? "No courses added yet" : "Not set"} blankDisabled={config.courses.length === 0} onChange={(v) => patchDraft({ courseOfInterest: v })} hint="Courses are added in Administration." />
+                              <SelectField label="Status" value={source.status} options={config.enquiryStatuses} required onChange={(v) => patchDraft({ status: v })} />
+                              <SelectField label="Outcome" value={source.outcome} options={config.enquiryOutcomes} onChange={(v) => patchDraft({ outcome: v })} hint="Leave blank while the enquiry is still open." />
+                              <TextField label="Outcome date" type="date" value={source.outcomeDate} onChange={(v) => patchDraft({ outcomeDate: v })} />
+                            </div>
+                          </div>
+                          <div className="sm:col-span-3 flex flex-col gap-2">
+                            <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">Follow-up</p>
+                            <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+                              <Checkbox label="Contact details verified" checked={source.contactVerified} onChange={(v) => patchDraft({ contactVerified: v })} hint="An unverified contact is excluded from the reportable conversion rate." />
+                              <TextField label="Handled by" value={source.handledBy} onChange={(v) => patchDraft({ handledBy: v })} />
+                              <TextArea label="Notes" value={source.notes} onChange={(v) => patchDraft({ notes: v })} rows={1} placeholder="Name the campaign here if the enquiry came from one" />
+                            </div>
+                          </div>
+                        </>
+                      }
+                      readOnly={
+                        <>
+                          <ReadOnlyField label="Name" value={[source.firstName, source.surname].filter(Boolean).join(" ") || "-"} />
+                          <ReadOnlyField label="Cell" value={source.cell || "-"} />
+                          <ReadOnlyField label="Email" value={source.email || "-"} />
+                          <ReadOnlyField label="Channel" value={source.channel || "-"} />
+                          <ReadOnlyField label="Programme" value={source.programmeInterest || "-"} />
+                          <ReadOnlyField label="Course" value={source.courseOfInterest || "-"} />
+                          <ReadOnlyField label="Province" value={source.province || "-"} />
+                          <ReadOnlyField label="Status" value={<StatusChip status={source.status} compact />} />
+                          <ReadOnlyField label="Outcome" value={source.outcome || "-"} />
+                          <ReadOnlyField label="Outcome date" value={source.outcomeDate || "-"} />
+                          <ReadOnlyField label="Contact verified" value={source.contactVerified ? "Yes" : "No"} />
+                          <ReadOnlyField label="Handled by" value={source.handledBy || "-"} />
+                          <ReadOnlyField label="Notes" value={source.notes || "-"} />
+                        </>
+                      }
+                      actions={
+                        <ConfirmRemoveButton
+                          label="Remove"
+                          name={`enquiry from ${[row.firstName, row.surname].filter(Boolean).join(" ") || "unknown"}`}
+                          onConfirm={() => onChange({ ...data, records: data.records.filter((r) => r.id !== row.id) })}
+                        />
+                      }
+                    >
+                      {!isEditing && statusHistory(row)}
+                    </RecordBlock>
+                  );
+                })
+              )}
+            </div>
           </Fieldset>
 
           <ReadoutStrip
@@ -492,73 +475,50 @@ export function EnquirySection({
               { label: "Converted", value: count(summary?.converted) },
               {
                 label: "Conversion rate",
-                value: summary?.conversionRatePct === null || summary?.conversionRatePct === undefined ? "-" : pct(summary.conversionRatePct),
+                value: pct(summary?.conversionRatePct),
                 hint: summary?.conversionRatePct === null || summary?.conversionRatePct === undefined ? "Not derivable yet" : undefined,
               },
               { label: "Still deciding", value: count(summary?.open), hint: "Not a failure, just unresolved" },
             ]}
           />
 
-          <>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  <Readout label="Enquiries recorded" value={count(summary?.total)} />
-                  <Readout label="Excluding duplicates" value={count(summary?.totalExcludingDuplicates)} />
-                  <Readout label="Converted" value={count(summary?.converted)} />
-                  <Readout label="Still deciding" value={count(summary?.open)} hint="Not a failure, just unresolved" />
-                </div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <Readout label="Excluding duplicates" value={count(summary?.totalExcludingDuplicates)} />
+            <Readout label="Duplicates excluded" value={count(summary?.duplicates)} />
+            <Readout label="Unverifiable contacts" value={count(summary?.unverifiable)} />
+            <Readout label="Reportable rate" value={pct(summary?.reportableConversionRatePct)} />
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Readout
+              label="Average days to first contact"
+              value={
+                averageResponse === null
+                  ? "Not derivable yet"
+                  : `${averageResponse.toLocaleString("en-ZA", { maximumFractionDigits: 1 })} days`
+              }
+              hint="From New to first Contacted, from the status history on each enquiry"
+            />
+          </div>
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <Readout
-                    label="Average days to first contact"
-                    value={
-                      averageResponse === null
-                        ? "Not derivable yet"
-                        : `${averageResponse.toLocaleString("en-ZA", { maximumFractionDigits: 1 })} days`
-                    }
-                    hint="From New to first Contacted, from the status history on each enquiry"
-                  />
-                </div>
+          {summary && summary.outcomesRecorded === 0 && (
+            <NoDataNote
+              what="Conversion rate"
+              reason={`No outcome has been recorded for any of the ${summary.totalExcludingDuplicates} enquiries. Reporting 0% would say every enquiry failed, which is not what is known, so the KPI will be left uncalculated.`}
+            />
+          )}
 
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  <Readout
-                    label="Conversion rate"
-                    value={pct(summary?.conversionRatePct)}
-                    hint="Converted of all enquiries, excluding duplicates"
-                  />
-                  <Readout
-                    label="Reportable rate"
-                    value={pct(summary?.reportableConversionRatePct)}
-                    hint="Excludes unverified contacts entirely"
-                  />
-                  <Readout label="Unverifiable contacts" value={count(summary?.unverifiable)} />
-                  <Readout label="Duplicates excluded" value={count(summary?.duplicates)} />
-                </div>
-
-                {summary && summary.outcomesRecorded === 0 && (
-                  <NoDataNote
-                    what="Conversion rate"
-                    reason={`No outcome has been recorded for any of the ${summary.totalExcludingDuplicates} enquiries. Reporting 0% would say every enquiry failed, which is not what is known, so the KPI will be left uncalculated.`}
-                  />
-                )}
-
-                <MarketingWarningPreview
-                  config={config}
-                  items={[
-                    {
-                      kpi: enqKpi,
-                      value: summary?.total ?? null,
-                      emptyNote: "No enquiries recorded.",
-                      label: "Student (Training) Enquiries",
-                    },
-                    {
-                      kpi: convKpi,
-                      value: summary?.reportableConversionRatePct ?? null,
-                      emptyNote: "No outcomes recorded, so no rate to calculate.",
-                      label: "Enquiry to Enrolment Conversion",
-                    },
-                  ]}
-                />
-          </>
+          <MarketingWarningPreview
+            config={config}
+            items={[
+              { kpi: enqKpi, value: summary?.total ?? null, emptyNote: "No enquiries recorded.", label: "Student (Training) Enquiries" },
+              {
+                kpi: convKpi,
+                value: summary?.reportableConversionRatePct ?? null,
+                emptyNote: "No outcomes recorded, so no rate to calculate.",
+                label: "Enquiry to Enrolment Conversion",
+              },
+            ]}
+          />
 
           <Commentary
             value={data.commentary}
@@ -581,16 +541,55 @@ export function CampaignSection({
   onChange,
   kpis,
   config,
+  edit,
+  setEdit,
+  editRef,
 }: {
   report: MarketingReport;
   data: MarketingCampaignData;
   onChange: (data: MarketingCampaignData) => void;
   kpis: Kpi[];
   config: MarketingConfig;
-}) {
+} & MarketingRegisterEditProps<CampaignRecord>) {
   const summary = summariseCampaigns(report);
   const update = (id: string, patch: Partial<CampaignRecord>) =>
     onChange({ ...data, records: data.records.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
+
+  const filterFields = [
+    { key: "channel", label: "Channel", options: config.campaignChannels as string[] },
+  ];
+  const filter = useRegisterFilter(data.records, {
+    searchKeys: ["name", "notes"],
+    statusKey: "status",
+    dateKey: "startDate",
+    fields: filterFields,
+  });
+  const editor = useRegisterEditor<CampaignRecord>({
+    edit,
+    setEdit,
+    editRef,
+    validate: (draft) =>
+      draftIssues(
+        report,
+        data,
+        data.records.filter((r) => r.id !== draft.id),
+        draft,
+        "campaigns",
+        config
+      ),
+    commit: (id, draft) => update(id, draft),
+    dropRow: (id) => onChange({ ...data, records: data.records.filter((r) => r.id !== id) }),
+  });
+  const { patchDraft } = editor;
+
+  const summaryColumns: SummaryColumn<CampaignRecord>[] = [
+    { key: "name", label: "Campaign", render: (row) => row.name || "-" },
+    { key: "channel", label: "Channel", render: (row) => row.channel || "-" },
+    { key: "status", label: "Status", render: (row) => row.status || "-" },
+    { key: "startDate", label: "Start", render: (row) => row.startDate || "-" },
+    { key: "reach", label: "Reach", render: (row) => count(row.reach) },
+    { key: "spend", label: "Spend", render: (row) => money(row.spend, config.currencySymbol) },
+  ];
 
   // One view of the same records by channel: the donut counts campaigns, the
   // bar list totals reach. Both are computed here and never typed.
@@ -660,215 +659,147 @@ export function CampaignSection({
             title="Campaign register (typed)"
             description="One row per campaign. Spend is recorded here and the enquiries it produced are recorded on the enquiry register with the campaign named, which is what makes cost per enquiry derivable instead of typed."
           >
-            <RecordTable<CampaignRecord>
-              rows={data.records}
-              onUpdate={update}
-              onRemove={(id) => onChange({ ...data, records: data.records.filter((r) => r.id !== id) })}
-              onAdd={() => onChange({ ...data, records: [...data.records, { ...blankCampaignRecord(), id: uid() }] })}
+            <RegisterFilterBar
+              filter={filter.filter}
+              setFilter={filter.setFilter}
+              onClear={filter.clear}
+              showing={filter.filtered.length}
+              total={data.records.length}
+              statuses={config.campaignStatuses as string[]}
+              fields={filterFields}
+              searchLabel="Search campaign"
+            />
+            <RegisterControls
+              blocked={Boolean(edit)}
+              message={editor.blockedMessage}
               addLabel="Add campaign"
-              emptyText="No campaigns recorded yet."
-              columns={[
-                {
-                  key: "name",
-                  label: "Name",
-                  required: true,
-                  render: (row, patch) => (
-                    <TextField
-                      label="Campaign name"
-                      value={row.name}
-                      required
-                      onChange={(v) => patch({ name: v } as never)}
-                      hint="Referenced by the enquiry register."
-                    />
-                  ),
-                },
-                {
-                  key: "channel",
-                  label: "Channel",
-                  required: true,
-                  render: (row, patch) => (
-                    <SelectField
-                      label="Channel"
-                      value={row.channel}
-                      options={config.campaignChannels}
-                      required
-                      onChange={(v) => patch({ channel: v } as never)}
-                    />
-                  ),
-                },
-                {
-                  key: "status",
-                  label: "Status",
-                  required: true,
-                  render: (row, patch) => (
-                    <SelectField
-                      label="Status"
-                      value={row.status}
-                      options={config.campaignStatuses}
-                      required
-                      onChange={(v) => patch({ status: v } as never)}
-                    />
-                  ),
-                },
-                {
-                  key: "startDate",
-                  label: "Start date",
-                  required: true,
-                  render: (row, patch) => (
-                    <TextField
-                      label="Start date"
-                      type="date"
-                      value={row.startDate}
-                      required
-                      onChange={(v) => patch({ startDate: v } as never)}
-                    />
-                  ),
-                },
-                {
-                  key: "endDate",
-                  label: "End date",
-                  render: (row, patch) => (
-                    <TextField
-                      label="End date"
-                      type="date"
-                      value={row.endDate}
-                      onChange={(v) => patch({ endDate: v } as never)}
-                      hint="Required once the campaign has completed."
-                    />
-                  ),
-                },
-                {
-                  key: "budget",
-                  label: "Budget",
-                  render: (row, patch) => (
-                    <NumberField
-                      label="Budget"
-                      value={row.budget}
-                      onChange={(v) => patch({ budget: v } as never)}
-                      suffix={config.currencySymbol}
-                    />
-                  ),
-                },
-                {
-                  key: "spend",
-                  label: "Spend",
-                  render: (row, patch) => (
-                    <NumberField
-                      label="Spend"
-                      value={row.spend}
-                      onChange={(v) => patch({ spend: v } as never)}
-                      suffix={config.currencySymbol}
-                      hint="Actual, not committed."
-                    />
-                  ),
-                },
-                {
-                  key: "reach",
-                  label: "Reach",
-                  render: (row, patch) => (
-                    <NumberField label="Reach" value={row.reach} onChange={(v) => patch({ reach: v } as never)} />
-                  ),
-                },
-                {
-                  key: "reachTarget",
-                  label: "Reach target",
-                  render: (row, patch) => (
-                    <NumberField label="Reach target" value={row.reachTarget ?? null} onChange={(v) => patch({ reachTarget: v } as never)} />
-                  ),
-                },
-                {
-                  key: "impressions",
-                  label: "Impressions",
-                  render: (row, patch) => (
-                    <NumberField label="Impressions" value={row.impressions ?? null} onChange={(v) => patch({ impressions: v } as never)} />
-                  ),
-                },
-                {
-                  key: "clicks",
-                  label: "Clicks",
-                  render: (row, patch) => (
-                    <NumberField label="Clicks" value={row.clicks ?? null} onChange={(v) => patch({ clicks: v } as never)} />
-                  ),
-                },
-                {
-                  key: "videoViews",
-                  label: "Video views",
-                  render: (row, patch) => (
-                    <NumberField label="Video views" value={row.videoViews ?? null} onChange={(v) => patch({ videoViews: v } as never)} />
-                  ),
-                },
-                {
-                  key: "followersGained",
-                  label: "Followers gained",
-                  render: (row, patch) => (
-                    <NumberField label="Followers gained" value={row.followersGained ?? null} onChange={(v) => patch({ followersGained: v } as never)} />
-                  ),
-                },
-                {
-                  key: "likes",
-                  label: "Likes (total)",
-                  render: (row, patch) => (
-                    <NumberField label="Likes (total)" value={row.likes ?? null} onChange={(v) => patch({ likes: v } as never)} />
-                  ),
-                },
-                {
-                  key: "comments",
-                  label: "Comments (total)",
-                  render: (row, patch) => (
-                    <NumberField label="Comments (total)" value={row.comments ?? null} onChange={(v) => patch({ comments: v } as never)} />
-                  ),
-                },
-                {
-                  key: "shares",
-                  label: "Retweets / shares (total)",
-                  render: (row, patch) => (
-                    <NumberField label="Retweets / shares (total)" value={row.shares ?? null} onChange={(v) => patch({ shares: v } as never)} />
-                  ),
-                },
-                {
-                  key: "progress",
-                  label: "Reach, spend and time",
-                  wide: true,
-                  render: (row) => {
-                    const start = row.startDate ? new Date(row.startDate).getTime() : NaN;
-                    const end = row.endDate ? new Date(row.endDate).getTime() : NaN;
-                    const elapsed = Number.isFinite(start) && Number.isFinite(end) && end > start ? Math.min(1, Math.max(0, (today - start) / (end - start))) : null;
-                    return (
-                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              onAdd={() => {
+                const row = { ...blankCampaignRecord(), id: uid(), createdAt: new Date().toISOString() };
+                onChange({ ...data, records: [...data.records, row] });
+                editor.startEdit(row, true);
+              }}
+            />
+            <div className="flex flex-col gap-2">
+              {filter.filtered.length === 0 ? (
+                <p className="rounded-xl bg-ink/[0.03] px-3 py-3 text-xs text-ink-soft/50">
+                  No campaigns recorded yet. Adjust the filters or add a campaign.
+                </p>
+              ) : (
+                filter.filtered.map((row, index) => {
+                  const isEditing = editor.isEditing(row.id);
+                  const source = isEditing && edit ? edit.draft : row;
+                  const campaignStart = row.startDate ? new Date(row.startDate).getTime() : NaN;
+                  const campaignEnd = row.endDate ? new Date(row.endDate).getTime() : NaN;
+                  const elapsed =
+                    Number.isFinite(campaignStart) && Number.isFinite(campaignEnd) && campaignEnd > campaignStart
+                      ? Math.min(1, Math.max(0, (today - campaignStart) / (campaignEnd - campaignStart)))
+                      : NaN;
+                  return (
+                    <RecordBlock<CampaignRecord>
+                      key={row.id}
+                      row={source}
+                      index={index}
+                      summaryColumns={summaryColumns}
+                      status={row.status}
+                      highlight={editor.highlightId === row.id}
+                      expanded={editor.expanded.includes(row.id) || isEditing}
+                      editing={isEditing}
+                      errors={isEditing ? editor.errors : []}
+                      onToggle={() => editor.toggle(row.id)}
+                      onEdit={() => (isEditing ? editor.discardEdit() : editor.startEdit(row))}
+                      onSave={editor.saveEdit}
+                      onCancel={editor.discardEdit}
+                      createdAt={row.createdAt}
+                      updatedAt={row.updatedAt}
+                      editFields={
+                        <>
+                          <div className="sm:col-span-3 flex flex-col gap-2">
+                            <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">Campaign</p>
+                            <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+                              <TextField label="Campaign name" value={source.name} required onChange={(v) => patchDraft({ name: v })} hint="Referenced by the enquiry register." />
+                              <SelectField label="Channel" value={source.channel} options={config.campaignChannels} required onChange={(v) => patchDraft({ channel: v })} />
+                              <SelectField label="Status" value={source.status} options={config.campaignStatuses} required onChange={(v) => patchDraft({ status: v })} />
+                              <TextField label="Start date" type="date" value={source.startDate} required onChange={(v) => patchDraft({ startDate: v })} />
+                              <TextField label="End date" type="date" value={source.endDate} onChange={(v) => patchDraft({ endDate: v })} hint="Required once the campaign has completed." />
+                            </div>
+                          </div>
+                          <div className="sm:col-span-3 flex flex-col gap-2">
+                            <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">Spend and reach</p>
+                            <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+                              <NumberField label="Budget" value={source.budget} onChange={(v) => patchDraft({ budget: v })} suffix={config.currencySymbol} />
+                              <NumberField label="Spend" value={source.spend} onChange={(v) => patchDraft({ spend: v })} suffix={config.currencySymbol} hint="Actual, not committed." />
+                              <NumberField label="Reach" value={source.reach} onChange={(v) => patchDraft({ reach: v })} />
+                              <NumberField label="Reach target" value={source.reachTarget ?? null} onChange={(v) => patchDraft({ reachTarget: v })} />
+                              <button
+                                type="button"
+                                onClick={focusReachTarget}
+                                className="self-end rounded-full border border-ink/15 px-3 py-1.5 text-[11px] font-semibold text-ink hover:bg-ink/5"
+                              >
+                                Go to Reach target
+                              </button>
+                            </div>
+                          </div>
+                          <div className="sm:col-span-3 flex flex-col gap-2">
+                            <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">Engagement</p>
+                            <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+                              <NumberField label="Impressions" value={source.impressions ?? null} onChange={(v) => patchDraft({ impressions: v })} />
+                              <NumberField label="Clicks" value={source.clicks ?? null} onChange={(v) => patchDraft({ clicks: v })} />
+                              <NumberField label="Video views" value={source.videoViews ?? null} onChange={(v) => patchDraft({ videoViews: v })} />
+                              <NumberField label="Followers gained" value={source.followersGained ?? null} onChange={(v) => patchDraft({ followersGained: v })} />
+                              <NumberField label="Likes (total)" value={source.likes ?? null} onChange={(v) => patchDraft({ likes: v })} />
+                              <NumberField label="Comments (total)" value={source.comments ?? null} onChange={(v) => patchDraft({ comments: v })} />
+                              <NumberField label="Retweets / shares (total)" value={source.shares ?? null} onChange={(v) => patchDraft({ shares: v })} />
+                            </div>
+                          </div>
+                        </>
+                      }
+                      readOnly={
+                        <>
+                          <ReadOnlyField label="Channel" value={source.channel || "-"} />
+                          <ReadOnlyField label="Start date" value={source.startDate || "-"} />
+                          <ReadOnlyField label="End date" value={source.endDate || "-"} />
+                          <ReadOnlyField label="Budget" value={money(source.budget, config.currencySymbol)} />
+                          <ReadOnlyField label="Spend" value={money(source.spend, config.currencySymbol)} />
+                          <ReadOnlyField label="Reach" value={count(source.reach)} />
+                          <ReadOnlyField label="Reach target" value={count(source.reachTarget)} />
+                          <ReadOnlyField label="Impressions" value={count(source.impressions)} />
+                          <ReadOnlyField label="Clicks" value={count(source.clicks)} />
+                          <ReadOnlyField label="Likes" value={count(source.likes)} />
+                          <ReadOnlyField label="Comments" value={count(source.comments)} />
+                          <ReadOnlyField label="Shares" value={count(source.shares)} />
+                        </>
+                      }
+                      actions={
+                        <ConfirmRemoveButton
+                          label="Remove"
+                          name={`campaign "${row.name || "untitled"}"`}
+                          onConfirm={() => onChange({ ...data, records: data.records.filter((r) => r.id !== row.id) })}
+                        />
+                      }
+                    >
+                      <div className="sm:col-span-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
                         {row.reachTarget !== null && row.reachTarget !== undefined ? (
                           <ProgressBar label="Reach vs target" value={row.reach ?? 0} target={row.reachTarget} />
                         ) : (
-                          <div className="flex flex-col gap-1 rounded-xl border border-dashed border-butter-dark/60 bg-butter/10 px-2 py-1.5">
-                            <span className="text-[11px] font-semibold text-ink">Set a reach target</span>
-                            <button
-                              type="button"
-                              onClick={focusReachTarget}
-                              className="self-start rounded-full border border-ink/15 px-2 py-0.5 text-[10px] font-semibold text-ink hover:bg-white"
-                            >
-                              Go to Reach target
-                            </button>
-                          </div>
+                          <p className="self-center text-[11px] text-ink-soft/50">Set a reach target to see a progress bar.</p>
                         )}
                         {row.budget !== null && row.spend !== null ? (
                           <ProgressBar label="Spend vs budget" value={row.spend} target={row.budget} />
                         ) : (
-                          <span className="self-center text-[11px] text-ink-soft/50">
-                            Spend and budget are needed for a spend bar.
-                          </span>
+                          <p className="self-center text-[11px] text-ink-soft/50">Spend and budget are needed for a spend bar.</p>
                         )}
-                        {elapsed !== null ? (
+                        {Number.isFinite(elapsed) ? (
                           <ProgressBar label="Time elapsed" value={Math.round(elapsed * 100)} target={100} />
                         ) : (
-                          <span className="self-center text-[11px] text-ink-soft/50">
-                            Start and end dates are needed for a time bar.
-                          </span>
+                          <p className="self-center text-[11px] text-ink-soft/50">Start and end dates are needed for a time bar.</p>
                         )}
                       </div>
-                    );
-                  },
-                },
-              ]}
-            />
+                    </RecordBlock>
+                  );
+                })
+              )}
+            </div>
+
           </Fieldset>
 
           <Fieldset title="Campaign mix" description="Counted from the campaign register. No figure here is typed.">

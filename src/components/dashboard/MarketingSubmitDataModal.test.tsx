@@ -63,6 +63,19 @@ async function goToSection(name: RegExp) {
   await user.click(await screen.findByRole("button", { name }));
 }
 
+/** A newly added record opens in edit mode; return its block. */
+async function newEnquiryRow() {
+  const cancel = (await screen.findAllByRole("button", { name: "Cancel" })).at(-1) as HTMLElement;
+  return cancel.closest("article") as HTMLElement;
+}
+
+/** Open an existing record for editing and return its block. */
+async function editEnquiryRow(index: number) {
+  await user.click(await screen.findByRole("button", { name: `Edit record ${index}` }));
+  const cancel = (await screen.findAllByRole("button", { name: "Cancel" })).at(-1) as HTMLElement;
+  return cancel.closest("article") as HTMLElement;
+}
+
 async function markNotApplicable(what: RegExp) {
   await user.click(screen.getByRole("checkbox", { name: what }));
 }
@@ -79,7 +92,7 @@ async function reviewSubmission() {
 async function addOneConvertedEnquiry() {
   await goToSection(/^Enquiries/);
   await user.click(screen.getByRole("button", { name: /Add enquiry/ }));
-  const row = screen.getByRole("group", { name: /Row 1/ });
+  const row = await newEnquiryRow();
   await user.selectOptions(within(row).getByLabelText(/^Channel/), DEFAULT_MARKETING_CONFIG.enquiryChannels[0]);
   await user.type(within(row).getByLabelText(/^Date received/), "2026-09-02");
   await user.selectOptions(within(row).getByLabelText(/^Programme of interest/), "Learnership");
@@ -88,6 +101,7 @@ async function addOneConvertedEnquiry() {
   await user.selectOptions(within(row).getByLabelText(/^Outcome(?! date)/), "Enrolled");
   await user.type(within(row).getByLabelText(/^Outcome date/), "2026-09-10");
   await user.click(within(row).getByRole("checkbox", { name: /Contact details verified/ }));
+  await user.click(within(row).getByRole("button", { name: "Save" }));
 }
 
 /** Marks every register except enquiries Not Applicable, which leaves a report
@@ -127,7 +141,7 @@ describe("Marketing submission modal", () => {
     renderModal();
     await goToSection(/^Enquiries/);
     await user.click(screen.getByRole("button", { name: /Add enquiry/ }));
-    const row = screen.getByRole("group", { name: /Row 1/ });
+    const row = await newEnquiryRow();
     const channel = within(row).getByLabelText(/^Channel/);
     expect(within(channel).getByRole("option", { name: "Walk-in / Campus visit" })).toBeTruthy();
   });
@@ -136,7 +150,7 @@ describe("Marketing submission modal", () => {
     renderModal();
     await goToSection(/^Enquiries/);
     await user.click(screen.getByRole("button", { name: /Add enquiry/ }));
-    const row = screen.getByRole("group", { name: /Row 1/ });
+    const row = await newEnquiryRow();
     const course = within(row).getByLabelText(/^Course of interest/);
     const option = within(course).getByRole("option", { name: "No courses added yet" });
     expect(option.hasAttribute("disabled")).toBe(true);
@@ -167,10 +181,11 @@ describe("Marketing submission modal", () => {
 
     await goToSection(/^Enquiries/);
     await user.click(screen.getByRole("button", { name: /Add enquiry/ }));
-    const row = screen.getByRole("group", { name: /Row 1/ });
+    const row = await newEnquiryRow();
     await user.selectOptions(within(row).getByLabelText(/^Channel/), DEFAULT_MARKETING_CONFIG.enquiryChannels[0]);
     await user.type(within(row).getByLabelText(/^Date received/), "2026-09-02");
     await user.selectOptions(within(row).getByLabelText(/^Status/), "New");
+    await user.click(within(row).getByRole("button", { name: "Save" }));
 
     // The enquiry is real and counted, but nobody has said what became of it.
     expect((await screen.findAllByText(/No outcome has been recorded for any of the 1 enquiries/i)).length).toBeGreaterThan(
@@ -234,13 +249,21 @@ describe("Marketing submission modal", () => {
     renderModal();
     await goToSection(/^Enquiries/);
     await user.click(screen.getByRole("button", { name: /Add enquiry/ }));
-    const row = screen.getByRole("group", { name: /Row 1/ });
+    let row = await newEnquiryRow();
+    await user.selectOptions(within(row).getByLabelText(/^Channel/), DEFAULT_MARKETING_CONFIG.enquiryChannels[0]);
+    await user.type(within(row).getByLabelText(/^Date received/), "2026-09-02");
+    await user.selectOptions(within(row).getByLabelText(/^Programme of interest/), "Learnership");
     await user.selectOptions(within(row).getByLabelText(/^Status/), "New");
+    await user.click(within(row).getByRole("button", { name: "Save" }));
+    row = await editEnquiryRow(1);
     await user.selectOptions(within(row).getByLabelText(/^Status/), "Contacted");
+    await user.click(within(row).getByRole("button", { name: "Save" }));
+    await user.click(await screen.findByRole("button", { name: "Expand record 1" }));
+    const block = (await screen.findByRole("button", { name: "Collapse record 1" })).closest("article") as HTMLElement;
 
-    expect(within(row).getAllByText(/→ New/).length).toBeGreaterThan(0);
-    expect(within(row).getAllByText(/→ Contacted/).length).toBeGreaterThan(0);
-    expect(within(row).getByText(/Kept for this demo session only/)).toBeTruthy();
+    expect(within(block).getAllByText(/→ New/).length).toBeGreaterThan(0);
+    expect(within(block).getAllByText(/→ Contacted/).length).toBeGreaterThan(0);
+    expect(within(block).getByText(/Kept for this demo session only/)).toBeTruthy();
     expect(screen.getAllByText(/Average days to first contact/i).length).toBeGreaterThan(0);
   });
 

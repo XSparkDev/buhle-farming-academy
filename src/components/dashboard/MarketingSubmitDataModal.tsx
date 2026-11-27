@@ -20,6 +20,8 @@ import {
 import {
   MARKETING_SECTION_KEYS,
   MARKETING_SECTION_LABELS,
+  type CampaignRecord,
+  type EnquiryRecord,
   type LeadSourceRecord,
   type MarketingReport,
   type MarketingSectionKey,
@@ -116,8 +118,12 @@ export function MarketingSubmitDataModal({ open, onClose }: { open: boolean; onC
   const [done, setDone] = useState<{ nextDueDate?: string; nextPeriod?: string; warnings: number } | null>(null);
   // One open record per register, held here so a half-typed record survives a
   // move to another step.
+  const [enquiryEdit, setEnquiryEdit] = useState<RecordEditState<EnquiryRecord> | null>(null);
+  const [campaignEdit, setCampaignEdit] = useState<RecordEditState<CampaignRecord> | null>(null);
   const [leadEdit, setLeadEdit] = useState<RecordEditState<LeadSourceRecord> | null>(null);
   const [partnershipEdit, setPartnershipEdit] = useState<RecordEditState<PartnershipRecord> | null>(null);
+  const enquiryEditRef = useRef<RegisterEditHandle | null>(null);
+  const campaignEditRef = useRef<RegisterEditHandle | null>(null);
   const leadEditRef = useRef<RegisterEditHandle | null>(null);
   const partnershipEditRef = useRef<RegisterEditHandle | null>(null);
 
@@ -242,6 +248,10 @@ export function MarketingSubmitDataModal({ open, onClose }: { open: boolean; onC
 
   function handleClose() {
     setReport(null);
+    setEnquiryEdit(null);
+    setCampaignEdit(null);
+    setLeadEdit(null);
+    setPartnershipEdit(null);
     setShowReview(false);
     setIssues([]);
     setStep("enquiries");
@@ -351,6 +361,9 @@ export function MarketingSubmitDataModal({ open, onClose }: { open: boolean; onC
                   kpis={kpis}
                   config={marketingConfig}
                   actor={user?.name ?? "Unknown"}
+                  edit={enquiryEdit}
+                  setEdit={setEnquiryEdit}
+                  editRef={enquiryEditRef}
                 />
               )}
               {step === "campaigns" && (
@@ -360,6 +373,9 @@ export function MarketingSubmitDataModal({ open, onClose }: { open: boolean; onC
                   onChange={(campaigns) => update({ campaigns })}
                   kpis={kpis}
                   config={marketingConfig}
+                  edit={campaignEdit}
+                  setEdit={setCampaignEdit}
+                  editRef={campaignEditRef}
                 />
               )}
               {step === "leads" && (

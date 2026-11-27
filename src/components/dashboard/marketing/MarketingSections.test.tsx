@@ -38,7 +38,7 @@ function renderSection(node: ReactNode) {
 }
 
 describe("Marketing register readouts", () => {
-  it("shows reach, spend and time progress with a reach-target prompt and channel visuals", () => {
+  it("shows reach, spend and time progress with a reach-target prompt and channel visuals", async () => {
     const report = blank();
     report.campaigns.records = [
       {
@@ -64,13 +64,17 @@ describe("Marketing register readouts", () => {
         onChange={() => {}}
         kpis={[]}
         config={config}
+        {...editProps}
       />
     );
 
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Expand record 1" }));
     expect(screen.getAllByRole("img", { name: /Reach vs target/ }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole("img", { name: /Spend vs budget/ }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole("img", { name: /Time elapsed/ }).length).toBeGreaterThan(0);
-    expect(screen.getByText("Set a reach target")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Expand record 2" }));
+    expect(screen.getByText("Set a reach target to see a progress bar.")).toBeTruthy();
     expect(screen.getByRole("img", { name: /Campaigns by channel group/ })).toBeTruthy();
     expect(screen.getByRole("img", { name: /Reach by channel group/ })).toBeTruthy();
   });

@@ -12,6 +12,7 @@ export function RegisterFilterBar({
   owners = [],
   searchLabel = "Search records",
   showDates = true,
+  fields = [],
 }: {
   filter: RegisterFilterState;
   setFilter: (next: RegisterFilterState) => void;
@@ -22,8 +23,10 @@ export function RegisterFilterBar({
   owners?: readonly string[];
   searchLabel?: string;
   showDates?: boolean;
+  /** Extra select filters, e.g. Channel / Programme / Province. */
+  fields?: readonly { key: string; label: string; options: readonly string[] }[];
 }) {
-  const field = "rounded-full border border-ink/10 bg-white px-3 py-1.5 text-xs text-ink outline-none focus:border-butter-dark";
+  const controlClass = "rounded-full border border-ink/10 bg-white px-3 py-1.5 text-xs text-ink outline-none focus:border-butter-dark";
   return (
     <div className="flex flex-col gap-2 rounded-2xl border border-ink/10 bg-white/50 p-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -35,7 +38,7 @@ export function RegisterFilterBar({
             value={filter.search}
             onChange={(e) => setFilter({ ...filter, search: e.target.value })}
             placeholder={searchLabel}
-            className={field}
+            className={controlClass}
           />
         </label>
         {statuses.length > 0 && (
@@ -45,7 +48,7 @@ export function RegisterFilterBar({
               aria-label="Filter by status"
               value={filter.status}
               onChange={(e) => setFilter({ ...filter, status: e.target.value })}
-              className={field}
+              className={controlClass}
             >
               <option value="">All</option>
               {statuses.map((s) => (
@@ -63,7 +66,7 @@ export function RegisterFilterBar({
               aria-label="Filter by owner"
               value={filter.owner}
               onChange={(e) => setFilter({ ...filter, owner: e.target.value })}
-              className={field}
+              className={controlClass}
             >
               <option value="">All</option>
               {owners.map((o) => (
@@ -74,6 +77,26 @@ export function RegisterFilterBar({
             </select>
           </label>
         )}
+        {fields.map((field) => (
+          <label className="flex items-center gap-2" key={field.key}>
+            <span className="text-[11px] font-medium text-ink-soft/50">{field.label}</span>
+            <select
+              aria-label={`Filter by ${field.label.toLowerCase()}`}
+              value={filter.extras[field.key] ?? ""}
+              onChange={(e) =>
+                setFilter({ ...filter, extras: { ...filter.extras, [field.key]: e.target.value } })
+              }
+              className={controlClass}
+            >
+              <option value="">All</option>
+              {field.options.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
+          </label>
+        ))}
         {showDates && (
           <>
             <label className="flex items-center gap-2">
@@ -83,7 +106,7 @@ export function RegisterFilterBar({
                 aria-label="Filter from date"
                 value={filter.from}
                 onChange={(e) => setFilter({ ...filter, from: e.target.value })}
-                className={field}
+                className={controlClass}
               />
             </label>
             <label className="flex items-center gap-2">
@@ -93,7 +116,7 @@ export function RegisterFilterBar({
                 aria-label="Filter to date"
                 value={filter.to}
                 onChange={(e) => setFilter({ ...filter, to: e.target.value })}
-                className={field}
+                className={controlClass}
               />
             </label>
           </>

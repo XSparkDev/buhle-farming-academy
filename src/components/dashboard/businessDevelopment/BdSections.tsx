@@ -3,7 +3,12 @@ import { RecordBlock, ReadOnlyField, type SummaryColumn } from "../RecordBlock";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { RegisterFilterBar } from "../RegisterFilterBar";
 import { useRegisterFilter } from "../useRegisterFilter";
-import { useRegisterEditor, type RecordEditState, type RegisterEditHandle } from "../useRegisterEditor";
+import {
+  RegisterGuardNote,
+  useRegisterEditor,
+  type RecordEditState,
+  type RegisterEditHandle,
+} from "../useRegisterEditor";
 import { ProgressBarSegmented } from "../ProgressBarSegmented";
 import { StatusChip } from "../StatusChip";
 import {
@@ -226,10 +231,12 @@ function RegisterControls({
   onAdd,
   addLabel,
   blocked,
+  message,
 }: {
   onAdd: () => void;
   addLabel: string;
   blocked: boolean;
+  message?: string | null;
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -242,6 +249,7 @@ function RegisterControls({
         + {addLabel}
       </button>
       {blocked && <span className="text-[11px] text-ink-soft/50">Save or cancel the open record first</span>}
+      <RegisterGuardNote message={message} />
     </div>
   );
 }
@@ -340,6 +348,7 @@ export function LeadSection({
         />
         <RegisterControls
           blocked={Boolean(edit)}
+          message={editor.blockedMessage}
           addLabel="Add lead"
           onAdd={() => {
             const row = { ...blankLead(), id: uid(), owner: actor };
@@ -363,6 +372,7 @@ export function LeadSection({
                   key={row.id}
                   row={source}
                   index={index}
+                  highlight={editor.highlightId === row.id}
                   summaryColumns={summaryColumns}
                   status={row.status}
                   expanded={editor.expanded.includes(row.id) || isEditing}
@@ -493,6 +503,7 @@ export function OpportunitySection({
 }: SectionProps<BdOpportunitiesData> & RegisterEditProps<Opportunity>) {
   const summary = summariseOpportunities(report, config);
   const [removing, setRemoving] = useState<Opportunity | null>(null);
+  const [returning, setReturning] = useState<Opportunity | null>(null);
 
   const update = (id: string, patch: Partial<Opportunity>) =>
     onChange({
@@ -628,6 +639,7 @@ export function OpportunitySection({
         />
         <RegisterControls
           blocked={Boolean(edit)}
+          message={editor.blockedMessage}
           addLabel="Add project"
           onAdd={() => {
             const row = { ...blankOpportunity(), id: uid(), owner: actor };
@@ -655,7 +667,7 @@ export function OpportunitySection({
                   summaryColumns={summaryColumns}
                   status={row.stage}
                   badge={row.projectStatus ? <StatusChip status={row.projectStatus} compact /> : undefined}
-                  highlight={highlightId === row.id}
+                  highlight={highlightId === row.id || editor.highlightId === row.id}
                   expanded={editor.expanded.includes(row.id) || isEditing}
                   editing={isEditing}
                   errors={isEditing ? editor.errors : []}
@@ -775,11 +787,7 @@ export function OpportunitySection({
                       {row.stage === "Awaiting funding" && projectAwaitingFundingOverdue(row, config) && (
                         <button
                           type="button"
-                          onClick={() => {
-                            if (window.confirm("This removes the project from Active Projects and creates a lead.")) {
-                              onReturnToLeads?.(row);
-                            }
-                          }}
+                          onClick={() => setReturning(row)}
                           className="rounded-full border border-butter-dark bg-butter/30 px-3 py-1 text-[11px] font-semibold text-ink hover:bg-butter/50"
                         >
                           Return to Leads
@@ -804,12 +812,34 @@ export function OpportunitySection({
       </Fieldset>
 
       <ConfirmDialog
+        open={Boolean(returning)}
+        title="Return to Leads?"
+        message={
+          returning
+            ? `Are you sure you want to remove "${returning.opportunityName}" from Active Projects? This cannot be undone. A lead will be created for it.`
+            : ""
+        }
+        onClose={() => setReturning(null)}
+        actions={[
+          { label: "Cancel", tone: "quiet", onClick: () => setReturning(null) },
+          {
+            label: "Return to Leads",
+            tone: "primary",
+            onClick: () => {
+              if (returning) onReturnToLeads?.(returning);
+            },
+          },
+        ]}
+      />
+
+      <ConfirmDialog
         open={Boolean(removing)}
         title="Remove this record?"
         message={
-          removing?.sourceLeadId || removing?.proposalId
-            ? `"${removing.opportunityName}" came from a lead or won proposal. Removing it does not delete that source record, and the source will show as not moved. You will be able to move it again.`
-            : `"${removing?.opportunityName || "This project"}" will be taken out of the Active Projects register for this submission.`
+          `Are you sure you want to remove "${removing?.opportunityName || "this project"}"? This cannot be undone.` +
+          (removing?.sourceLeadId || removing?.proposalId
+            ? " The source lead or proposal stays in its register and will show as not moved."
+            : "")
         }
         onClose={() => setRemoving(null)}
         actions={[
@@ -1057,6 +1087,7 @@ export function ProposalSection({
         />
         <RegisterControls
           blocked={Boolean(edit)}
+          message={editor.blockedMessage}
           addLabel="Add proposal"
           onAdd={() => {
             const row = { ...blankProposal(), id: uid(), owner: actor };
@@ -1079,6 +1110,7 @@ export function ProposalSection({
                   key={row.id}
                   row={source}
                   index={index}
+                  highlight={editor.highlightId === row.id}
                   summaryColumns={summaryColumns}
                   status={row.status}
                   expanded={editor.expanded.includes(row.id) || isEditing}
@@ -1197,9 +1229,10 @@ export function ProposalSection({
         open={Boolean(removing)}
         title="Remove this proposal?"
         message={
-          linkedCount > 0
-            ? `The proposal for "${removing?.client}" was carried forward into ${linkedLabels.join(" and ")}. Choose whether to remove only the proposal, or the proposal together with those linked rows.`
-            : `The proposal for "${removing?.client || "this client"}" will be taken out of the Proposal register for this submission. No linked rows were carried forward.`
+          `Are you sure you want to remove the proposal for "${removing?.client || "this client"}"? This cannot be undone. ` +
+          (linkedCount > 0
+            ? `It was carried forward into ${linkedLabels.join(" and ")}. Choose whether to remove only the proposal, or the proposal together with those linked rows.`
+            : "No linked rows were carried forward.")
         }
         onClose={() => setRemoving(null)}
         actions={[
@@ -1342,6 +1375,7 @@ export function NewBusinessSection({
         />
         <RegisterControls
           blocked={Boolean(edit)}
+          message={editor.blockedMessage}
           addLabel="Add win"
           onAdd={() => {
             const row = { ...blankNewBusiness(), id: uid(), owner: actor };
@@ -1363,6 +1397,7 @@ export function NewBusinessSection({
                   key={row.id}
                   row={source}
                   index={index}
+                  highlight={editor.highlightId === row.id}
                   summaryColumns={summaryColumns}
                   status={row.businessCategory || undefined}
                   statusTone="neutral"
@@ -1423,7 +1458,7 @@ export function NewBusinessSection({
       <ConfirmDialog
         open={Boolean(removing)}
         title="Remove this record?"
-        message={`The win for "${removing?.client || "this client"}" will be taken out of the New Business register for this submission.`}
+        message={`Are you sure you want to remove the win for "${removing?.client || "this client"}"? This cannot be undone.`}
         onClose={() => setRemoving(null)}
         actions={[
           {

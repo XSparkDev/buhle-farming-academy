@@ -1,3 +1,4 @@
+import { ConfirmRemoveButton } from "./ConfirmDialog";
 import { TextField, NumberField } from "./RegisterFields";
 import { blankTrackedProject, projectTrackerFlag, type TrackedProject } from "../../data/projectTracker";
 
@@ -28,13 +29,11 @@ export function ProjectTrackerEditor({
           return (
             <div key={project.id} className="flex flex-col gap-2 rounded-xl border border-ink/10 bg-white p-3">
               <div className="flex justify-end">
-                <button
-                  type="button"
-                  onClick={() => onChange(projects.filter((p) => p.id !== project.id))}
-                  className="rounded-lg px-2 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-50"
-                >
-                  Remove
-                </button>
+                <ConfirmRemoveButton
+                  label="Remove"
+                  name={`project "${project.project || "untitled"}"`}
+                  onConfirm={() => onChange(projects.filter((p) => p.id !== project.id))}
+                />
               </div>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                 <TextField label="Project" value={project.project} onChange={(v) => patch(project.id, { project: v })} />

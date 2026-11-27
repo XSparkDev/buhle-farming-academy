@@ -1,3 +1,4 @@
+import { ConfirmRemoveButton } from "../ConfirmDialog";
 import { SelectField, TextArea, TextField } from "../RegisterFields";
 
 /**
@@ -45,13 +46,11 @@ export function ProjectContactsEditor({
           >
             <div className="flex items-center justify-between sm:col-span-3">
               <span className="text-[11px] font-medium text-ink-soft/50">Contact {index + 1}</span>
-              <button
-                type="button"
-                onClick={() => onChange(contacts.filter((_, i) => i !== index))}
-                className="rounded-lg px-2 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-50"
-              >
-                Remove
-              </button>
+              <ConfirmRemoveButton
+                label="Remove"
+                name={`contact ${index + 1}`}
+                onConfirm={() => onChange(contacts.filter((_, i) => i !== index))}
+              />
             </div>
             <TextField
               label="Date"

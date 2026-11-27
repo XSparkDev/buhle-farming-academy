@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 export interface ConfirmAction {
   label: string;
@@ -101,5 +101,46 @@ export function ConfirmDialog({
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * A remove control that never acts immediately: the user is always told what
+ * they are removing and given Cancel / Remove. Used by every repeating row,
+ * nested editor and admin list so no part of the app has a one-click delete.
+ */
+export function ConfirmRemoveButton({
+  label,
+  name,
+  onConfirm,
+  className = "rounded-full px-2 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-50",
+  ariaLabel,
+  children,
+}: {
+  label: string;
+  name?: string;
+  onConfirm: () => void;
+  className?: string;
+  ariaLabel?: string;
+  children?: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const subject = name || label.replace(/^Remove\s+/i, "") || "this record";
+  return (
+    <>
+      <button type="button" aria-label={ariaLabel ?? label} className={className} onClick={() => setOpen(true)}>
+        {children ?? label}
+      </button>
+      <ConfirmDialog
+        open={open}
+        title="Remove this record?"
+        message={`Are you sure you want to remove ${subject}? This cannot be undone.`}
+        actions={[
+          { label: "Cancel", tone: "quiet", onClick: () => {} },
+          { label: "Remove", tone: "danger", onClick: onConfirm },
+        ]}
+        onClose={() => setOpen(false)}
+      />
+    </>
   );
 }

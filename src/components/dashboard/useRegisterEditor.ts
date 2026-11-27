@@ -1,10 +1,13 @@
-import { useEffect, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
+import { createElement, useEffect, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 
 /** The one record a register currently has open for editing. Held above the
- *  section so an unsaved edit survives a move between modal steps. */
+ *  section so an unsaved edit survives a move between modal steps. `original`
+ *  is the last saved version, so an untouched edit can be closed automatically
+ *  when the user asks for another block. */
 export interface RecordEditState<T> {
   id: string;
   draft: T;
+  original: T;
   isNew: boolean;
 }
 
@@ -15,19 +18,35 @@ export interface RegisterEditHandle {
   discard: () => void;
 }
 
+function unchanged<T extends { id: string }>(edit: RecordEditState<T>): boolean {
+  const strip = (value: T) => {
+    const { updatedAt: _updatedAt, ...rest } = value as Record<string, unknown>;
+    return JSON.stringify(rest);
+  };
+  return !edit.isNew && strip(edit.draft) === strip(edit.original);
+}
+
+function revealBlock(id: string) {
+  if (typeof document === "undefined") return;
+  const blocks = Array.from(document.querySelectorAll<HTMLElement>("[data-record-id]"));
+  const node = blocks.find((element) => element.dataset.recordId === id);
+  // jsdom has no scrollIntoView; the guard keeps the behaviour testable.
+  if (node && typeof node.scrollIntoView === "function") {
+    node.scrollIntoView({ block: "center", behavior: "smooth" });
+  }
+}
+
 /**
  * Expand/collapse and per-record edit state for one register.
  *
- * Every register behaves the same way, and the rules are worth stating once
- * rather than in eight sections:
- *
- *  - Exactly one record per register may be in edit mode. "+ Add" is disabled
- *    while one is open, so a half-typed record cannot be abandoned by starting
- *    another.
- *  - Edits are made against a DRAFT COPY. Cancel restores the last saved
- *    values by throwing the draft away; nothing is written until Save passes
- *    validation. A record added and then cancelled is removed again, because
- *    an empty row would otherwise be left reporting nothing.
+ * Every register behaves the same way:
+ *  - Exactly one block per register may be open. Opening another collapses the
+ *    first. While one is being edited, no other block can open, "+ Add" is
+ *    disabled, and a request for another block names the rule, highlights and
+ *    scrolls to the open block. An untouched edit is cancelled automatically.
+ *  - Edits are made against a DRAFT COPY. Cancel restores the last saved values
+ *    by throwing the draft away; a record added and then cancelled is removed
+ *    again. Nothing is written until Save passes validation.
  *  - Save commits to the modal's working draft only. The modal's Save Draft
  *    and Submit remain the real save and the real submission.
  */
@@ -50,11 +69,35 @@ export function useRegisterEditor<T extends { id: string }>({
 }) {
   const [expanded, setExpanded] = useState<string[]>([]);
   const [errors, setErrors] = useState<string[]>([]);
+  const [blockedMessage, setBlockedMessage] = useState<string | null>(null);
+  const [highlightId, setHighlightId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!highlightId) return;
+    const timer = window.setTimeout(() => setHighlightId(null), 1600);
+    return () => window.clearTimeout(timer);
+  }, [highlightId]);
+
+  /** Returns true when the request may continue. */
+  function guard(requestedId: string): boolean {
+    if (!edit || edit.id === requestedId) return true;
+    if (unchanged(edit)) {
+      setEdit(null);
+      setErrors([]);
+      return true;
+    }
+    setBlockedMessage("Save or cancel the open record first.");
+    setHighlightId(edit.id);
+    revealBlock(edit.id);
+    return false;
+  }
 
   function startEdit(row: T, isNew = false) {
-    setEdit({ id: row.id, draft: { ...row }, isNew });
-    setExpanded((prev) => (prev.includes(row.id) ? prev : [...prev, row.id]));
+    if (!guard(row.id)) return;
+    setEdit({ id: row.id, draft: { ...row }, original: { ...row }, isNew });
+    setExpanded([row.id]);
     setErrors([]);
+    setBlockedMessage(null);
   }
 
   function patchDraft(patch: Partial<T>) {
@@ -72,6 +115,7 @@ export function useRegisterEditor<T extends { id: string }>({
     setExpanded((prev) => prev.filter((id) => id !== edit.id));
     setEdit(null);
     setErrors([]);
+    setBlockedMessage(null);
     return true;
   }
 
@@ -80,6 +124,8 @@ export function useRegisterEditor<T extends { id: string }>({
     if (edit) setExpanded((prev) => prev.filter((id) => id !== edit.id));
     setEdit(null);
     setErrors([]);
+    setBlockedMessage(null);
+    setHighlightId(null);
   }
 
   // The modal closes over the latest save/discard so its "unsaved record"
@@ -89,20 +135,44 @@ export function useRegisterEditor<T extends { id: string }>({
     if (editRef) editRef.current = { save: saveEdit, discard: discardEdit };
   });
 
-  const toggle = (id: string) =>
-    setExpanded((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  function toggle(id: string) {
+    if (!guard(id)) return;
+    setExpanded((prev) => {
+      if (prev.includes(id)) {
+        // An open edit is never collapsed by the chevron; use Cancel.
+        return edit?.id === id ? prev : prev.filter((x) => x !== id);
+      }
+      return [id];
+    });
+  }
 
   return {
     expanded,
     setExpanded,
     errors,
+    blockedMessage,
+    highlightId,
     startEdit,
     patchDraft,
     saveEdit,
     discardEdit,
     toggle,
     isEditing: (id: string) => edit?.id === id,
-    expandAll: (ids: string[]) => setExpanded(ids),
+    expandAll: (ids: string[]) => setExpanded(ids.slice(0, 1)),
     collapseAll: () => setExpanded([]),
   };
+}
+
+/** Inline rule note shared by every register header. */
+export function RegisterGuardNote({ message }: { message?: string | null }) {
+  if (!message) return null;
+  return createElement(
+    "p",
+    {
+      role: "status",
+      className:
+        "rounded-xl border border-butter-dark/40 bg-butter/20 px-3 py-2 text-[11px] font-semibold text-ink",
+    },
+    message
+  );
 }

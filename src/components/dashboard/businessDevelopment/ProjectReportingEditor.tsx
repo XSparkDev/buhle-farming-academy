@@ -1,3 +1,4 @@
+import { ConfirmRemoveButton } from "../ConfirmDialog";
 import { SelectField, TextField } from "../RegisterFields";
 import { reportRowsFor } from "../../../data/businessDevelopmentEngine";
 
@@ -201,14 +202,12 @@ export function ProjectReportingEditor({
                       </span>
                     </td>
                     <td className="px-2 py-1.5">
-                      <button
-                        type="button"
-                        aria-label={`Remove report ${index + 1}`}
-                        onClick={() => commit(rows.filter((_, i) => i !== index))}
-                        className="rounded-lg px-2 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-50"
-                      >
-                        Remove
-                      </button>
+                      <ConfirmRemoveButton
+                        label="Remove"
+                        ariaLabel={`Remove report ${index + 1}`}
+                        name={`report ${index + 1}`}
+                        onConfirm={() => commit(rows.filter((_, i) => i !== index))}
+                      />
                     </td>
                   </tr>
                 );

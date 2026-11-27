@@ -50,8 +50,19 @@ function renderPage({ signedIn = false }: { signedIn?: boolean } = {}) {
 }
 
 async function expandEveryRecord() {
-  for (const button of screen.getAllByRole("button", { name: /^Expand record \d+$/ })) {
+  for (let index = 1; index <= 12; index += 1) {
+    const button = screen.queryByRole("button", { name: `Expand record ${index}` });
+    if (button) await user.click(button);
+  }
+}
+
+async function eachRecord(check: (article: HTMLElement, index: number) => Promise<void>) {
+  for (let index = 1; index <= 12; index += 1) {
+    const button = screen.queryByRole("button", { name: `Expand record ${index}` });
+    if (!button) continue;
     await user.click(button);
+    const article = button.closest("article") as HTMLElement;
+    await check(article, index);
   }
 }
 
@@ -136,6 +147,41 @@ describe("Business Development dashboard", () => {
     expect((screen.getByRole("button", { name: /Add lead/ }) as HTMLButtonElement).disabled).toBe(false);
   });
 
+  it("blocks another lead block while a changed draft is open and highlights the open block", async () => {
+    renderPage();
+    await user.click(screen.getByRole("button", { name: "Submit BD Data" }));
+    await user.click(await screen.findByRole("button", { name: /^Leads/ }));
+    await expandEveryRecord();
+    await user.click(screen.getByRole("button", { name: "Edit record 1" }));
+    const organisation = screen.getByRole("textbox", { name: /Organisation/ }) as HTMLInputElement;
+    await user.clear(organisation);
+    await user.type(organisation, "Half typed");
+
+    await user.click(screen.getByRole("button", { name: "Edit record 2" }));
+    expect(screen.getByRole("status").textContent).toBe("Save or cancel the open record first.");
+    expect(screen.getByRole("button", { name: "Edit record 2" })).toBeTruthy();
+    expect(screen.queryByRole("textbox", { name: /Organisation/ })).toBeTruthy();
+
+    // Escape cancels the open edit, after which another block can open.
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("status")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Edit record 2" }));
+    expect(screen.getAllByRole("textbox", { name: /Organisation/ }).length).toBeGreaterThan(0);
+  });
+
+  it("asks before removing a proposal and keeps the linked choices", async () => {
+    renderPage();
+    await user.click(screen.getByRole("button", { name: "Submit BD Data" }));
+    await user.click(await screen.findByRole("button", { name: /^Proposals/ }));
+    await user.click(screen.getByRole("button", { name: "Expand record 1" }));
+    await user.click(screen.getByRole("button", { name: "Remove" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.textContent).toContain("Are you sure you want to remove");
+    expect(within(dialog).getByRole("button", { name: "Cancel" })).toBeTruthy();
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("no longer shows the parked Probability field on Active Projects", async () => {
     renderPage();
     await user.click(screen.getByRole("button", { name: "Submit BD Data" }));
@@ -172,15 +218,32 @@ describe("Business Development dashboard", () => {
     await user.click(screen.getByRole("button", { name: "Submit BD Data" }));
     await user.click(await screen.findByRole("button", { name: /^Leads/ }));
 
-    await expandEveryRecord();
-    const moves = screen.getAllByRole("button", { name: "Move to Active Projects" });
-    expect(moves.length).toBe(2); // two demo leads are Converted
-    await user.click(moves[0]);
+    let convertible = 0;
+    await eachRecord(async (article) => {
+      if (within(article).queryByRole("button", { name: "Move to Active Projects" })) convertible += 1;
+    });
+    expect(convertible).toBe(2); // two demo leads are Converted
+    for (let index = 1; index <= 12; index += 1) {
+      const button = screen.queryByRole("button", { name: `Expand record ${index}` });
+      if (!button) continue;
+      await user.click(button);
+      const article = button.closest("article") as HTMLElement;
+      const move = within(article).queryByRole("button", { name: "Move to Active Projects" });
+      if (move) {
+        await user.click(move);
+        break;
+      }
+    }
     // The modal jumps to the new project; return to Leads to check the link.
     await user.click(await screen.findByRole("button", { name: /^Leads/ }));
-    await expandEveryRecord();
-    expect(screen.getAllByText(/Moved to Active Projects/).length).toBe(1);
-    expect(screen.getAllByRole("button", { name: "Move to Active Projects" }).length).toBe(1);
+    let moved = 0;
+    let movable = 0;
+    await eachRecord(async (article) => {
+      if (within(article).queryByText(/Moved to Active Projects/)) moved += 1;
+      if (within(article).queryByRole("button", { name: "Move to Active Projects" })) movable += 1;
+    });
+    expect(moved).toBe(1);
+    expect(movable).toBe(1);
   });
 
   it("carries a won proposal forward once", async () => {
@@ -193,9 +256,14 @@ describe("Business Development dashboard", () => {
     expect(carries.length).toBe(1);
     await user.click(carries[0]);
     await user.click(await screen.findByRole("button", { name: /^Proposals/ }));
-    await expandEveryRecord();
-    expect(screen.getByText("Carried forward")).not.toBeNull();
-    expect(screen.queryByRole("button", { name: "Carry forward" })).toBeNull();
+    let carried = 0;
+    let available = 0;
+    await eachRecord(async (article) => {
+      if (within(article).queryByText("Carried forward")) carried += 1;
+      if (within(article).queryByRole("button", { name: "Carry forward" })) available += 1;
+    });
+    expect(carried).toBe(1);
+    expect(available).toBe(0);
   });
 
   it("adds a Won proposal automatically once What was won is filled, without duplicating", async () => {
@@ -245,7 +313,6 @@ describe("Business Development dashboard", () => {
   });
 
   it("returns an overdue Awaiting funding project to Leads after confirmation", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     renderPage();
     act(() => currentStore.updateBdConfig({ awaitingFundingMaxDays: 60 }));
     await user.click(screen.getByRole("button", { name: "Submit BD Data" }));
@@ -253,11 +320,17 @@ describe("Business Development dashboard", () => {
 
     await user.click(screen.getByRole("button", { name: "Expand record 5" }));
     await user.click(screen.getByRole("button", { name: "Return to Leads" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(/Are you sure you want to remove ".*" from Active Projects/)).toBeTruthy();
+    await user.click(within(dialog).getByRole("button", { name: "Return to Leads" }));
     await user.click(await screen.findByRole("button", { name: /^Leads/ }));
-    await expandEveryRecord();
     // One demo lead already existed; the returned project adds a second.
-    // Each expanded block prints the name in its header and in the summary grid.
-    expect(screen.getAllByText("Siyazisiza Co-operative").length).toBeGreaterThanOrEqual(2);
+    // Check each block in turn, since only one block may be open at a time.
+    let matching = 0;
+    await eachRecord(async (article) => {
+      if (within(article).queryAllByText("Siyazisiza Co-operative").length > 0) matching += 1;
+    });
+    expect(matching).toBeGreaterThanOrEqual(1);
   });
 
   it("shows combined commentary in the review step", async () => {

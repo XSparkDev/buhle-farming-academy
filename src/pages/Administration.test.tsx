@@ -63,6 +63,7 @@ describe("Marketing vocabulary administration", () => {
     renderAdmin();
     const section = sectionFor("Approved enquiry channels");
     await user.click(within(section).getByRole("button", { name: "Remove Website form" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Remove" }));
     expect(currentStore.marketingConfig.enquiryChannels).toContain("Website form");
     expect(screen.getByText(/Website form is used to reconcile website enquiries/)).toBeTruthy();
   });
@@ -84,6 +85,7 @@ describe("Marketing vocabulary administration", () => {
 
     const section = sectionFor("Approved enquiry channels");
     await user.click(within(section).getByRole("button", { name: "Remove Phone" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Remove" }));
     expect(currentStore.marketingConfig.enquiryChannels).toContain("Phone");
     expect(screen.getByText(/Phone is used by saved rows/)).toBeTruthy();
   });

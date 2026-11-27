@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from "react";
+import { ConfirmRemoveButton } from "./ConfirmDialog";
 
 /**
  * Shared form primitives for every register-based submission.
@@ -331,13 +332,11 @@ export function RecordTable<T extends { id: string }>({
               <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/40">
                 {index + 1}
               </span>
-              <button
-                type="button"
-                onClick={() => onRemove(row.id)}
-                className="rounded-lg px-2 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-50"
-              >
-                Remove
-              </button>
+              <ConfirmRemoveButton
+                label="Remove"
+                name={`row ${index + 1}`}
+                onConfirm={() => onRemove(row.id)}
+              />
             </div>
             <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {columns.map((c) => (

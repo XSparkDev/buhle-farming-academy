@@ -1,3 +1,4 @@
+import { ConfirmRemoveButton } from "../ConfirmDialog";
 import type { ReactNode } from "react";
 import { departmentDisplayName } from "../../../data/masterData";
 
@@ -273,14 +274,14 @@ export function FinEmptyRow({ text }: { text: string }) {
 
 export function FinRemoveButton({ onClick, label }: { onClick: () => void; label: string }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={label}
+    <ConfirmRemoveButton
+      label={label}
+      ariaLabel={label}
+      onConfirm={onClick}
       className="h-8 w-8 shrink-0 rounded-full text-xs text-ink-soft/40 hover:bg-rose-50 hover:text-rose-600"
     >
       ✕
-    </button>
+    </ConfirmRemoveButton>
   );
 }
 

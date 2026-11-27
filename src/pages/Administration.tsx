@@ -1,3 +1,4 @@
+import { ConfirmRemoveButton } from "../components/dashboard/ConfirmDialog";
 import { useRef, useState } from "react";
 import { NAV_ITEMS, ROLE_LABELS } from "../auth/permissions";
 import { useDataStore } from "../data/DataStoreContext";
@@ -166,14 +167,14 @@ function CategoryList({
               onChange={(e) => onRename(index, e.target.value)}
             />
             {onRemove && (
-              <button
-                type="button"
-                onClick={() => onRemove(index)}
-                aria-label={`Remove ${item.label}`}
+              <ConfirmRemoveButton
+                label={`Remove ${item.label}`}
+                name={`"${item.label || "this entry"}"`}
+                onConfirm={() => onRemove(index)}
                 className="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50"
               >
                 ✕
-              </button>
+              </ConfirmRemoveButton>
             )}
           </div>
         ))}

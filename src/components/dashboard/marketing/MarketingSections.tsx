@@ -47,7 +47,12 @@ import { RecordBlock, ReadOnlyField, type SummaryColumn } from "../RecordBlock";
 import { RegisterFilterBar } from "../RegisterFilterBar";
 import { StatusChip } from "../StatusChip";
 import { useRegisterFilter } from "../useRegisterFilter";
-import { useRegisterEditor, type RecordEditState, type RegisterEditHandle } from "../useRegisterEditor";
+import {
+  RegisterGuardNote,
+  useRegisterEditor,
+  type RecordEditState,
+  type RegisterEditHandle,
+} from "../useRegisterEditor";
 import { validateMarketingReport } from "../../../data/marketingValidation";
 import { websiteCsvSpec } from "../../../data/marketingCsv";
 import { CsvImportWizard } from "../../common/CsvImportWizard";
@@ -179,10 +184,12 @@ function RegisterControls({
   onAdd,
   addLabel,
   blocked,
+  message,
 }: {
   onAdd: () => void;
   addLabel: string;
   blocked: boolean;
+  message?: string | null;
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -195,6 +202,7 @@ function RegisterControls({
         + {addLabel}
       </button>
       {blocked && <span className="text-[11px] text-ink-soft/50">Save or cancel the open record first</span>}
+      <RegisterGuardNote message={message} />
     </div>
   );
 }
@@ -1052,6 +1060,7 @@ export function LeadSection({
             />
             <RegisterControls
               blocked={Boolean(edit)}
+              message={editor.blockedMessage}
               addLabel="Add lead source"
               onAdd={() => {
                 const row = { ...blankLeadSourceRecord(), id: uid() };
@@ -1073,6 +1082,7 @@ export function LeadSection({
                       key={row.id}
                       row={source}
                       index={index}
+                      highlight={editor.highlightId === row.id}
                       summaryColumns={summaryColumns}
                       expanded={editor.expanded.includes(row.id) || isEditing}
                       editing={isEditing}
@@ -1307,6 +1317,7 @@ export function PartnershipSection({
             />
             <RegisterControls
               blocked={Boolean(edit)}
+              message={editor.blockedMessage}
               addLabel="Add partnership"
               onAdd={() => {
                 const row = { ...blankPartnershipRecord(), id: uid() };
@@ -1328,6 +1339,7 @@ export function PartnershipSection({
                       key={row.id}
                       row={source}
                       index={index}
+                      highlight={editor.highlightId === row.id}
                       summaryColumns={summaryColumns}
                       status={row.status}
                       expanded={editor.expanded.includes(row.id) || isEditing}

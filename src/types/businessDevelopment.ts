@@ -74,6 +74,7 @@ export interface Lead {
 
 export interface ProjectReportRowData {
   id: string;
+  createdAt?: string;
   reportType: string;
   dueDate: string;
   submittedDate?: string;
@@ -125,7 +126,7 @@ export interface Opportunity {
     endDate?: string;
   };
   /** Contact log for this project, used to measure whether it is being worked. */
-  contacts?: { date: string; channel: string; note?: string }[];
+  contacts?: { date: string; channel: string; note?: string; createdAt?: string }[];
   nextAction?: string;
   nextActionDate?: string;
   notes?: string;

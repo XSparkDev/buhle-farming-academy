@@ -1,3 +1,5 @@
+import { EditableSummary } from "../EditableSummary";
+import { useSectionChange } from "../useSectionChange";
 import { SectionPanel } from "../SectionPanel";
 import { previewFinanceStatus } from "../../../data/financeEngine";
 import {
@@ -6,7 +8,6 @@ import {
   FinFieldset,
   FinNumberField,
   FinSelectField,
-  FinTextArea,
   FinTextField,
 } from "./FinanceFields";
 import { EditableRegister } from "../EditableRegister";
@@ -45,6 +46,7 @@ export function RevenueSection({
   kpis: Kpi[];
   config: FinanceConfig;
 }) {
+  const change = useSectionChange(data, onChange);
   const summary = calculateRevenue(data, config.revenueCategories);
   const kpi = (id: string) => kpis.find((k) => k.id === id);
   const categoryLabel = (id: string) => config.revenueCategories.find((c) => c.id === id)?.label ?? "-";
@@ -62,21 +64,28 @@ export function RevenueSection({
     { key: "createdAt", label: "Created", render: (row) => formatTimestamp(row.createdAt) },
   ];
 
-  return (
-    <div className="flex flex-col gap-4">
-      <FinanceSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
-
-      <FinanceNotApplicableToggle
+  const sectionControls = (
+<>
+<FinanceSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
+<FinanceNotApplicableToggle
         checked={data.notApplicable}
-        onChange={(notApplicable) => onChange({ ...data, notApplicable })}
+        onChange={(notApplicable) => change({ notApplicable })}
         what="Revenue reporting"
       />
+</>
+);
 
-      {data.notApplicable ? (
-        <FinEmptyRow text="Revenue marked Not Applicable for this period. No revenue KPI will be derived and submission will not be blocked." />
-      ) : (
+  return (
+    <div className="flex flex-col gap-4">
+      
+
+      {data.notApplicable ? (<>
+{sectionControls}
+<FinEmptyRow text="Revenue marked Not Applicable for this period. No revenue KPI will be derived and submission will not be blocked." />
+</>) : (
         <>
           <SectionPanel
+  summary={<EditableSummary storageKey="Revenue summary" label="Revenue commentary" value={data.commentary} onSave={(commentary) => change({ commentary })} placeholder="Material variances, new or lost income streams, funding decisions pending." />}
   previewStatus={previewFinanceStatus}
   items={[
               {
@@ -113,12 +122,14 @@ export function RevenueSection({
 </>}
 />
 
+{sectionControls}
+
 <EditableRegister<RevenueLine>
             title="Revenue lines"
             description="One line per income source. Mark internal transfers so they stay out of the core operations surplus."
             addLabel="Add revenue line"
             rows={data.lines}
-            onChange={(lines) => onChange({ ...data, lines })}
+            onChange={(lines) => change({ lines })}
             blank={() => blankRevenueLine(config.revenueCategories[0]?.id ?? "other")}
             columns={columns}
             nameFor={(row) => `revenue line "${row.description || "untitled"}"`}
@@ -218,18 +229,6 @@ export function RevenueSection({
               </div>
             )}
           />
-
-<FinFieldset title="Section commentary">
-            <div className="col-span-full">
-              <FinTextArea
-                label="Revenue commentary"
-                rows={3}
-                value={data.commentary}
-                onChange={(commentary) => onChange({ ...data, commentary })}
-                placeholder="Material variances, new or lost income streams, funding decisions pending."
-              />
-            </div>
-          </FinFieldset>
         </>
       )}
     </div>

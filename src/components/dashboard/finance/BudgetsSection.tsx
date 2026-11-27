@@ -1,3 +1,5 @@
+import { EditableSummary } from "../EditableSummary";
+import { useSectionChange } from "../useSectionChange";
 import { departmentDisplayName } from "../../../data/masterData";
 import { SectionPanel } from "../SectionPanel";
 import { previewFinanceStatus } from "../../../data/financeEngine";
@@ -6,7 +8,6 @@ import {
   FinFieldset,
   FinNumberField,
   FinSelectField,
-  FinTextArea,
   FinTextField,
 } from "./FinanceFields";
 import { EditableRegister } from "../EditableRegister";
@@ -51,6 +52,7 @@ export function BudgetsSection({
   config: FinanceConfig;
   departmentOptions: readonly Department[];
 }) {
+  const change = useSectionChange(data, onChange);
   const summary = calculateBudgets(data);
 
   const kpi = (id: string) => kpis.find((k) => k.id === id);
@@ -67,21 +69,28 @@ export function BudgetsSection({
     { key: "createdAt", label: "Created", render: (row) => formatTimestamp(row.createdAt) },
   ];
 
-  return (
-    <div className="flex flex-col gap-4">
-      <FinanceSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
-
-      <FinanceNotApplicableToggle
+  const sectionControls = (
+<>
+<FinanceSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
+<FinanceNotApplicableToggle
         checked={data.notApplicable}
-        onChange={(notApplicable) => onChange({ ...data, notApplicable })}
+        onChange={(notApplicable) => change({ notApplicable })}
         what="Budget monitoring"
       />
+</>
+);
 
-      {data.notApplicable ? (
-        <FinEmptyRow text="Budgets marked Not Applicable. No budget KPI will be derived and submission will not be blocked." />
-      ) : (
+  return (
+    <div className="flex flex-col gap-4">
+      
+
+      {data.notApplicable ? (<>
+{sectionControls}
+<FinEmptyRow text="Budgets marked Not Applicable. No budget KPI will be derived and submission will not be blocked." />
+</>) : (
         <>
           <SectionPanel
+  summary={<EditableSummary storageKey="Budgets summary" label="Budget commentary" value={data.commentary} onSave={(commentary) => change({ commentary })} placeholder="Budget revisions, lines approaching their limit, overspends and their causes." />}
   previewStatus={previewFinanceStatus}
   items={[
               {
@@ -125,6 +134,8 @@ export function BudgetsSection({
 </>}
 />
 
+{sectionControls}
+
 <FinFieldset
             title="Remaining budget calculation"
             description="Section 13 requires the workbook's approved method to be preserved, not replaced."
@@ -134,7 +145,7 @@ export function BudgetsSection({
                 <input
                   type="checkbox"
                   checked={data.committedCountsAgainstBudget}
-                  onChange={(e) => onChange({ ...data, committedCountsAgainstBudget: e.target.checked })}
+                  onChange={(e) => change({ committedCountsAgainstBudget: e.target.checked })}
                   className="mt-0.5 h-4 w-4 rounded border-ink/20 accent-ink"
                 />
                 <span>
@@ -163,7 +174,7 @@ export function BudgetsSection({
             description="One row per budget line, as structured in the Budget Monitor workbook."
             addLabel="Add budget line"
             rows={data.lines}
-            onChange={(lines) => onChange({ ...data, lines })}
+            onChange={(lines) => change({ lines })}
             blank={() => blankBudgetLine()}
             columns={columns}
             nameFor={(row) => `budget line "${row.budgetLine || row.budgetId || "untitled"}"`}
@@ -257,18 +268,6 @@ export function BudgetsSection({
               );
             }}
           />
-
-<FinFieldset title="Section commentary">
-            <div className="col-span-full">
-              <FinTextArea
-                label="Budget commentary"
-                rows={3}
-                value={data.commentary}
-                onChange={(commentary) => onChange({ ...data, commentary })}
-                placeholder="Budget revisions, lines approaching their limit, overspends and their causes."
-              />
-            </div>
-          </FinFieldset>
         </>
       )}
     </div>

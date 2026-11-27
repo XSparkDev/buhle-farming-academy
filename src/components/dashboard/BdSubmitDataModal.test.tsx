@@ -1,3 +1,4 @@
+import { recordButton, queryRecordButton } from "../../test/recordButtons";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useEffect } from "react";
@@ -51,14 +52,14 @@ function renderPage({ signedIn = false }: { signedIn?: boolean } = {}) {
 
 async function expandEveryRecord() {
   for (let index = 1; index <= 12; index += 1) {
-    const button = screen.queryByRole("button", { name: `Expand record ${index}` });
+    const button = queryRecordButton("Expand", index);
     if (button) await user.click(button);
   }
 }
 
 async function eachRecord(check: (article: HTMLElement, index: number) => Promise<void>) {
   for (let index = 1; index <= 12; index += 1) {
-    const button = screen.queryByRole("button", { name: `Expand record ${index}` });
+    const button = queryRecordButton("Expand", index);
     if (!button) continue;
     await user.click(button);
     const article = button.closest("article") as HTMLElement;
@@ -130,12 +131,12 @@ describe("Business Development dashboard", () => {
     await user.click(screen.getByRole("button", { name: "Submit BD Data" }));
     await user.click(await screen.findByRole("button", { name: /^Leads/ }));
 
-    await user.click(screen.getByRole("button", { name: "Expand record 1" }));
-    await user.click(screen.getByRole("button", { name: "Edit record 1" }));
+    await user.click(recordButton("Expand", 1));
+    await user.click(recordButton("Edit", 1));
 
     const add = screen.getByRole("button", { name: /Add lead/ }) as HTMLButtonElement;
     expect(add.disabled).toBe(true);
-    expect(screen.getByText("Save or cancel the open record first")).toBeTruthy();
+    expect(screen.getByText("Save or cancel the open record first.")).toBeTruthy();
 
     const organisation = screen.getByRole("textbox", { name: /Organisation/ }) as HTMLInputElement;
     await user.clear(organisation);
@@ -152,20 +153,20 @@ describe("Business Development dashboard", () => {
     await user.click(screen.getByRole("button", { name: "Submit BD Data" }));
     await user.click(await screen.findByRole("button", { name: /^Leads/ }));
     await expandEveryRecord();
-    await user.click(screen.getByRole("button", { name: "Edit record 1" }));
+    await user.click(recordButton("Edit", 1));
     const organisation = screen.getByRole("textbox", { name: /Organisation/ }) as HTMLInputElement;
     await user.clear(organisation);
     await user.type(organisation, "Half typed");
 
-    await user.click(screen.getByRole("button", { name: "Edit record 2" }));
+    await user.click(recordButton("Edit", 2));
     expect(screen.getByRole("status").textContent).toBe("Save or cancel the open record first.");
-    expect(screen.getByRole("button", { name: "Edit record 2" })).toBeTruthy();
+    expect(recordButton("Edit", 2)).toBeTruthy();
     expect(screen.queryByRole("textbox", { name: /Organisation/ })).toBeTruthy();
 
     // Escape cancels the open edit, after which another block can open.
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("status")).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Edit record 2" }));
+    await user.click(recordButton("Edit", 2));
     expect(screen.getAllByRole("textbox", { name: /Organisation/ }).length).toBeGreaterThan(0);
   });
 
@@ -173,13 +174,13 @@ describe("Business Development dashboard", () => {
     renderPage();
     await user.click(screen.getByRole("button", { name: "Submit BD Data" }));
     await user.click(await screen.findByRole("button", { name: /^Proposals/ }));
-    await user.click(screen.getByRole("button", { name: "Expand record 1" }));
+    await user.click(recordButton("Expand", 1));
     await user.click(screen.getByRole("button", { name: "Remove" }));
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("alertdialog");
     expect(dialog.textContent).toContain("will be removed");
     expect(within(dialog).getByRole("button", { name: "Cancel" })).toBeTruthy();
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
   it("no longer shows the parked Probability field on Active Projects", async () => {
@@ -204,7 +205,7 @@ describe("Business Development dashboard", () => {
     await user.click(screen.getByRole("button", { name: "Submit BD Data" }));
     await user.click(await screen.findByRole("button", { name: /^Active Projects/ }));
 
-    await user.click(screen.getByRole("button", { name: "Edit record 1" }));
+    await user.click(recordButton("Edit", 1));
     const field = screen.getByLabelText(/^Project value/) as HTMLInputElement;
     await user.clear(field);
     await user.type(field, "900000");
@@ -224,7 +225,7 @@ describe("Business Development dashboard", () => {
     });
     expect(convertible).toBe(2); // two demo leads are Converted
     for (let index = 1; index <= 12; index += 1) {
-      const button = screen.queryByRole("button", { name: `Expand record ${index}` });
+      const button = queryRecordButton("Expand", index);
       if (!button) continue;
       await user.click(button);
       const article = button.closest("article") as HTMLElement;
@@ -251,7 +252,7 @@ describe("Business Development dashboard", () => {
     await user.click(screen.getByRole("button", { name: "Submit BD Data" }));
     await user.click(await screen.findByRole("button", { name: /^Proposals/ }));
 
-    await user.click(screen.getByRole("button", { name: "Expand record 1" }));
+    await user.click(recordButton("Expand", 1));
     const carries = screen.getAllByRole("button", { name: "Carry forward" });
     expect(carries.length).toBe(1);
     await user.click(carries[0]);
@@ -271,26 +272,26 @@ describe("Business Development dashboard", () => {
     await user.click(screen.getByRole("button", { name: "Submit BD Data" }));
     await user.click(await screen.findByRole("button", { name: /^Proposals/ }));
 
-    await user.click(screen.getByRole("button", { name: "Edit record 1" }));
-    const block = screen.getByRole("button", { name: "Edit record 1" }).closest("article") as HTMLElement;
+    await user.click(recordButton("Edit", 1));
+    const block = recordButton("Edit", 1).closest("article") as HTMLElement;
     const status = within(block).getByLabelText(/^Status/) as HTMLSelectElement;
     await user.selectOptions(status, "Under Review");
     await user.selectOptions(status, "Won");
     await user.click(screen.getByRole("button", { name: "Save" }));
     // Saving a Won proposal jumps to the new project; come back to Proposals.
     await user.click(await screen.findByRole("button", { name: /^Proposals/ }));
-    await user.click(screen.getByRole("button", { name: "Expand record 1" }));
+    await user.click(recordButton("Expand", 1));
 
     expect(screen.getAllByText("Added to New Business and Active Projects.").length).toBe(1);
-    await user.click(screen.getByRole("button", { name: "Edit record 1" }));
-    const reopenedBlock = screen.getByRole("button", { name: "Edit record 1" }).closest("article") as HTMLElement;
+    await user.click(recordButton("Edit", 1));
+    const reopenedBlock = recordButton("Edit", 1).closest("article") as HTMLElement;
     const reopened = within(reopenedBlock).getByLabelText(/^Status/) as HTMLSelectElement;
     await user.selectOptions(reopened, "Under Review");
     await user.selectOptions(reopened, "Won");
     await user.click(screen.getByRole("button", { name: "Save" }));
     // Saving a Won proposal jumps to the new project; come back to Proposals.
     await user.click(await screen.findByRole("button", { name: /^Proposals/ }));
-    await user.click(screen.getByRole("button", { name: "Expand record 1" }));
+    await user.click(recordButton("Expand", 1));
     expect(screen.getAllByText("Added to New Business and Active Projects.").length).toBe(1);
   });
 
@@ -299,16 +300,16 @@ describe("Business Development dashboard", () => {
     await user.click(screen.getByRole("button", { name: "Submit BD Data" }));
     await user.click(await screen.findByRole("button", { name: /^Proposals/ }));
 
-    await user.click(screen.getByRole("button", { name: "Expand record 1" }));
+    await user.click(recordButton("Expand", 1));
     await user.click(screen.getByRole("button", { name: "Carry forward" }));
     await user.click(await screen.findByRole("button", { name: /^Proposals/ }));
-    await user.click(screen.getByRole("button", { name: "Edit record 1" }));
-    const block = screen.getByRole("button", { name: "Edit record 1" }).closest("article") as HTMLElement;
+    await user.click(recordButton("Edit", 1));
+    const block = recordButton("Edit", 1).closest("article") as HTMLElement;
     await user.selectOptions(within(block).getByLabelText(/^Status/) as HTMLSelectElement, "Under Review");
     await user.click(screen.getByRole("button", { name: "Save" }));
     // Saving a Won proposal jumps to the new project; come back to Proposals.
     await user.click(await screen.findByRole("button", { name: /^Proposals/ }));
-    await user.click(screen.getByRole("button", { name: "Expand record 1" }));
+    await user.click(recordButton("Expand", 1));
     expect(screen.getByText(/Already added to New Business and Active Projects; those rows were kept/)).toBeTruthy();
   });
 
@@ -318,9 +319,9 @@ describe("Business Development dashboard", () => {
     await user.click(screen.getByRole("button", { name: "Submit BD Data" }));
     await user.click(await screen.findByRole("button", { name: /^Active Projects/ }));
 
-    await user.click(screen.getByRole("button", { name: "Expand record 5" }));
+    await user.click(recordButton("Expand", 5));
     await user.click(screen.getByRole("button", { name: "Return to Leads" }));
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("alertdialog");
     expect(within(dialog).getByText(/will move out of Active Projects and back to Leads/)).toBeTruthy();
     await user.click(within(dialog).getByRole("button", { name: "Return to Leads" }));
     await user.click(await screen.findByRole("button", { name: /^Leads/ }));

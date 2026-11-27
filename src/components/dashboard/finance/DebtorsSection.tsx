@@ -1,12 +1,12 @@
+import { EditableSummary } from "../EditableSummary";
+import { useSectionChange } from "../useSectionChange";
 import { departmentDisplayName } from "../../../data/masterData";
 import { SectionPanel } from "../SectionPanel";
 import { previewFinanceStatus } from "../../../data/financeEngine";
 import {
   FinEmptyRow,
-  FinFieldset,
   FinNumberField,
   FinSelectField,
-  FinTextArea,
   FinTextField,
 } from "./FinanceFields";
 import { EditableRegister } from "../EditableRegister";
@@ -46,6 +46,7 @@ export function DebtorsSection({
   config: FinanceConfig;
   departmentOptions: readonly Department[];
 }) {
+  const change = useSectionChange(data, onChange);
   const summary = calculateDebtors(data, config.ageingBuckets);
   const kpi = (id: string) => kpis.find((k) => k.id === id);
 
@@ -69,21 +70,28 @@ export function DebtorsSection({
     { key: "createdAt", label: "Created", render: (row) => formatTimestamp(row.createdAt) },
   ];
 
-  return (
-    <div className="flex flex-col gap-4">
-      <FinanceSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
-
-      <FinanceNotApplicableToggle
+  const sectionControls = (
+<>
+<FinanceSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
+<FinanceNotApplicableToggle
         checked={data.notApplicable}
-        onChange={(notApplicable) => onChange({ ...data, notApplicable })}
+        onChange={(notApplicable) => change({ notApplicable })}
         what="Debtors reporting"
       />
+</>
+);
 
-      {data.notApplicable ? (
-        <FinEmptyRow text="Debtors marked Not Applicable. No debtor KPI will be derived and submission will not be blocked." />
-      ) : (
+  return (
+    <div className="flex flex-col gap-4">
+      
+
+      {data.notApplicable ? (<>
+{sectionControls}
+<FinEmptyRow text="Debtors marked Not Applicable. No debtor KPI will be derived and submission will not be blocked." />
+</>) : (
         <>
           <SectionPanel
+  summary={<EditableSummary storageKey="Debtors summary" label="Debtors commentary" value={data.commentary} onSave={(commentary) => change({ commentary })} placeholder="Dispute status, collection action taken, credit notes, customers expected to pay late." />}
   previewStatus={previewFinanceStatus}
   items={[
               {
@@ -114,12 +122,14 @@ export function DebtorsSection({
   </>}
 />
 
+{sectionControls}
+
 <EditableRegister<DebtorRecord>
             title="Customer invoices"
             description="Every unpaid or part-paid customer invoice at period end."
             addLabel="Add debtor"
             rows={data.records}
-            onChange={(records) => onChange({ ...data, records })}
+            onChange={(records) => change({ records })}
             blank={() => blankDebtorRecord()}
             columns={columns}
             nameFor={(row) => `debtor "${row.customer || row.invoiceNumber || "untitled"}"`}
@@ -212,18 +222,6 @@ export function DebtorsSection({
               );
             }}
           />
-
-<FinFieldset title="Section commentary">
-            <div className="col-span-full">
-              <FinTextArea
-                label="Debtors commentary"
-                rows={3}
-                value={data.commentary}
-                onChange={(commentary) => onChange({ ...data, commentary })}
-                placeholder="Dispute status, collection action taken, credit notes, customers expected to pay late."
-              />
-            </div>
-          </FinFieldset>
         </>
       )}
     </div>

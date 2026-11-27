@@ -1,4 +1,5 @@
-import { useEffect, useRef } from "react";
+import { EditableSummary } from "../EditableSummary";
+import { useSectionChange } from "../useSectionChange";
 import { departmentDisplayName } from "../../../data/masterData";
 import { SectionPanel } from "../SectionPanel";
 import { previewStatus } from "../../../data/hrEngine";
@@ -10,7 +11,6 @@ import {
   HrFieldset,
   HrNumberField,
   HrSelectField,
-  HrTextArea,
   HrTextField,
 } from "./HrFields";
 import { EditableRegister } from "../EditableRegister";
@@ -46,16 +46,7 @@ export function HrSkillsSection({
   kpis: Kpi[];
   onChange: (data: HrSkillsData) => void;
 }) {
-  // The two lists share one object. When both open records are saved together,
-  // the second save has to build on the first rather than overwrite it.
-  const latest = useRef(data);
-  useEffect(() => {
-    latest.current = data;
-  });
-  const change = (patch: Partial<typeof data>) => {
-    latest.current = { ...latest.current, ...patch };
-    onChange(latest.current);
-  };
+  const change = useSectionChange(data, onChange);
   const trainingKpi = kpis.find((k) => k.id === HR_KPI_IDS.trainingCompletion);
   const completion = calculateTrainingCompletion(data);
 
@@ -80,7 +71,7 @@ export function HrSkillsSection({
   if (data.notApplicable) {
     return (
       <div className="flex flex-col gap-4">
-        <HrNotApplicableToggle checked onChange={(v) => onChange({ ...data, notApplicable: v })} what="Skills and training reporting" />
+        <HrNotApplicableToggle checked onChange={(v) => change({ notApplicable: v })} what="Skills and training reporting" />
         <p className="text-sm text-ink-soft/50">
           Skills and training is marked Not Applicable for this period, so no training figures will be reported.
         </p>
@@ -90,13 +81,8 @@ export function HrSkillsSection({
 
   return (
     <div className="flex flex-col gap-4">
-      <HrNotApplicableToggle
-        checked={data.notApplicable}
-        onChange={(v) => onChange({ ...data, notApplicable: v })}
-        what="Skills and training reporting"
-      />
-
-<SectionPanel
+      <SectionPanel
+  summary={<EditableSummary storageKey="HR Skills summary" label="Skills Commentary" value={data.commentary} onSave={(v) => change({ commentary: v })} placeholder="Note priority skills gaps, funding constraints, or provider issues." />}
   previewStatus={previewStatus}
   items={[
           {
@@ -122,11 +108,35 @@ export function HrSkillsSection({
 </>}
 />
 
+<HrNotApplicableToggle
+        checked={data.notApplicable}
+        onChange={(v) => change({ notApplicable: v })}
+        what="Skills and training reporting"
+      />
+
+{completion && completion.overdueProgrammes.length > 0 && (
+        <div className="rounded-2xl border border-butter-dark/40 bg-butter/20 p-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft/60">Overdue training</p>
+          <ul className="mt-2 flex flex-col gap-1">
+            {completion.overdueProgrammes.map((o) => (
+              <li key={o.programme} className="text-xs text-ink-soft/70">
+                <span className="font-medium text-ink">{o.programme}</span> · {o.detail}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+<p className="text-[11px] leading-relaxed text-ink-soft/40">
+        Training warning thresholds (minimum completion rate, overdue programme limit) are not configured yet, so
+        no automatic warning is raised for them (Section 13).
+      </p>
+
 <HrFieldset title="Skills development">
         <HrNumberField
           label="Employees requiring training"
           value={data.employeesRequiringTraining}
-          onChange={(v) => onChange({ ...data, employeesRequiringTraining: v })}
+          onChange={(v) => change({ employeesRequiringTraining: v })}
         />
       </HrFieldset>
 
@@ -196,19 +206,6 @@ export function HrSkillsSection({
           </div>
         )}
       />
-
-{completion && completion.overdueProgrammes.length > 0 && (
-        <div className="rounded-2xl border border-butter-dark/40 bg-butter/20 p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft/60">Overdue training</p>
-          <ul className="mt-2 flex flex-col gap-1">
-            {completion.overdueProgrammes.map((o) => (
-              <li key={o.programme} className="text-xs text-ink-soft/70">
-                <span className="font-medium text-ink">{o.programme}</span> · {o.detail}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
 
 <EditableRegister<SkillsGap>
         title="Skills gaps"
@@ -284,23 +281,6 @@ export function HrSkillsSection({
           </>
         )}
       />
-
-<p className="text-[11px] leading-relaxed text-ink-soft/40">
-        Training warning thresholds (minimum completion rate, overdue programme limit) are not configured yet, so
-        no automatic warning is raised for them (Section 13).
-      </p>
-
-<HrFieldset title="Skills commentary">
-        <div className="col-span-full">
-          <HrTextArea
-            label="Skills Commentary"
-            rows={3}
-            value={data.commentary}
-            onChange={(v) => onChange({ ...data, commentary: v })}
-            placeholder="Note priority skills gaps, funding constraints, or provider issues."
-          />
-        </div>
-      </HrFieldset>
     </div>
   );
 }

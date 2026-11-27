@@ -692,3 +692,76 @@ export function averageDaysToFirstContact(records: EnquiryRecord[]): number | nu
     });
   return days.length ? Math.round(days.reduce((s, d) => s + d, 0) / days.length) : null;
 }
+
+// ---------------------------------------------------------------------------
+// Written summaries
+// ---------------------------------------------------------------------------
+
+export type MarketingSummarySection = "enquiries" | "campaigns";
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+/** A short plain-language summary of the enquiry or campaign rows. It states
+ *  only what the rows say: an unrecorded figure is left out, never read as 0. */
+export function generateMarketingSectionCommentary(report: MarketingReport, section: MarketingSummarySection): string {
+  if (section === "enquiries") {
+    const summary = summariseEnquiries(report);
+    if (!summary) return "";
+    const parts = [`${summary.total === 1 ? "1 enquiry" : `${summary.total} enquiries`} recorded`];
+    if (summary.byChannel.length > 0) {
+      parts[0] += ` (${summary.byChannel.map((c) => `${c.total} from ${c.channel}`).join(", ")})`;
+    }
+    const topProgramme = [...summary.byProgramme].sort((a, b) => b.total - a.total)[0];
+    if (topProgramme) parts.push(`Most asked about: ${topProgramme.programme} (${topProgramme.total})`);
+    parts.push(
+      summary.outcomesRecorded > 0
+        ? `${summary.converted} enrolled, ${summary.open} still open`
+        : "No outcomes recorded yet"
+    );
+    return `${parts.join(". ")}.`;
+  }
+
+  const summary = summariseCampaigns(report);
+  if (!summary) return "";
+  const rows = report.campaigns.records;
+  const statuses = [
+    [summary.active, "active"],
+    [summary.planned, "planned"],
+    [summary.completed, "completed"],
+    [summary.cancelled, "cancelled"],
+  ]
+    .filter(([count]) => (count as number) > 0)
+    .map(([count, label]) => `${count} ${label}`)
+    .join(", ");
+  const parts = [`${plural(summary.total, "campaign")}${statuses ? ` (${statuses})` : ""}`];
+
+  const targeted = rows.filter((r) => typeof r.reach === "number" && typeof r.reachTarget === "number" && r.reachTarget > 0);
+  if (targeted.length > 0) {
+    const reach = targeted.reduce((sum, r) => sum + (r.reach ?? 0), 0);
+    const target = targeted.reduce((sum, r) => sum + (r.reachTarget ?? 0), 0);
+    parts.push(
+      `Reach ${reach.toLocaleString("en-ZA")} of ${target.toLocaleString("en-ZA")} targeted across ${plural(targeted.length, "campaign")} with a target`
+    );
+  }
+  if (summary.totalSpend !== null) {
+    const budget = summary.totalBudget !== null ? ` against a budget of R${summary.totalBudget.toLocaleString("en-ZA")}` : "";
+    parts.push(`Spend R${summary.totalSpend.toLocaleString("en-ZA")}${budget}`);
+  }
+  if (summary.overBudget.length > 0) {
+    parts.push(`Over budget: ${summary.overBudget.map((c) => c.name).join(", ")}`);
+  }
+  return `${parts.join(". ")}.`;
+}
+
+/** Stores the written summary on any of those registers the manager left to
+ *  write itself, so the submitted report carries the text that was on screen. */
+export function withGeneratedMarketingCommentary(report: MarketingReport): MarketingReport {
+  const next = { ...report };
+  if (!next.enquiries.notApplicable && !next.enquiries.commentary.trim()) {
+    next.enquiries = { ...next.enquiries, commentary: generateMarketingSectionCommentary(report, "enquiries") };
+  }
+  if (!next.campaigns.notApplicable && !next.campaigns.commentary.trim()) {
+    next.campaigns = { ...next.campaigns, commentary: generateMarketingSectionCommentary(report, "campaigns") };
+  }
+  return next;
+}

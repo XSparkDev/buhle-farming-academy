@@ -1,4 +1,5 @@
-import { createContext, useContext, useId, type ReactNode } from "react";
+import { createContext, isValidElement, useContext, useEffect, useId, useRef, type ReactNode } from "react";
+import { PencilIcon } from "./PencilIcon";
 import { StatusChip, type ChipTone } from "./StatusChip";
 import { useEscape } from "../common/useEscape";
 import { formatTimestamp } from "../../data/format";
@@ -12,13 +13,12 @@ export interface SummaryColumn<T> {
   render: (row: T) => ReactNode;
 }
 
-function PencilIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-      <path d="M12 20h9" />
-      <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
-    </svg>
-  );
+/** The words inside a rendered column, so a control can be named after its record. */
+function textOf(node: ReactNode): string {
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(textOf).join("");
+  if (isValidElement<{ children?: ReactNode }>(node)) return textOf(node.props.children);
+  return "";
 }
 
 function ChevronIcon({ open }: { open: boolean }) {
@@ -43,6 +43,7 @@ function ChevronIcon({ open }: { open: boolean }) {
 export function RecordBlock<T extends { id: string }>({
   row,
   index,
+  name,
   summaryColumns,
   status,
   statusTone,
@@ -64,6 +65,8 @@ export function RecordBlock<T extends { id: string }>({
 }: {
   row: T;
   index: number;
+  /** Names the record's buttons. Taken from the first column when not given. */
+  name?: string;
   summaryColumns: SummaryColumn<T>[];
   status?: string;
   statusTone?: ChipTone;
@@ -86,6 +89,15 @@ export function RecordBlock<T extends { id: string }>({
   const bodyId = useId();
 
   useEscape(editing, onCancel);
+  const recordName = (name || textOf(summaryColumns[0]?.render(row))).trim() || `Record ${index + 1}`;
+
+  // After Save or Cancel the keyboard goes back to this record's pencil.
+  const pencil = useRef<HTMLButtonElement>(null);
+  const wasEditing = useRef(editing);
+  useEffect(() => {
+    if (wasEditing.current && !editing) pencil.current?.focus();
+    wasEditing.current = editing;
+  }, [editing]);
 
   return (
     <article
@@ -97,7 +109,7 @@ export function RecordBlock<T extends { id: string }>({
       <div className="flex items-center gap-2 px-3 py-2 hover:bg-ink/[0.02]">
         <button
           type="button"
-          aria-label={`${expanded ? "Collapse" : "Expand"} record ${index + 1}`}
+          aria-label={`${expanded ? "Collapse" : "Expand"} record: ${recordName}`}
           aria-expanded={expanded}
           aria-controls={bodyId}
           onClick={onToggle}
@@ -130,8 +142,9 @@ export function RecordBlock<T extends { id: string }>({
           </span>
         )}
         <button
+          ref={pencil}
           type="button"
-          aria-label={`Edit record ${index + 1}`}
+          aria-label={`Edit record: ${recordName}`}
           onClick={onEdit}
           className="rounded-lg p-1.5 text-ink-soft/50 outline-none hover:bg-ink/5 hover:text-ink focus-visible:ring-2 focus-visible:ring-butter-dark"
         >
@@ -156,8 +169,10 @@ export function RecordBlock<T extends { id: string }>({
           </div>
         </div>
       )}
+      {/* Always present, so the toggle's aria-controls has something to point at. */}
+      <div id={bodyId} hidden={!expanded}>
       {expanded && (
-        <div id={bodyId} className="border-t border-ink/5 px-5 py-4">
+        <div className="border-t border-ink/5 px-5 py-4">
           {editing ? (
             <div className="flex flex-col gap-3">
               {errors.length > 0 && (
@@ -200,6 +215,7 @@ export function RecordBlock<T extends { id: string }>({
           {children}
         </div>
       )}
+      </div>
     </article>
   );
 }

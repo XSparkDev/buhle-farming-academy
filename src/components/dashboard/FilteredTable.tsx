@@ -40,6 +40,8 @@ export function FilteredTable<T>({
 
   return (
     <div className="flex min-w-0 flex-col gap-3">
+      {/* Inset from the card edge; the table below runs the full width. */}
+      <div className="px-4 pt-4">
       <RegisterFilterBar
         filter={filter.filter}
         setFilter={filter.setFilter}
@@ -51,6 +53,7 @@ export function FilteredTable<T>({
         showDates={Boolean(dateOf)}
         searchLabel={searchLabel}
       />
+      </div>
       {children(filter.filtered.map((item) => item.row))}
     </div>
   );

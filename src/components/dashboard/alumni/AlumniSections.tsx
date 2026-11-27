@@ -1,3 +1,5 @@
+import { EditableSummary } from "../EditableSummary";
+import { useSectionChange } from "../useSectionChange";
 import { SectionPanel } from "../SectionPanel";
 import { BlockRecordTable } from "../BlockRecordTable";
 import { draftIssues } from "../blockRecordValidation";
@@ -8,7 +10,6 @@ import {
   NumberField,
   Readout,
   SelectField,
-  TextArea,
   TextField,
 } from "../RegisterFields";
 import { NoDataNote, NotApplicableToggle, SourceTag, WarningPreview } from "../RegisterChrome";
@@ -102,21 +103,22 @@ const money = (v: number | null | undefined, symbol: string) =>
   v === null || v === undefined ? "Not derivable yet" : `${symbol}${Math.round(v).toLocaleString("en-ZA")}`;
 
 function Commentary({
+  storageKey,
   value,
   onChange,
   hint,
 }: {
+  storageKey: string;
   value: string;
   onChange: (value: string) => void;
   hint: string;
 }) {
   return (
-    <TextArea
-      label="Section commentary"
+    <EditableSummary
+      storageKey={storageKey}
       value={value}
-      onChange={onChange}
+      onSave={onChange}
       hint={hint}
-      rows={2}
       placeholder="What a reader needs to know about this cohort"
     />
   );
@@ -196,9 +198,12 @@ export function CohortBlockSection({
 
   return (
     <div className="flex flex-col gap-4">
-      <AlumniSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
-
       <SectionPanel
+  summary={<Commentary storageKey="Cohort Block summary"
+        value={cohort.notes}
+        onChange={(v) => onChange({ ...cohort, notes: v })}
+        hint="How the tracing exercise went: a contact list that had gone stale, a cohort that had moved, anything a reader should know before reading the rates."
+      />}
         figures={
   <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-3">
         <Readout
@@ -232,7 +237,9 @@ export function CohortBlockSection({
         }
       />
 
-      <div className="rounded-xl border border-amber-300/60 bg-amber-50/60 p-3">
+<AlumniSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
+
+<div className="rounded-xl border border-amber-300/60 bg-amber-50/60 p-3">
         <p className="text-xs font-semibold text-amber-900">Start here</p>
         <p className="mt-1 text-[11px] leading-relaxed text-amber-900/80">
           Every rate in this tracer study describes only the graduates who answered. Enter how many were in the
@@ -242,7 +249,21 @@ export function CohortBlockSection({
         </p>
       </div>
 
-      <Fieldset title="Who was in this cohort">
+{summary?.belowMinimumResponse && (
+        <div className="rounded-xl border border-amber-300/60 bg-amber-50/60 p-3">
+          <p className="text-xs font-semibold text-amber-900">
+            Below the {summary.minimumResponseRatePct}% minimum response rate
+          </p>
+          <p className="mt-1 text-[11px] leading-relaxed text-amber-900/80">
+            Only {summary.responseRatePct}% of this cohort was traced. That does not stop you submitting: a cohort
+            that is hard to reach is often the one most worth reporting on. But every rate below describes these{" "}
+            {summary.traced} graduates and not the whole cohort, so say so in your commentary before this goes to
+            the board.
+          </p>
+        </div>
+      )}
+
+<Fieldset title="Who was in this cohort">
         <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2">
           <NumberField
             label="Graduates in cohort"
@@ -274,27 +295,6 @@ export function CohortBlockSection({
           />
         </div>
       </Fieldset>
-
-
-      {summary?.belowMinimumResponse && (
-        <div className="rounded-xl border border-amber-300/60 bg-amber-50/60 p-3">
-          <p className="text-xs font-semibold text-amber-900">
-            Below the {summary.minimumResponseRatePct}% minimum response rate
-          </p>
-          <p className="mt-1 text-[11px] leading-relaxed text-amber-900/80">
-            Only {summary.responseRatePct}% of this cohort was traced. That does not stop you submitting: a cohort
-            that is hard to reach is often the one most worth reporting on. But every rate below describes these{" "}
-            {summary.traced} graduates and not the whole cohort, so say so in your commentary before this goes to
-            the board.
-          </p>
-        </div>
-      )}
-
-      <Commentary
-        value={cohort.notes}
-        onChange={(v) => onChange({ ...cohort, notes: v })}
-        hint="How the tracing exercise went: a contact list that had gone stale, a cohort that had moved, anything a reader should know before reading the rates."
-      />
     </div>
   );
 }
@@ -316,28 +316,41 @@ export function EmploymentSection({
   kpis: Kpi[];
   config: AlumniConfig;
 }) {
+  const change = useSectionChange(data, onChange);
   const summary = summariseEmployment(data, config);
 
   const activeKpi = kpis.find((k) => k.id === ALUMNI_KPI_IDS.economicallyActive);
   const employedKpi = kpis.find((k) => k.id === ALUMNI_KPI_IDS.employmentRate);
 
-  return (
-    <div className="flex flex-col gap-4">
-      <AlumniSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
-      <NotApplicable
+  const sectionControls = (
+<>
+<AlumniSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
+<NotApplicable
         checked={data.notApplicable}
-        onChange={(notApplicable) => onChange({ ...data, notApplicable })}
+        onChange={(notApplicable) => change({ notApplicable })}
         what="Employment reporting"
       />
+</>
+);
 
-      {data.notApplicable ? (
-        <NoDataNote
+  return (
+    <div className="flex flex-col gap-4">
+      
+
+      {data.notApplicable ? (<>
+{sectionControls}
+<NoDataNote
           what="Employment reporting"
           reason="No graduate was traced this period, so there is no employment situation to report. Marking this Not Applicable records that fact; leaving it empty records an oversight."
         />
-      ) : (
+</>) : (
         <>
           <SectionPanel
+  summary={<Commentary storageKey="Employment summary"
+            value={data.commentary}
+            onChange={(v) => change({ commentary: v })}
+            hint="Anything a reader needs before trusting the rate: how many declined to answer, whether a whole employer closed and affected several graduates, and so on."
+          />}
   previewStatus={previewAlumniStatus}
   items={[
               {
@@ -398,11 +411,21 @@ export function EmploymentSection({
 </>}
 />
 
+{sectionControls}
+
+{summary && summary.unverified > 0 && (
+            <div className="rounded-xl border border-ink/10 bg-ink/[0.03] p-3 text-[11px] leading-relaxed text-ink-soft/70">
+              An unconfirmed status is excluded from the rates above rather than counted as unemployment. A
+              two-year-old "Employed" is an assumption, and counting it either way would turn a stale record into a
+              fact about this cohort.
+            </div>
+          )}
+
 <Fieldset
             title="What each traced graduate is doing"
           >
             <BlockRecordTable
-              onChange={(records) => onChange({ ...data, records })}
+              onChange={(records) => change({ records })}
               blank={() => ({ ...blankEmploymentRecord(), id: uid() })}
               summary={["graduateId", "employer", "dateConfirmed", "verified", "monthlyIncome"]}
               statusKey="status"
@@ -497,20 +520,6 @@ export function EmploymentSection({
               ]}
             />
           </Fieldset>
-
-{summary && summary.unverified > 0 && (
-            <div className="rounded-xl border border-ink/10 bg-ink/[0.03] p-3 text-[11px] leading-relaxed text-ink-soft/70">
-              An unconfirmed status is excluded from the rates above rather than counted as unemployment. A
-              two-year-old "Employed" is an assumption, and counting it either way would turn a stale record into a
-              fact about this cohort.
-            </div>
-          )}
-
-<Commentary
-            value={data.commentary}
-            onChange={(v) => onChange({ ...data, commentary: v })}
-            hint="Anything a reader needs before trusting the rate: how many declined to answer, whether a whole employer closed and affected several graduates, and so on."
-          />
         </>
       )}
     </div>
@@ -534,28 +543,41 @@ export function BusinessSection({
   kpis: Kpi[];
   config: AlumniConfig;
 }) {
+  const change = useSectionChange(data, onChange);
   const summary = summariseBusiness(data.records, report.dueDate);
 
   const survivalKpi = kpis.find((k) => k.id === ALUMNI_KPI_IDS.businessSurvivalRate);
   const monthsKpi = kpis.find((k) => k.id === ALUMNI_KPI_IDS.businessSurvivalMonths);
 
-  return (
-    <div className="flex flex-col gap-4">
-      <AlumniSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
-      <NotApplicable
+  const sectionControls = (
+<>
+<AlumniSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
+<NotApplicable
         checked={data.notApplicable}
-        onChange={(notApplicable) => onChange({ ...data, notApplicable })}
+        onChange={(notApplicable) => change({ notApplicable })}
         what="Business reporting"
       />
+</>
+);
 
-      {data.notApplicable ? (
-        <NoDataNote
+  return (
+    <div className="flex flex-col gap-4">
+      
+
+      {data.notApplicable ? (<>
+{sectionControls}
+<NoDataNote
           what="Business reporting"
           reason="No graduate in this cohort has started a business. Record that fact rather than leaving an empty register that looks like an oversight."
         />
-      ) : (
+</>) : (
         <>
           <SectionPanel
+  summary={<Commentary storageKey="Business summary"
+            value={data.commentary}
+            onChange={(v) => change({ commentary: v })}
+            hint="What closed and why, in plain terms. This is the part a board actually wants to hear."
+          />}
   previewStatus={previewAlumniStatus}
   items={[
               {
@@ -612,17 +634,27 @@ export function BusinessSection({
 </>}
 />
 
+{sectionControls}
+
 <div className="rounded-xl border border-ink/10 bg-ink/[0.03] p-3 text-[11px] leading-relaxed text-ink-soft/70">
             Report every business that is trading now, including ones that started before this period. A business
             that began two years ago and is still running belongs in this register: it is the outcome the programme
             is being measured on, not a duplicate of an earlier figure.
           </div>
 
+{summary && summary.closedWithoutReason > 0 && (
+            <div className="rounded-xl border border-amber-300/60 bg-amber-50/60 p-3 text-[11px] leading-relaxed text-amber-900/80">
+              {summary.closedWithoutReason} closed business row(s) have no reason recorded. They still count towards
+              the survival rate, but a reader cannot tell a business that closed in the ordinary way from one that
+              was never really going to work.
+            </div>
+          )}
+
 <Fieldset
             title="Businesses started by graduates"
           >
             <BlockRecordTable
-              onChange={(records) => onChange({ ...data, records })}
+              onChange={(records) => change({ records })}
               blank={() => ({ ...blankBusinessRecord(), id: uid() })}
               summary={["businessName", "graduateId", "sector", "startDate", "monthlyRevenue"]}
               dateKey="startDate"
@@ -734,20 +766,6 @@ export function BusinessSection({
               ]}
             />
           </Fieldset>
-
-{summary && summary.closedWithoutReason > 0 && (
-            <div className="rounded-xl border border-amber-300/60 bg-amber-50/60 p-3 text-[11px] leading-relaxed text-amber-900/80">
-              {summary.closedWithoutReason} closed business row(s) have no reason recorded. They still count towards
-              the survival rate, but a reader cannot tell a business that closed in the ordinary way from one that
-              was never really going to work.
-            </div>
-          )}
-
-<Commentary
-            value={data.commentary}
-            onChange={(v) => onChange({ ...data, commentary: v })}
-            hint="What closed and why, in plain terms. This is the part a board actually wants to hear."
-          />
         </>
       )}
     </div>
@@ -771,27 +789,40 @@ export function FarmSection({
   kpis: Kpi[];
   config: AlumniConfig;
 }) {
+  const change = useSectionChange(data, onChange);
   const summary = summariseFarm(data.records);
 
   const yieldKpi = kpis.find((k) => k.id === ALUMNI_KPI_IDS.farmYieldPerHa);
 
-  return (
-    <div className="flex flex-col gap-4">
-      <AlumniSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
-      <NotApplicable
+  const sectionControls = (
+<>
+<AlumniSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
+<NotApplicable
         checked={data.notApplicable}
-        onChange={(notApplicable) => onChange({ ...data, notApplicable })}
+        onChange={(notApplicable) => change({ notApplicable })}
         what="Farm reporting"
       />
+</>
+);
 
-      {data.notApplicable ? (
-        <NoDataNote
+  return (
+    <div className="flex flex-col gap-4">
+      
+
+      {data.notApplicable ? (<>
+{sectionControls}
+<NoDataNote
           what="Farm reporting"
           reason="No graduate in this cohort farms. Record that fact rather than leaving an empty register."
         />
-      ) : (
+</>) : (
         <>
           <SectionPanel
+  summary={<Commentary storageKey="Farm summary"
+            value={data.commentary}
+            onChange={(v) => change({ commentary: v })}
+            hint="Weather, inputs, labour. Anything that would explain a yield that moved."
+          />}
   previewStatus={previewAlumniStatus}
   items={[
               {
@@ -837,6 +868,17 @@ export function FarmSection({
 </>}
 />
 
+{sectionControls}
+
+{summary && summary.rowsExcludedForUnconvertibleUnit > 0 && (
+            <div className="rounded-xl border border-amber-300/60 bg-amber-50/60 p-3 text-[11px] leading-relaxed text-amber-900/80">
+              {summary.rowsExcludedForUnconvertibleUnit} line(s) record a harvest in bags or crates. Those are
+              perfectly good ways to count a harvest, but a bag is not a fixed weight, so they are left out of the
+              yield figure rather than converted on an assumed 50kg. If the graduates know the weight per bag, record
+              the harvest in kilograms instead and it will count.
+            </div>
+          )}
+
 <Fieldset
             title="Farms run by graduates"
           >
@@ -845,7 +887,7 @@ export function FarmSection({
               are not attributed to the wrong thing.
             </div>
             <BlockRecordTable
-              onChange={(records) => onChange({ ...data, records })}
+              onChange={(records) => change({ records })}
               blank={() => ({ ...blankFarmRecord(), id: uid() })}
               summary={["graduateId", "crop", "livestockCategory", "areaHa", "totalHarvest"]}
               filterKeys={["crop", "livestockCategory"]}
@@ -972,21 +1014,6 @@ export function FarmSection({
               ]}
             />
           </Fieldset>
-
-{summary && summary.rowsExcludedForUnconvertibleUnit > 0 && (
-            <div className="rounded-xl border border-amber-300/60 bg-amber-50/60 p-3 text-[11px] leading-relaxed text-amber-900/80">
-              {summary.rowsExcludedForUnconvertibleUnit} line(s) record a harvest in bags or crates. Those are
-              perfectly good ways to count a harvest, but a bag is not a fixed weight, so they are left out of the
-              yield figure rather than converted on an assumed 50kg. If the graduates know the weight per bag, record
-              the harvest in kilograms instead and it will count.
-            </div>
-          )}
-
-<Commentary
-            value={data.commentary}
-            onChange={(v) => onChange({ ...data, commentary: v })}
-            hint="Weather, inputs, labour. Anything that would explain a yield that moved."
-          />
         </>
       )}
     </div>
@@ -1010,28 +1037,41 @@ export function LoanSection({
   kpis: Kpi[];
   config: AlumniConfig;
 }) {
+  const change = useSectionChange(data, onChange);
   const summary = summariseLoans(data.records);
 
   const repaymentKpi = kpis.find((k) => k.id === ALUMNI_KPI_IDS.loanRepaymentRate);
   const arrearsKpi = kpis.find((k) => k.id === ALUMNI_KPI_IDS.loanArrearsValue);
 
-  return (
-    <div className="flex flex-col gap-4">
-      <AlumniSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
-      <NotApplicable
+  const sectionControls = (
+<>
+<AlumniSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
+<NotApplicable
         checked={data.notApplicable}
-        onChange={(notApplicable) => onChange({ ...data, notApplicable })}
+        onChange={(notApplicable) => change({ notApplicable })}
         what="Loan reporting"
       />
+</>
+);
 
-      {data.notApplicable ? (
-        <NoDataNote
+  return (
+    <div className="flex flex-col gap-4">
+      
+
+      {data.notApplicable ? (<>
+{sectionControls}
+<NoDataNote
           what="Loan reporting"
           reason="Buhle has issued no loans to alumni enterprises in this period. Record that rather than leaving an empty register."
         />
-      ) : (
+</>) : (
         <>
           <SectionPanel
+  summary={<Commentary storageKey="Loan summary"
+            value={data.commentary}
+            onChange={(v) => change({ commentary: v })}
+            hint="Recovery position on anything in arrears, and why anything was written off."
+          />}
   previewStatus={previewAlumniStatus}
   items={[
               {
@@ -1084,17 +1124,37 @@ export function LoanSection({
 </>}
 />
 
+{sectionControls}
+
 <div className="rounded-xl border border-ink/10 bg-ink/[0.03] p-3 text-[11px] leading-relaxed text-ink-soft/70">
             These are Buhle's own loans, so this is our book rather than something a graduate is telling us about a
             third party. A written-off loan counts as NOT repaid, and its balance stays in the arrears figure,
             because excluding it would make the book look healthier exactly when the money has gone.
           </div>
 
+{summary && summary.duplicateReferences.length > 0 && (
+            <div className="rounded-xl border border-rose-300/60 bg-rose-50/60 p-3 text-[11px] leading-relaxed text-rose-900/80">
+              Loan reference(s) {summary.duplicateReferences.join(", ")} appear more than once. Each loan should be
+              recorded once, or the arrears balance and the repayment rate will both be wrong.
+            </div>
+          )}
+
+{summary && summary.arrears > 0 && (
+            <div className="rounded-xl border border-amber-300/60 bg-amber-50/60 p-3 text-[11px] leading-relaxed text-amber-900/80">
+              {summary.arrears} loan(s) are in arrears, worth {money(summary.arrearsValue, config.currencySymbol)}.
+              This does not block submission, but these are Buhle's own loans and the commentary should state a
+              recovery position before the report reaches the board.
+              {summary.arrearsWithoutMonths > 0 && (
+                <> {summary.arrearsWithoutMonths} of them have no arrears duration recorded.</>
+              )}
+            </div>
+          )}
+
 <Fieldset
             title="Loans to alumni enterprises"
           >
             <BlockRecordTable
-              onChange={(records) => onChange({ ...data, records })}
+              onChange={(records) => change({ records })}
               blank={() => ({ ...blankLoanRecord(), id: uid() })}
               summary={["loanReference", "borrower", "principal", "balanceOutstanding", "instalmentDueDate"]}
               statusKey="status"
@@ -1216,30 +1276,6 @@ export function LoanSection({
               ]}
             />
           </Fieldset>
-
-{summary && summary.duplicateReferences.length > 0 && (
-            <div className="rounded-xl border border-rose-300/60 bg-rose-50/60 p-3 text-[11px] leading-relaxed text-rose-900/80">
-              Loan reference(s) {summary.duplicateReferences.join(", ")} appear more than once. Each loan should be
-              recorded once, or the arrears balance and the repayment rate will both be wrong.
-            </div>
-          )}
-
-{summary && summary.arrears > 0 && (
-            <div className="rounded-xl border border-amber-300/60 bg-amber-50/60 p-3 text-[11px] leading-relaxed text-amber-900/80">
-              {summary.arrears} loan(s) are in arrears, worth {money(summary.arrearsValue, config.currencySymbol)}.
-              This does not block submission, but these are Buhle's own loans and the commentary should state a
-              recovery position before the report reaches the board.
-              {summary.arrearsWithoutMonths > 0 && (
-                <> {summary.arrearsWithoutMonths} of them have no arrears duration recorded.</>
-              )}
-            </div>
-          )}
-
-<Commentary
-            value={data.commentary}
-            onChange={(v) => onChange({ ...data, commentary: v })}
-            hint="Recovery position on anything in arrears, and why anything was written off."
-          />
         </>
       )}
     </div>
@@ -1263,28 +1299,41 @@ export function ReferralSection({
   kpis: Kpi[];
   config: AlumniConfig;
 }) {
+  const change = useSectionChange(data, onChange);
   const summary = summariseReferrals(data.records);
 
   const countKpi = kpis.find((k) => k.id === ALUMNI_KPI_IDS.referralsReceived);
   const conversionKpi = kpis.find((k) => k.id === ALUMNI_KPI_IDS.referralConversionRate);
 
-  return (
-    <div className="flex flex-col gap-4">
-      <AlumniSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
-      <NotApplicable
+  const sectionControls = (
+<>
+<AlumniSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
+<NotApplicable
         checked={data.notApplicable}
-        onChange={(notApplicable) => onChange({ ...data, notApplicable })}
+        onChange={(notApplicable) => change({ notApplicable })}
         what="Referral reporting"
       />
+</>
+);
 
-      {data.notApplicable ? (
-        <NoDataNote
+  return (
+    <div className="flex flex-col gap-4">
+      
+
+      {data.notApplicable ? (<>
+{sectionControls}
+<NoDataNote
           what="Referral reporting"
           reason="No graduate referred anyone this period. Record that rather than leaving an empty register."
         />
-      ) : (
+</>) : (
         <>
           <SectionPanel
+  summary={<Commentary storageKey="Referral summary"
+            value={data.commentary}
+            onChange={(v) => change({ commentary: v })}
+            hint="What is working about the referral programme, and anything still pending."
+          />}
   previewStatus={previewAlumniStatus}
   items={[
               {
@@ -1344,17 +1393,26 @@ export function ReferralSection({
 </>}
 />
 
+{sectionControls}
+
 <div className="rounded-xl border border-ink/10 bg-ink/[0.03] p-3 text-[11px] leading-relaxed text-ink-soft/70">
             One row per person a graduate referred. Use Awaiting decision or Unreachable rather than a failure
             when nobody has come back yet: those two are left out of the conversion rate, so the number describes
             what is actually known instead of the referrer&apos;s impatience.
           </div>
 
+{summary && summary.outcomesKnown === 0 && summary.referrals > 0 && (
+            <div className="rounded-xl border border-amber-300/60 bg-amber-50/60 p-3 text-[11px] leading-relaxed text-amber-900/80">
+              {summary.referrals} referral(s) recorded and none has a known outcome yet, so there is no conversion
+              rate. Reporting 0% here would say every referral failed, which is not what is known.
+            </div>
+          )}
+
 <Fieldset
             title="Prospective students referred by graduates"
           >
             <BlockRecordTable
-              onChange={(records) => onChange({ ...data, records })}
+              onChange={(records) => change({ records })}
               blank={() => ({ ...blankReferralRecord(), id: uid() })}
               summary={["referrerName", "referredPersonName", "programmeReferred", "dateReferred"]}
               statusKey="outcome"
@@ -1459,19 +1517,6 @@ export function ReferralSection({
               ]}
             />
           </Fieldset>
-
-{summary && summary.outcomesKnown === 0 && summary.referrals > 0 && (
-            <div className="rounded-xl border border-amber-300/60 bg-amber-50/60 p-3 text-[11px] leading-relaxed text-amber-900/80">
-              {summary.referrals} referral(s) recorded and none has a known outcome yet, so there is no conversion
-              rate. Reporting 0% here would say every referral failed, which is not what is known.
-            </div>
-          )}
-
-<Commentary
-            value={data.commentary}
-            onChange={(v) => onChange({ ...data, commentary: v })}
-            hint="What is working about the referral programme, and anything still pending."
-          />
         </>
       )}
     </div>
@@ -1495,28 +1540,41 @@ export function MarketSection({
   kpis: Kpi[];
   config: AlumniConfig;
 }) {
+  const change = useSectionChange(data, onChange);
   const summary = summariseMarket(data.records);
 
   const participationKpi = kpis.find((k) => k.id === ALUMNI_KPI_IDS.marketParticipationRate);
   const revenueKpi = kpis.find((k) => k.id === ALUMNI_KPI_IDS.marketRevenue);
 
-  return (
-    <div className="flex flex-col gap-4">
-      <AlumniSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
-      <NotApplicable
+  const sectionControls = (
+<>
+<AlumniSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
+<NotApplicable
         checked={data.notApplicable}
-        onChange={(notApplicable) => onChange({ ...data, notApplicable })}
+        onChange={(notApplicable) => change({ notApplicable })}
         what="Market reporting"
       />
+</>
+);
 
-      {data.notApplicable ? (
-        <NoDataNote
+  return (
+    <div className="flex flex-col gap-4">
+      
+
+      {data.notApplicable ? (<>
+{sectionControls}
+<NoDataNote
           what="Market reporting"
           reason="No traced graduate sells through a market. Record that rather than leaving an empty register."
         />
-      ) : (
+</>) : (
         <>
           <SectionPanel
+  summary={<Commentary storageKey="Market summary"
+            value={data.commentary}
+            onChange={(v) => change({ commentary: v })}
+            hint="Anything about access to markets that the numbers alone do not explain."
+          />}
   previewStatus={previewAlumniStatus}
   items={[
               {
@@ -1567,11 +1625,13 @@ export function MarketSection({
 </>}
 />
 
+{sectionControls}
+
 <Fieldset
             title="Where graduates sell"
           >
             <BlockRecordTable
-              onChange={(records) => onChange({ ...data, records })}
+              onChange={(records) => change({ records })}
               blank={() => ({ ...blankMarketRecord(), id: uid() })}
               summary={["graduateId", "marketName", "marketType", "productCategory", "averageMonthlyRevenue"]}
               filterKeys={["marketType", "frequencyOfSale"]}
@@ -1680,12 +1740,6 @@ export function MarketSection({
               ]}
             />
           </Fieldset>
-
-<Commentary
-            value={data.commentary}
-            onChange={(v) => onChange({ ...data, commentary: v })}
-            hint="Anything about access to markets that the numbers alone do not explain."
-          />
         </>
       )}
     </div>
@@ -1709,27 +1763,40 @@ export function EngagementSection({
   kpis: Kpi[];
   config: AlumniConfig;
 }) {
+  const change = useSectionChange(data, onChange);
   const summary = summariseEngagement(data.records);
 
   const engagementKpi = kpis.find((k) => k.id === ALUMNI_KPI_IDS.engagementRate);
 
-  return (
-    <div className="flex flex-col gap-4">
-      <AlumniSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
-      <NotApplicable
+  const sectionControls = (
+<>
+<AlumniSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
+<NotApplicable
         checked={data.notApplicable}
-        onChange={(notApplicable) => onChange({ ...data, notApplicable })}
+        onChange={(notApplicable) => change({ notApplicable })}
         what="Engagement reporting"
       />
+</>
+);
 
-      {data.notApplicable ? (
-        <NoDataNote
+  return (
+    <div className="flex flex-col gap-4">
+      
+
+      {data.notApplicable ? (<>
+{sectionControls}
+<NoDataNote
           what="Engagement reporting"
           reason="No graduate did anything for the programme this period. Record that rather than leaving an empty register."
         />
-      ) : (
+</>) : (
         <>
           <SectionPanel
+  summary={<Commentary storageKey="Engagement summary"
+            value={data.commentary}
+            onChange={(v) => change({ commentary: v })}
+            hint="Which graduates are doing the most, and whether there is anybody worth asking for more."
+          />}
   previewStatus={previewAlumniStatus}
   items={[
               {
@@ -1776,6 +1843,8 @@ export function EngagementSection({
 </>}
 />
 
+{sectionControls}
+
 <div className="rounded-xl border border-ink/10 bg-ink/[0.03] p-3 text-[11px] leading-relaxed text-ink-soft/70">
             Engagement means what a graduate does FOR the programme. Mentoring a learner, hosting a workshop,
             speaking at an event and donating all count. The activity date must fall inside this reporting period,
@@ -1786,7 +1855,7 @@ export function EngagementSection({
             title="What graduates contributed"
           >
             <BlockRecordTable
-              onChange={(records) => onChange({ ...data, records })}
+              onChange={(records) => change({ records })}
               blank={() => ({ ...blankEngagementRecord(), id: uid() })}
               summary={["graduateId", "activity", "activityDate", "hoursContributed"]}
               dateKey="activityDate"
@@ -1869,12 +1938,6 @@ export function EngagementSection({
               ]}
             />
           </Fieldset>
-
-<Commentary
-            value={data.commentary}
-            onChange={(v) => onChange({ ...data, commentary: v })}
-            hint="Which graduates are doing the most, and whether there is anybody worth asking for more."
-          />
         </>
       )}
     </div>

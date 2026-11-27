@@ -63,7 +63,7 @@ describe("Marketing vocabulary administration", () => {
     renderAdmin();
     const section = sectionFor("Approved enquiry channels");
     await user.click(within(section).getByRole("button", { name: "Remove Website form" }));
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Remove" }));
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Remove" }));
     expect(currentStore.marketingConfig.enquiryChannels).toContain("Website form");
     expect(screen.getByText(/Website form is used to reconcile website enquiries/)).toBeTruthy();
   });
@@ -85,7 +85,7 @@ describe("Marketing vocabulary administration", () => {
 
     const section = sectionFor("Approved enquiry channels");
     await user.click(within(section).getByRole("button", { name: "Remove Phone" }));
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Remove" }));
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Remove" }));
     expect(currentStore.marketingConfig.enquiryChannels).toContain("Phone");
     expect(screen.getByText(/Phone is used by saved rows/)).toBeTruthy();
   });
@@ -143,7 +143,7 @@ describe("Users and access", () => {
     await user.click(within(row).getByRole("button", { name: "Deactivate" }));
     // Nothing happens until it is confirmed.
     expect(currentStore.users.find((u) => u.id === "u2")?.active).not.toBe(false);
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Deactivate user" }));
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Deactivate user" }));
 
     await waitFor(() =>
       expect(currentStore.auditLog.some((entry) => entry.summary.includes("Lindiwe Dlamini: deactivated"))).toBe(true)

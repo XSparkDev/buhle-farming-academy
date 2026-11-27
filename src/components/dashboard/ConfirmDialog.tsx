@@ -52,7 +52,7 @@ export function ConfirmDialog({
       document.removeEventListener("keydown", onKeyDown);
       previous?.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
@@ -61,7 +61,7 @@ export function ConfirmDialog({
       <div className="absolute inset-0 bg-ink/20" onClick={onClose} aria-hidden="true" />
       <div
         ref={dialogRef}
-        role="dialog"
+        role="alertdialog"
         aria-modal="true"
         aria-labelledby="confirm-title"
         aria-describedby="confirm-message"

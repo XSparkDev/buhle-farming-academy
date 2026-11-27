@@ -1,3 +1,5 @@
+import { EditableSummary } from "../EditableSummary";
+import { useSectionChange } from "../useSectionChange";
 import { FilteredTable } from "../FilteredTable";
 import { panelValue } from "../panelContext";
 import { SectionPanel } from "../SectionPanel";
@@ -38,6 +40,7 @@ import {
   previewMarketingStatus,
   responseTimeDays,
   summariseCampaigns,
+  generateMarketingSectionCommentary,
   summariseEnquiries,
   summariseLeads,
   summarisePartnerships,
@@ -96,21 +99,28 @@ const money = (v: number | null | undefined, symbol: string) =>
   v === null || v === undefined ? "Not derivable yet" : `${symbol}${Math.round(v).toLocaleString("en-ZA")}`;
 
 function Commentary({
+  storageKey,
   value,
   onChange,
   hint,
+  generated,
 }: {
+  storageKey: string;
   value: string;
   onChange: (value: string) => void;
   hint: string;
+  /** Present where the summary can be written from the records. A blank stored
+   *  value means "keep writing it from the records". */
+  generated?: string;
 }) {
   return (
-    <TextArea
-      label="Section commentary"
-      value={value}
-      onChange={onChange}
+    <EditableSummary
+      storageKey={storageKey}
+      value={value || generated || ""}
+      onSave={(next) => onChange(next === generated ? "" : next)}
+      generated={generated}
+      onRegenerate={generated === undefined ? undefined : () => onChange("")}
       hint={hint}
-      rows={2}
       placeholder="What a reader needs to know about this month"
     />
   );
@@ -205,7 +215,7 @@ function RegisterControls({
       >
         + {addLabel}
       </button>
-      {blocked && <span className="text-[11px] text-ink-soft/50">Save or cancel the open record first</span>}
+      {blocked && <span className="text-[11px] text-ink-soft/50">Save or cancel the open record first.</span>}
       <RegisterGuardNote message={message} />
     </div>
   );
@@ -250,6 +260,7 @@ export function EnquirySection({
   config: MarketingConfig;
   actor: string;
 } & MarketingRegisterEditProps<EnquiryRecord>) {
+  const change = useSectionChange(data, onChange);
   const summary = summariseEnquiries(report);
   const update = (id: string, patch: Partial<EnquiryRecord>) =>
     onChange({
@@ -301,7 +312,7 @@ export function EnquirySection({
     // A South African cell is stored in one canonical form so the duplicate
     // check cannot miss "082..." and "+2782..." describing the same person.
     commit: (id, draft) => update(id, { ...draft, cell: normaliseCell(draft.cell ?? "") }),
-    dropRow: (id) => onChange({ ...data, records: data.records.filter((r) => r.id !== id) }),
+    dropRow: (id) => change({ records: data.records.filter((r) => r.id !== id) }),
   });
   const { patchDraft } = editor;
 
@@ -334,24 +345,37 @@ export function EnquirySection({
     </div>
   );
 
-  return (
-    <div className="flex flex-col gap-4">
-      <MarketingSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
-      <DataSourceHint />
-      <NotApplicable
+  const sectionControls = (
+<>
+<MarketingSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
+<DataSourceHint />
+<NotApplicable
         checked={data.notApplicable}
-        onChange={(notApplicable) => onChange({ ...data, notApplicable })}
+        onChange={(notApplicable) => change({ notApplicable })}
         what="Enquiry reporting"
       />
+</>
+);
 
-      {data.notApplicable ? (
-        <NoDataNote
+  return (
+    <div className="flex flex-col gap-4">
+      
+
+      {data.notApplicable ? (<>
+{sectionControls}
+<NoDataNote
           what="Enquiries"
           reason="Marked Not Applicable. No enquiry KPI will be derived and submission is not blocked."
         />
-      ) : (
+</>) : (
         <>
           <SectionPanel
+  summary={<Commentary storageKey="Enquiry summary"
+            generated={generateMarketingSectionCommentary(report, "enquiries")}
+            value={data.commentary}
+            onChange={(v) => change({ commentary: v })}
+            hint="What changed this month, and why"
+          />}
   previewStatus={previewMarketingStatus}
   items={[
               { kpi: enqKpi, value: summary?.total ?? null, emptyNote: "No enquiries recorded.", label: "Student (Training) Enquiries" },
@@ -399,6 +423,15 @@ export function EnquirySection({
 </>}
 />
 
+{sectionControls}
+
+{summary && summary.outcomesRecorded === 0 && (
+            <NoDataNote
+              what="Conversion rate"
+              reason={`No outcome has been recorded for any of the ${summary.totalExcludingDuplicates} enquiries. Reporting 0% would say every enquiry failed, which is not what is known, so the KPI will be left uncalculated.`}
+            />
+          )}
+
 <Fieldset
             title="Enquiry register"
             description="One compact row per person who asked about a programme. The outcome is what makes the conversion rate derivable, so an open enquiry stays blank rather than being guessed at."
@@ -425,7 +458,7 @@ export function EnquirySection({
                 };
                 // Newest first, beside the button. Clearing filters keeps the blank record visible.
                 filter.clear();
-                onChange({ ...data, records: [row, ...data.records] });
+                change({ records: [row, ...data.records] });
                 editor.startEdit(row, true);
               }}
             />
@@ -510,7 +543,7 @@ export function EnquirySection({
                         <ConfirmRemoveButton
                           label="Remove"
                           name={`enquiry from ${[row.firstName, row.surname].filter(Boolean).join(" ") || "unknown"}`}
-                          onConfirm={() => onChange({ ...data, records: data.records.filter((r) => r.id !== row.id) })}
+                          onConfirm={() => change({ records: data.records.filter((r) => r.id !== row.id) })}
                         />
                       }
                     >
@@ -521,19 +554,6 @@ export function EnquirySection({
               )}
             </div>
           </Fieldset>
-
-{summary && summary.outcomesRecorded === 0 && (
-            <NoDataNote
-              what="Conversion rate"
-              reason={`No outcome has been recorded for any of the ${summary.totalExcludingDuplicates} enquiries. Reporting 0% would say every enquiry failed, which is not what is known, so the KPI will be left uncalculated.`}
-            />
-          )}
-
-<Commentary
-            value={data.commentary}
-            onChange={(v) => onChange({ ...data, commentary: v })}
-            hint="What changed this month, and why"
-          />
         </>
       )}
     </div>
@@ -560,9 +580,10 @@ export function CampaignSection({
   kpis: Kpi[];
   config: MarketingConfig;
 } & MarketingRegisterEditProps<CampaignRecord>) {
+  const change = useSectionChange(data, onChange);
   const summary = summariseCampaigns(report);
   const update = (id: string, patch: Partial<CampaignRecord>) =>
-    onChange({ ...data, records: data.records.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
+    change({ records: data.records.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
 
   const filterFields = [
     { key: "channel", label: "Channel", options: config.campaignChannels as string[] },
@@ -587,7 +608,7 @@ export function CampaignSection({
         config
       ),
     commit: (id, draft) => update(id, draft),
-    dropRow: (id) => onChange({ ...data, records: data.records.filter((r) => r.id !== id) }),
+    dropRow: (id) => change({ records: data.records.filter((r) => r.id !== id) }),
   });
   const { patchDraft } = editor;
 
@@ -626,24 +647,37 @@ export function CampaignSection({
 
   const today = new Date().getTime();
 
-  return (
-    <div className="flex flex-col gap-4">
-      <MarketingSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
-      <DataSourceHint />
-      <NotApplicable
+  const sectionControls = (
+<>
+<MarketingSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
+<DataSourceHint />
+<NotApplicable
         checked={data.notApplicable}
-        onChange={(notApplicable) => onChange({ ...data, notApplicable })}
+        onChange={(notApplicable) => change({ notApplicable })}
         what="Campaign reporting"
       />
+</>
+);
 
-      {data.notApplicable ? (
-        <NoDataNote
+  return (
+    <div className="flex flex-col gap-4">
+      
+
+      {data.notApplicable ? (<>
+{sectionControls}
+<NoDataNote
           what="Campaigns"
           reason="Marked Not Applicable. No campaign KPI will be derived and submission is not blocked."
         />
-      ) : (
+</>) : (
         <>
           <SectionPanel
+  summary={<Commentary storageKey="Campaign summary"
+            generated={generateMarketingSectionCommentary(report, "campaigns")}
+            value={data.commentary}
+            onChange={(v) => change({ commentary: v })}
+            hint="What the campaigns were for and whether they worked"
+          />}
   previewStatus={previewMarketingStatus}
   items={[
               {
@@ -731,6 +765,21 @@ export function CampaignSection({
 </>}
 />
 
+{sectionControls}
+
+<Fieldset title="Campaign mix" description="Counted from the campaign register. No figure here is typed.">
+            <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2">
+              <div>
+                <p className="mb-2 text-xs font-semibold text-ink">Campaigns by channel group</p>
+                <DonutChart slices={channelSlices} title="Campaigns by channel group" />
+              </div>
+              <div>
+                <p className="mb-2 text-xs font-semibold text-ink">Reach by channel group</p>
+                <BarList items={reachItems} title="Reach by channel group" />
+              </div>
+            </div>
+          </Fieldset>
+
 <Fieldset
             title="Campaign register (typed)"
             description="One row per campaign. Spend is recorded here and the enquiries it produced are recorded on the enquiry register with the campaign named, which is what makes cost per enquiry derivable instead of typed."
@@ -753,7 +802,7 @@ export function CampaignSection({
                 const row = { ...blankCampaignRecord(), id: uid(), createdAt: new Date().toISOString() };
                 // Newest first, beside the button. Clearing filters keeps the blank record visible.
                 filter.clear();
-                onChange({ ...data, records: [row, ...data.records] });
+                change({ records: [row, ...data.records] });
                 editor.startEdit(row, true);
               }}
             />
@@ -851,7 +900,7 @@ export function CampaignSection({
                         <ConfirmRemoveButton
                           label="Remove"
                           name={`campaign "${row.name || "untitled"}"`}
-                          onConfirm={() => onChange({ ...data, records: data.records.filter((r) => r.id !== row.id) })}
+                          onConfirm={() => change({ records: data.records.filter((r) => r.id !== row.id) })}
                         />
                       }
                     >
@@ -879,25 +928,6 @@ export function CampaignSection({
             </div>
 
           </Fieldset>
-
-<Fieldset title="Campaign mix" description="Counted from the campaign register. No figure here is typed.">
-            <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2">
-              <div>
-                <p className="mb-2 text-xs font-semibold text-ink">Campaigns by channel group</p>
-                <DonutChart slices={channelSlices} title="Campaigns by channel group" />
-              </div>
-              <div>
-                <p className="mb-2 text-xs font-semibold text-ink">Reach by channel group</p>
-                <BarList items={reachItems} title="Reach by channel group" />
-              </div>
-            </div>
-          </Fieldset>
-
-<Commentary
-            value={data.commentary}
-            onChange={(v) => onChange({ ...data, commentary: v })}
-            hint="What the campaigns were for and whether they worked"
-          />
         </>
       )}
     </div>
@@ -924,9 +954,10 @@ export function LeadSection({
   kpis: Kpi[];
   config: MarketingConfig;
 } & MarketingRegisterEditProps<LeadSourceRecord>) {
+  const change = useSectionChange(data, onChange);
   const summary = summariseLeads(report);
   const update = (id: string, patch: Partial<LeadSourceRecord>) =>
-    onChange({ ...data, records: data.records.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
+    change({ records: data.records.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
 
   const filter = useRegisterFilter(data.records, {
     searchKeys: ["source", "period", "notes"],
@@ -939,7 +970,7 @@ export function LeadSection({
     editRef,
     validate: (draft) => draftIssues(report, data, data.records, draft, "leads", config),
     commit: (id, draft) => update(id, draft),
-    dropRow: (id) => onChange({ ...data, records: data.records.filter((r) => r.id !== id) }),
+    dropRow: (id) => change({ records: data.records.filter((r) => r.id !== id) }),
   });
   const { patchDraft } = editor;
 
@@ -952,24 +983,36 @@ export function LeadSection({
     { key: "spend", label: "Spend", render: (row) => panelValue(money(row.spend, config.currencySymbol)).text },
   ];
 
-  return (
-    <div className="flex flex-col gap-4">
-      <MarketingSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
-      <DataSourceHint />
-      <NotApplicable
+  const sectionControls = (
+<>
+<MarketingSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
+<DataSourceHint />
+<NotApplicable
         checked={data.notApplicable}
-        onChange={(notApplicable) => onChange({ ...data, notApplicable })}
+        onChange={(notApplicable) => change({ notApplicable })}
         what="Lead generation reporting"
       />
+</>
+);
 
-      {data.notApplicable ? (
-        <NoDataNote
+  return (
+    <div className="flex flex-col gap-4">
+      
+
+      {data.notApplicable ? (<>
+{sectionControls}
+<NoDataNote
           what="Lead generation"
           reason="Marked Not Applicable. No lead KPI will be derived and submission is not blocked."
         />
-      ) : (
+</>) : (
         <>
           <SectionPanel
+  summary={<Commentary storageKey="Lead summary"
+            value={data.commentary}
+            onChange={(v) => change({ commentary: v })}
+            hint="Which sources worked and which wasted money"
+          />}
   previewStatus={previewMarketingStatus}
   items={[
               {
@@ -1030,6 +1073,22 @@ export function LeadSection({
 </>}
 />
 
+{sectionControls}
+
+{summary && summary.inconsistent.length > 0 && (
+            <div className="rounded-xl bg-rose-50 px-3 py-2">
+              <p className="text-xs font-semibold text-rose-800">The funnel does not add up</p>
+              <ul className="mt-1 list-inside list-disc text-[11px] text-rose-700">
+                {summary.inconsistent.map((i) => (
+                  <li key={i.id}>
+                    {i.source || "Unnamed source"}: {count(i.leadsConverted)} converted of{" "}
+                    {count(i.leadsGenerated)} generated
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
 <Fieldset
             title="Lead register"
             description="One compact row per source per period, with the three counts that make a funnel: generated, qualified, converted. The rates are calculated from these, and the ordering is checked, because a funnel where more leads convert than were generated is a typing mistake rather than a result."
@@ -1050,7 +1109,7 @@ export function LeadSection({
                 const row = { ...blankLeadSourceRecord(), id: uid() };
                 // Newest first, beside the button. Clearing filters keeps the blank record visible.
                 filter.clear();
-                onChange({ ...data, records: [row, ...data.records] });
+                change({ records: [row, ...data.records] });
                 editor.startEdit(row, true);
               }}
             />
@@ -1103,7 +1162,7 @@ export function LeadSection({
                         <ConfirmRemoveButton
                           label="Remove"
                           name={`lead source "${row.source || "untitled"}"`}
-                          onConfirm={() => onChange({ ...data, records: data.records.filter((r) => r.id !== row.id) })}
+                          onConfirm={() => change({ records: data.records.filter((r) => r.id !== row.id) })}
                         />
                       }
                     />
@@ -1112,26 +1171,6 @@ export function LeadSection({
               )}
             </div>
           </Fieldset>
-
-{summary && summary.inconsistent.length > 0 && (
-            <div className="rounded-xl bg-rose-50 px-3 py-2">
-              <p className="text-xs font-semibold text-rose-800">The funnel does not add up</p>
-              <ul className="mt-1 list-inside list-disc text-[11px] text-rose-700">
-                {summary.inconsistent.map((i) => (
-                  <li key={i.id}>
-                    {i.source || "Unnamed source"}: {count(i.leadsConverted)} converted of{" "}
-                    {count(i.leadsGenerated)} generated
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-<Commentary
-            value={data.commentary}
-            onChange={(v) => onChange({ ...data, commentary: v })}
-            hint="Which sources worked and which wasted money"
-          />
         </>
       )}
     </div>
@@ -1160,9 +1199,10 @@ export function PartnershipSection({
   config: MarketingConfig;
   today?: Date;
 } & MarketingRegisterEditProps<PartnershipRecord>) {
+  const change = useSectionChange(data, onChange);
   const summary = summarisePartnerships(report, today);
   const update = (id: string, patch: Partial<PartnershipRecord>) =>
-    onChange({ ...data, records: data.records.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
+    change({ records: data.records.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
 
   const filter = useRegisterFilter(data.records, {
     searchKeys: ["partner", "contactPerson", "notes"],
@@ -1176,7 +1216,7 @@ export function PartnershipSection({
     editRef,
     validate: (draft) => draftIssues(report, data, data.records, draft, "partnerships", config),
     commit: (id, draft) => update(id, draft),
-    dropRow: (id) => onChange({ ...data, records: data.records.filter((r) => r.id !== id) }),
+    dropRow: (id) => change({ records: data.records.filter((r) => r.id !== id) }),
   });
   const { patchDraft } = editor;
 
@@ -1197,24 +1237,36 @@ export function PartnershipSection({
     { key: "contribution", label: "Contribution", render: (row) => row.contribution || "-" },
   ];
 
-  return (
-    <div className="flex flex-col gap-4">
-      <MarketingSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
-      <DataSourceHint />
-      <NotApplicable
+  const sectionControls = (
+<>
+<MarketingSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
+<DataSourceHint />
+<NotApplicable
         checked={data.notApplicable}
-        onChange={(notApplicable) => onChange({ ...data, notApplicable })}
+        onChange={(notApplicable) => change({ notApplicable })}
         what="Partnership reporting"
       />
+</>
+);
 
-      {data.notApplicable ? (
-        <NoDataNote
+  return (
+    <div className="flex flex-col gap-4">
+      
+
+      {data.notApplicable ? (<>
+{sectionControls}
+<NoDataNote
           what="Partnerships"
           reason="Marked Not Applicable. No partnership KPI will be derived and submission is not blocked."
         />
-      ) : (
+</>) : (
         <>
           <SectionPanel
+  summary={<Commentary storageKey="Partnership summary"
+            value={data.commentary}
+            onChange={(v) => change({ commentary: v })}
+            hint="What each partner actually did this month"
+          />}
   previewStatus={previewMarketingStatus}
   items={[
               {
@@ -1251,6 +1303,21 @@ export function PartnershipSection({
 </>}
 />
 
+{sectionControls}
+
+{summary && summary.expired.length > 0 && (
+            <div className="rounded-xl bg-amber-50 px-3 py-2">
+              <p className="text-xs font-semibold text-amber-800">Marked active, but the agreement has ended</p>
+              <ul className="mt-1 list-inside list-disc text-[11px] text-amber-700">
+                {summary.expired.map((e) => (
+                  <li key={e.partner}>
+                    {e.partner}: ended {e.endDate}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
 <Fieldset
             title="Partnership register"
             description="One compact row per partner relationship. Lapsed partnerships stay in the register rather than being deleted, because one that ended is a fact worth reporting. A partnership running since January belongs in this month, not in January."
@@ -1272,7 +1339,7 @@ export function PartnershipSection({
                 const row = { ...blankPartnershipRecord(), id: uid() };
                 // Newest first, beside the button. Clearing filters keeps the blank record visible.
                 filter.clear();
-                onChange({ ...data, records: [row, ...data.records] });
+                change({ records: [row, ...data.records] });
                 editor.startEdit(row, true);
               }}
             />
@@ -1330,7 +1397,7 @@ export function PartnershipSection({
                         <ConfirmRemoveButton
                           label="Remove"
                           name={`partnership "${row.partner || "untitled"}"`}
-                          onConfirm={() => onChange({ ...data, records: data.records.filter((r) => r.id !== row.id) })}
+                          onConfirm={() => change({ records: data.records.filter((r) => r.id !== row.id) })}
                         />
                       }
                     />
@@ -1339,25 +1406,6 @@ export function PartnershipSection({
               )}
             </div>
           </Fieldset>
-
-{summary && summary.expired.length > 0 && (
-            <div className="rounded-xl bg-amber-50 px-3 py-2">
-              <p className="text-xs font-semibold text-amber-800">Marked active, but the agreement has ended</p>
-              <ul className="mt-1 list-inside list-disc text-[11px] text-amber-700">
-                {summary.expired.map((e) => (
-                  <li key={e.partner}>
-                    {e.partner}: ended {e.endDate}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-<Commentary
-            value={data.commentary}
-            onChange={(v) => onChange({ ...data, commentary: v })}
-            hint="What each partner actually did this month"
-          />
         </>
       )}
     </div>
@@ -1384,28 +1432,41 @@ export function WebsiteSection({
   kpis: Kpi[];
   config: MarketingConfig;
 }) {
+  const change = useSectionChange(data, onChange);
   const summary = summariseWebsite(report);
   const [importOpen, setImportOpen] = useState(false);
   const spec = websiteCsvSpec();
 
-  return (
-    <div className="flex flex-col gap-5">
-      <MarketingSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
-      <DataSourceHint />
-      <NotApplicable
+  const sectionControls = (
+<>
+<MarketingSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
+<DataSourceHint />
+<NotApplicable
         checked={data.notApplicable}
-        onChange={(notApplicable) => onChange({ ...data, notApplicable })}
+        onChange={(notApplicable) => change({ notApplicable })}
         what="Website activity reporting"
       />
+</>
+);
 
-      {data.notApplicable ? (
-        <NoDataNote
+  return (
+    <div className="flex flex-col gap-5">
+      
+
+      {data.notApplicable ? (<>
+{sectionControls}
+<NoDataNote
           what="Website activity"
           reason="Marked Not Applicable. No website KPI will be derived and submission is not blocked."
         />
-      ) : (
+</>) : (
         <>
           <SectionPanel
+  summary={<Commentary storageKey="Website summary"
+            value={data.commentary}
+            onChange={(v) => change({ commentary: v })}
+            hint="What the traffic did, and whether the numbers reconcile"
+          />}
   previewStatus={previewMarketingStatus}
   items={[
               {
@@ -1452,6 +1513,15 @@ export function WebsiteSection({
       />
   </>}
 />
+
+{sectionControls}
+
+{summary && (summary.unmatchedSiteEnquiries ?? 0) > 0 && (
+            <NoDataNote
+              what="Website enquiry rate"
+              reason={`Analytics records ${summary.enquiriesFromSite ?? 0} site-raised enquiries but the enquiry register holds ${(summary.enquiriesFromSite ?? 0) - (summary.unmatchedSiteEnquiries ?? 0)}. Add the missing enquiries, or correct the analytics figure, before the rate is reported.`}
+            />
+          )}
 
 <Fieldset
             title="Website register (imported from analytics)"
@@ -1538,19 +1608,6 @@ export function WebsiteSection({
               </div>
             )}
           </Fieldset>
-
-{summary && (summary.unmatchedSiteEnquiries ?? 0) > 0 && (
-            <NoDataNote
-              what="Website enquiry rate"
-              reason={`Analytics records ${summary.enquiriesFromSite ?? 0} site-raised enquiries but the enquiry register holds ${(summary.enquiriesFromSite ?? 0) - (summary.unmatchedSiteEnquiries ?? 0)}. Add the missing enquiries, or correct the analytics figure, before the rate is reported.`}
-            />
-          )}
-
-<Commentary
-            value={data.commentary}
-            onChange={(v) => onChange({ ...data, commentary: v })}
-            hint="What the traffic did, and whether the numbers reconcile"
-          />
         </>
       )}
     </div>

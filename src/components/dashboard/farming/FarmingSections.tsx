@@ -1,3 +1,5 @@
+import { EditableSummary } from "../EditableSummary";
+import { useSectionChange } from "../useSectionChange";
 import { SectionPanel } from "../SectionPanel";
 import { BlockRecordTable } from "../BlockRecordTable";
 import { draftIssues } from "../blockRecordValidation";
@@ -8,7 +10,6 @@ import {
   NumberField,
   Readout,
   SelectField,
-  TextArea,
   TextField,
 } from "../RegisterFields";
 import { NoDataNote, NotApplicableToggle, SourceTag, WarningPreview } from "../RegisterChrome";
@@ -96,21 +97,22 @@ const qty = (v: number | null | undefined, unit: string | null) =>
   v === null || v === undefined ? "Not derivable yet" : unit ? `${v.toLocaleString("en-ZA")} ${unit}` : "No unit recorded";
 
 function Commentary({
+  storageKey,
   value,
   onChange,
   hint,
 }: {
+  storageKey: string;
   value: string;
   onChange: (value: string) => void;
   hint: string;
 }) {
   return (
-    <TextArea
-      label="Section commentary"
+    <EditableSummary
+      storageKey={storageKey}
       value={value}
-      onChange={onChange}
+      onSave={onChange}
       hint={hint}
-      rows={2}
       placeholder="What a reader needs to know about this season"
     />
   );
@@ -186,25 +188,38 @@ export function ProductionSection({
   kpis: Kpi[];
   config: FarmingConfig;
 }) {
+  const change = useSectionChange(data, onChange);
   const summary = summariseProduction(report);
+
+  const sectionControls = (
+<>
+<FarmingSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
+<NotApplicable
+        checked={data.notApplicable}
+        onChange={(notApplicable) => change({ notApplicable })}
+        what="Production reporting"
+      />
+</>
+);
 
   return (
     <div className="flex flex-col gap-4">
-      <FarmingSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
-      <NotApplicable
-        checked={data.notApplicable}
-        onChange={(notApplicable) => onChange({ ...data, notApplicable })}
-        what="Production reporting"
-      />
+      
 
-      {data.notApplicable ? (
-        <NoDataNote
+      {data.notApplicable ? (<>
+{sectionControls}
+<NoDataNote
           what="Production"
           reason="Marked Not Applicable. No production KPI will be derived and submission is not blocked."
         />
-      ) : (
+</>) : (
         <>
           <SectionPanel
+  summary={<Commentary storageKey="Production summary"
+            value={data.commentary}
+            onChange={(commentary) => change({ commentary })}
+            hint="Explain any losses, any standing crop, and why units differ if they do."
+          />}
   previewStatus={previewFarmingStatus}
   items={[
               {
@@ -260,12 +275,14 @@ export function ProductionSection({
 </>}
 />
 
+{sectionControls}
+
 <Fieldset
             title="Crop register (typed)"
             description="One row per planting. A yield needs its unit, and losses are recorded apart from yield so a good harvest that spoiled is not read as a bad harvest."
           >
             <BlockRecordTable<ProductionRecord>
-              onChange={(records) => onChange({ ...data, records })}
+              onChange={(records) => change({ records })}
               blank={() => ({ ...blankProductionRecord(), id: uid() })}
               summary={["crop", "plot", "plantingDate", "areaHa", "yieldQuantity"]}
               dateKey="plantingDate"
@@ -406,12 +423,6 @@ export function ProductionSection({
               ]}
             />
           </Fieldset>
-
-<Commentary
-            value={data.commentary}
-            onChange={(commentary) => onChange({ ...data, commentary })}
-            hint="Explain any losses, any standing crop, and why units differ if they do."
-          />
         </>
       )}
     </div>
@@ -435,25 +446,38 @@ export function LivestockSection({
   kpis: Kpi[];
   config: FarmingConfig;
 }) {
+  const change = useSectionChange(data, onChange);
   const summary = summariseLivestock(report);
+
+  const sectionControls = (
+<>
+<FarmingSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
+<NotApplicable
+        checked={data.notApplicable}
+        onChange={(notApplicable) => change({ notApplicable })}
+        what="Livestock reporting"
+      />
+</>
+);
 
   return (
     <div className="flex flex-col gap-4">
-      <FarmingSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
-      <NotApplicable
-        checked={data.notApplicable}
-        onChange={(notApplicable) => onChange({ ...data, notApplicable })}
-        what="Livestock reporting"
-      />
+      
 
-      {data.notApplicable ? (
-        <NoDataNote
+      {data.notApplicable ? (<>
+{sectionControls}
+<NoDataNote
           what="Livestock"
           reason="Marked Not Applicable. No stock denominator will exist, so the mortality and disease rates cannot be derived."
         />
-      ) : (
+</>) : (
         <>
           <SectionPanel
+  summary={<Commentary storageKey="Livestock summary"
+            value={data.commentary}
+            onChange={(commentary) => change({ commentary })}
+            hint="Explain any buying, selling or herd change during the season."
+          />}
   previewStatus={previewFarmingStatus}
   items={[
               {
@@ -496,12 +520,14 @@ export function LivestockSection({
 </>}
 />
 
+{sectionControls}
+
 <Fieldset
             title="Livestock register (typed)"
             description="A count date is required on every row: this register is the denominator of both the mortality rate and the disease incidence rate, and a stock figure without a date cannot be used as one."
           >
             <BlockRecordTable<LivestockRecord>
-              onChange={(records) => onChange({ ...data, records })}
+              onChange={(records) => change({ records })}
               blank={() => ({ ...blankLivestockRecord(), id: uid() })}
               summary={["category", "breed", "countDate", "headCount", "location"]}
               dateKey="countDate"
@@ -618,12 +644,6 @@ export function LivestockSection({
               ]}
             />
           </Fieldset>
-
-<Commentary
-            value={data.commentary}
-            onChange={(commentary) => onChange({ ...data, commentary })}
-            hint="Explain any buying, selling or herd change during the season."
-          />
         </>
       )}
     </div>
@@ -647,25 +667,38 @@ export function MortalitySection({
   kpis: Kpi[];
   config: FarmingConfig;
 }) {
+  const change = useSectionChange(data, onChange);
   const summary = summariseMortality(report, config);
+
+  const sectionControls = (
+<>
+<FarmingSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
+<NotApplicable
+        checked={data.notApplicable}
+        onChange={(notApplicable) => change({ notApplicable })}
+        what="Mortality reporting"
+      />
+</>
+);
 
   return (
     <div className="flex flex-col gap-4">
-      <FarmingSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
-      <NotApplicable
-        checked={data.notApplicable}
-        onChange={(notApplicable) => onChange({ ...data, notApplicable })}
-        what="Mortality reporting"
-      />
+      
 
-      {data.notApplicable ? (
-        <NoDataNote
+      {data.notApplicable ? (<>
+{sectionControls}
+<NoDataNote
           what="Mortality"
           reason="Marked Not Applicable. The mortality rate will not be derived and submission is not blocked."
         />
-      ) : (
+</>) : (
         <>
           <SectionPanel
+  summary={<Commentary storageKey="Mortality summary"
+            value={data.commentary}
+            onChange={(commentary) => change({ commentary })}
+            hint="Explain any cluster of deaths, and anything done about it."
+          />}
   previewStatus={previewFarmingStatus}
   items={[
               {
@@ -722,12 +755,14 @@ export function MortalitySection({
 </>}
 />
 
+{sectionControls}
+
 <Fieldset
             title="Mortality register (typed)"
             description="The rate is derived from these deaths and the Livestock register, never typed. Unconfirmed deaths can be recorded but left out of the rate."
           >
             <BlockRecordTable<MortalityRecord>
-              onChange={(records) => onChange({ ...data, records })}
+              onChange={(records) => change({ records })}
               blank={() => ({ ...blankMortalityRecord(), id: uid() })}
               summary={["category", "date", "headCount", "reportedBy"]}
               statusKey="cause"
@@ -851,12 +886,6 @@ export function MortalitySection({
               ]}
             />
           </Fieldset>
-
-<Commentary
-            value={data.commentary}
-            onChange={(commentary) => onChange({ ...data, commentary })}
-            hint="Explain any cluster of deaths, and anything done about it."
-          />
         </>
       )}
     </div>
@@ -880,25 +909,38 @@ export function DiseaseSection({
   kpis: Kpi[];
   config: FarmingConfig;
 }) {
+  const change = useSectionChange(data, onChange);
   const summary = summariseDisease(report);
+
+  const sectionControls = (
+<>
+<FarmingSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
+<NotApplicable
+        checked={data.notApplicable}
+        onChange={(notApplicable) => change({ notApplicable })}
+        what="Disease reporting"
+      />
+</>
+);
 
   return (
     <div className="flex flex-col gap-4">
-      <FarmingSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
-      <NotApplicable
-        checked={data.notApplicable}
-        onChange={(notApplicable) => onChange({ ...data, notApplicable })}
-        what="Disease reporting"
-      />
+      
 
-      {data.notApplicable ? (
-        <NoDataNote
+      {data.notApplicable ? (<>
+{sectionControls}
+<NoDataNote
           what="Disease"
           reason="Marked Not Applicable. No disease incidence rate will be derived and submission is not blocked."
         />
-      ) : (
+</>) : (
         <>
           <SectionPanel
+  summary={<Commentary storageKey="Disease summary"
+            value={data.commentary}
+            onChange={(commentary) => change({ commentary })}
+            hint="Explain any outbreak, the treatment used and how it ended."
+          />}
   previewStatus={previewFarmingStatus}
   items={[
               {
@@ -941,12 +983,14 @@ export function DiseaseSection({
 </>}
 />
 
+{sectionControls}
+
 <Fieldset
             title="Disease register (typed)"
             description="A confirmed diagnosis and an unconfirmed suspicion are recorded differently, because they are different claims. Incidence is derived from these cases against the Livestock register."
           >
             <BlockRecordTable<DiseaseRecord>
-              onChange={(records) => onChange({ ...data, records })}
+              onChange={(records) => change({ records })}
               blank={() => ({ ...blankDiseaseRecord(), id: uid() })}
               summary={["disease", "category", "onsetDate", "headCount"]}
               statusKey="outcome"
@@ -1090,12 +1134,6 @@ export function DiseaseSection({
               ]}
             />
           </Fieldset>
-
-<Commentary
-            value={data.commentary}
-            onChange={(commentary) => onChange({ ...data, commentary })}
-            hint="Explain any outbreak, the treatment used and how it ended."
-          />
         </>
       )}
     </div>
@@ -1119,25 +1157,38 @@ export function WaterSection({
   kpis: Kpi[];
   config: FarmingConfig;
 }) {
+  const change = useSectionChange(data, onChange);
   const summary = summariseWater(report);
+
+  const sectionControls = (
+<>
+<FarmingSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
+<NotApplicable
+        checked={data.notApplicable}
+        onChange={(notApplicable) => change({ notApplicable })}
+        what="Water reporting"
+      />
+</>
+);
 
   return (
     <div className="flex flex-col gap-4">
-      <FarmingSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
-      <NotApplicable
-        checked={data.notApplicable}
-        onChange={(notApplicable) => onChange({ ...data, notApplicable })}
-        what="Water reporting"
-      />
+      
 
-      {data.notApplicable ? (
-        <NoDataNote
+      {data.notApplicable ? (<>
+{sectionControls}
+<NoDataNote
           what="Water"
           reason="Marked Not Applicable. No abstraction figure will be derived and submission is not blocked."
         />
-      ) : (
+</>) : (
         <>
           <SectionPanel
+  summary={<Commentary storageKey="Water summary"
+            value={data.commentary}
+            onChange={(commentary) => change({ commentary })}
+            hint="Explain any dry-season rationing, borehole failure or licence renewal."
+          />}
   previewStatus={previewFarmingStatus}
   items={[
               {
@@ -1188,12 +1239,14 @@ export function WaterSection({
 </>}
 />
 
+{sectionControls}
+
 <Fieldset
             title="Water register (typed)"
             description="Meter readings, abstracted volumes and licence references. Licence expiry is captured because an expired abstraction permit is a compliance finding, not a filing detail."
           >
             <BlockRecordTable<WaterRecord>
-              onChange={(records) => onChange({ ...data, records })}
+              onChange={(records) => change({ records })}
               blank={() => ({ ...blankWaterRecord(), id: uid() })}
               summary={["source", "readingDate", "volumeUsed", "volumeUnit", "meterPoint"]}
               dateKey="readingDate"
@@ -1316,12 +1369,6 @@ export function WaterSection({
               ]}
             />
           </Fieldset>
-
-<Commentary
-            value={data.commentary}
-            onChange={(commentary) => onChange({ ...data, commentary })}
-            hint="Explain any dry-season rationing, borehole failure or licence renewal."
-          />
         </>
       )}
     </div>
@@ -1345,25 +1392,38 @@ export function SalesSection({
   kpis: Kpi[];
   config: FarmingConfig;
 }) {
+  const change = useSectionChange(data, onChange);
   const summary = summariseSales(report);
+
+  const sectionControls = (
+<>
+<FarmingSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
+<NotApplicable
+        checked={data.notApplicable}
+        onChange={(notApplicable) => change({ notApplicable })}
+        what="Sales reporting"
+      />
+</>
+);
 
   return (
     <div className="flex flex-col gap-4">
-      <FarmingSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
-      <NotApplicable
-        checked={data.notApplicable}
-        onChange={(notApplicable) => onChange({ ...data, notApplicable })}
-        what="Sales reporting"
-      />
+      
 
-      {data.notApplicable ? (
-        <NoDataNote
+      {data.notApplicable ? (<>
+{sectionControls}
+<NoDataNote
           what="Sales"
           reason="Marked Not Applicable. No revenue figure will be derived and submission is not blocked."
         />
-      ) : (
+</>) : (
         <>
           <SectionPanel
+  summary={<Commentary storageKey="Sales summary"
+            value={data.commentary}
+            onChange={(commentary) => change({ commentary })}
+            hint="Explain any buyer, channel or price change, and any produce bought in to resell."
+          />}
   previewStatus={previewFarmingStatus}
   items={[
               {
@@ -1421,12 +1481,14 @@ export function SalesSection({
 </>}
 />
 
+{sectionControls}
+
 <Fieldset
             title="Sales register (typed)"
             description="Quantity and unit price only. Revenue is quantity times price, calculated by the engine. A line with no price is a real sale of unknown value, so it is recorded and left out of the total rather than valued at zero."
           >
             <BlockRecordTable<SalesRecord>
-              onChange={(records) => onChange({ ...data, records })}
+              onChange={(records) => change({ records })}
               blank={() => ({ ...blankSalesRecord(), id: uid() })}
               summary={["product", "saleDate", "channel", "quantity", "buyer"]}
               statusKey="paymentStatus"
@@ -1541,12 +1603,6 @@ export function SalesSection({
               ]}
             />
           </Fieldset>
-
-<Commentary
-            value={data.commentary}
-            onChange={(commentary) => onChange({ ...data, commentary })}
-            hint="Explain any buyer, channel or price change, and any produce bought in to resell."
-          />
         </>
       )}
     </div>
@@ -1570,25 +1626,38 @@ export function CostsSection({
   kpis: Kpi[];
   config: FarmingConfig;
 }) {
+  const change = useSectionChange(data, onChange);
   const summary = summariseCosts(report);
+
+  const sectionControls = (
+<>
+<FarmingSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
+<NotApplicable
+        checked={data.notApplicable}
+        onChange={(notApplicable) => change({ notApplicable })}
+        what="Cost reporting"
+      />
+</>
+);
 
   return (
     <div className="flex flex-col gap-4">
-      <FarmingSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
-      <NotApplicable
-        checked={data.notApplicable}
-        onChange={(notApplicable) => onChange({ ...data, notApplicable })}
-        what="Cost reporting"
-      />
+      
 
-      {data.notApplicable ? (
-        <NoDataNote
+      {data.notApplicable ? (<>
+{sectionControls}
+<NoDataNote
           what="Costs"
           reason="Marked Not Applicable. No cost total will be derived and submission is not blocked."
         />
-      ) : (
+</>) : (
         <>
           <SectionPanel
+  summary={<Commentary storageKey="Costs summary"
+            value={data.commentary}
+            onChange={(commentary) => change({ commentary })}
+            hint="Explain any cost that moved sharply, and what drove it."
+          />}
   previewStatus={previewFarmingStatus}
   items={[
               {
@@ -1637,12 +1706,14 @@ export function CostsSection({
 </>}
 />
 
+{sectionControls}
+
 <Fieldset
             title="Cost register (typed)"
             description="One row per cost. The amount is required: a cost line with no amount makes the season total understate cost, which flatters the margin sitting beside it."
           >
             <BlockRecordTable<CostRecord>
-              onChange={(records) => onChange({ ...data, records })}
+              onChange={(records) => change({ records })}
               blank={() => ({ ...blankCostRecord(), id: uid() })}
               summary={["category", "date", "costCentre", "amount", "supplier"]}
               dateKey="date"
@@ -1743,12 +1814,6 @@ export function CostsSection({
               ]}
             />
           </Fieldset>
-
-<Commentary
-            value={data.commentary}
-            onChange={(commentary) => onChange({ ...data, commentary })}
-            hint="Explain any cost that moved sharply, and what drove it."
-          />
         </>
       )}
     </div>

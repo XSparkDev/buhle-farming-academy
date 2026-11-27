@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from "react";
+import { useContext, useState, type ReactNode } from "react";
+import { PreviewPinContext, SectionControlsContext } from "./sectionChromeContext";
 import { AccordionGroup } from "../common/Accordion";
 import type { Kpi, RagStatus } from "../../types";
 import { SectionPanelContext } from "./panelContext";
@@ -12,16 +13,19 @@ export interface PanelItem {
 
 /**
  * The top of a submission section: the figures calculated from the working
- * draft, then the department's Early Warning preview directly below them.
+ * draft, the written summary, then the department's Early Warning preview.
  *
  * It returns siblings rather than one wrapper on purpose: a floating preview
  * sticks only within its parent, so its parent has to be the whole section.
  */
 export function SectionPanel({
   figures,
+  summary,
   items = [],
   preview,
 }: {
+  /** The section's written summary, directly under its figures. */
+  summary?: ReactNode;
   /** The section's derived readouts. */
   figures?: ReactNode;
   items?: PanelItem[];
@@ -29,6 +33,7 @@ export function SectionPanel({
   /** The department's own Early Warning preview card. */
   preview?: (items: PanelItem[]) => ReactNode;
 }) {
+  const controls = useContext(SectionControlsContext);
   return (
     <>
       {figures ? (
@@ -50,7 +55,9 @@ export function SectionPanel({
           />
         </div>
       ) : null}
+      {summary}
       {preview && items.some((item) => item.kpi) ? <FloatablePreview>{preview(items)}</FloatablePreview> : null}
+      {controls}
     </>
   );
 }
@@ -58,7 +65,10 @@ export function SectionPanel({
 /** Adds the float switch to a preview card. Off, the card scrolls with the
  *  page; on, it stays at the top of the window while the section scrolls. */
 function FloatablePreview({ children }: { children: ReactNode }) {
-  const [floating, setFloating] = useState(false);
+  const pin = useContext(PreviewPinContext);
+  const [localFloating, setLocalFloating] = useState(false);
+  const floating = pin ? pin.pinned : localFloating;
+  const setFloating = pin ? pin.setPinned : setLocalFloating;
   const label = floating ? "Stop floating the preview" : "Float the preview while scrolling";
   return (
     <div
@@ -80,7 +90,7 @@ function FloatablePreview({ children }: { children: ReactNode }) {
         aria-pressed={floating}
         aria-label={label}
         title={label}
-        onClick={() => setFloating((value) => !value)}
+        onClick={() => setFloating(!floating)}
         className={`absolute right-3 top-2.5 flex h-8 w-8 items-center justify-center rounded-full outline-none transition-colors focus-visible:ring-2 focus-visible:ring-butter ${
           floating ? "bg-butter text-ink" : "bg-white/10 text-white/70 hover:bg-white/20 hover:text-white"
         }`}

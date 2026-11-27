@@ -19,7 +19,7 @@ const BD_POINTS = [
 const MARKETING_POINTS = [
   DATA_SOURCE_POINT,
   "Complete means the section has enough rows and no warning. Attention required means a figure in that section is red or amber and will raise a warning when you submit.",
-  "Each section has its own commentary box. Write what happened there; nothing is written for you.",
+  "Each section has its own summary. Enquiries and campaigns are summarised from the records until you write your own; Regenerate summary brings that back.",
   "Status history records each change on an enquiry, so the time from New to Contacted can be reported as an average.",
   "This is a demo. Data and history reset when you refresh the page.",
 ];

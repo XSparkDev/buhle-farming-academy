@@ -102,6 +102,7 @@ export function EditableRegister<T extends { id: string; createdAt?: string; upd
           + {addLabel}
         </button>
       </div>
+      {edit && <p className="mb-2 text-right text-[11px] text-ink-soft/50">Save or cancel the open record first.</p>}
       <RegisterGuardNote message={editor.blockedMessage} />
       <RegisterFilterBar
         filter={filter.filter}
@@ -130,6 +131,7 @@ export function EditableRegister<T extends { id: string; createdAt?: string; upd
                 key={row.id}
                 row={source}
                 index={index}
+                name={nameFor(source)}
                 summaryColumns={columns}
                 status={status}
                 highlight={editor.highlightId === row.id}

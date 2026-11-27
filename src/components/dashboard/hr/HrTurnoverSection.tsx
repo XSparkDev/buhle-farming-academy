@@ -1,4 +1,5 @@
-import { useEffect, useRef } from "react";
+import { EditableSummary } from "../EditableSummary";
+import { useSectionChange } from "../useSectionChange";
 import { departmentDisplayName } from "../../../data/masterData";
 import { SectionPanel } from "../SectionPanel";
 import { previewStatus } from "../../../data/hrEngine";
@@ -11,7 +12,6 @@ import {
   HrNumberField,
   HrSelectField,
   HrSubheading,
-  HrTextArea,
   HrTextField,
 } from "./HrFields";
 import { EditableRegister } from "../EditableRegister";
@@ -40,16 +40,7 @@ export function HrTurnoverSection({
   kpis: Kpi[];
   onChange: (data: HrTurnoverData) => void;
 }) {
-  // The two lists share one object. When both open records are saved together,
-  // the second save has to build on the first rather than overwrite it.
-  const latest = useRef(data);
-  useEffect(() => {
-    latest.current = data;
-  });
-  const change = (patch: Partial<typeof data>) => {
-    latest.current = { ...latest.current, ...patch };
-    onChange(latest.current);
-  };
+  const change = useSectionChange(data, onChange);
   const turnoverKpi = kpis.find((k) => k.id === HR_KPI_IDS.turnover);
   const rate = calculateTurnoverRate(data, null);
   const summary = summariseExits(data);
@@ -75,7 +66,7 @@ export function HrTurnoverSection({
   if (data.notApplicable) {
     return (
       <div className="flex flex-col gap-4">
-        <HrNotApplicableToggle checked onChange={(v) => onChange({ ...data, notApplicable: v })} what="Turnover reporting" />
+        <HrNotApplicableToggle checked onChange={(v) => change({ notApplicable: v })} what="Turnover reporting" />
         <p className="text-sm text-ink-soft/50">
           Turnover is marked Not Applicable for this period, so no turnover rate will be calculated or reported.
         </p>
@@ -85,13 +76,8 @@ export function HrTurnoverSection({
 
   return (
     <div className="flex flex-col gap-4">
-      <HrNotApplicableToggle
-        checked={data.notApplicable}
-        onChange={(v) => onChange({ ...data, notApplicable: v })}
-        what="Turnover reporting"
-      />
-
-<SectionPanel
+      <SectionPanel
+  summary={<EditableSummary storageKey="HR Turnover summary" label="Turnover Commentary" value={data.commentary} onSave={(v) => change({ commentary: v })} placeholder="Explain the drivers behind any exits, and the net effect on capacity." />}
   previewStatus={previewStatus}
   items={[
           {
@@ -117,6 +103,12 @@ export function HrTurnoverSection({
 </>}
 />
 
+<HrNotApplicableToggle
+        checked={data.notApplicable}
+        onChange={(v) => change({ notApplicable: v })}
+        what="Turnover reporting"
+      />
+
 <HrFieldset
         title="Headcount basis"
         description="Average headcount is the denominator for the turnover rate. Without it the rate cannot be derived."
@@ -124,7 +116,7 @@ export function HrTurnoverSection({
         <HrNumberField
           label="Average headcount for period"
           value={data.averageHeadcount}
-          onChange={(v) => onChange({ ...data, averageHeadcount: v })}
+          onChange={(v) => change({ averageHeadcount: v })}
           min={1}
         />
       </HrFieldset>
@@ -253,18 +245,6 @@ export function HrTurnoverSection({
           </>
         )}
       />
-
-<HrFieldset title="Turnover commentary">
-        <div className="col-span-full">
-          <HrTextArea
-            label="Turnover Commentary"
-            rows={3}
-            value={data.commentary}
-            onChange={(v) => onChange({ ...data, commentary: v })}
-            placeholder="Explain the drivers behind any exits, and the net effect on capacity."
-          />
-        </div>
-      </HrFieldset>
     </div>
   );
 }

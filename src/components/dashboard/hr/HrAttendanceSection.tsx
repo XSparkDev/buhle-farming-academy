@@ -1,9 +1,11 @@
+import { EditableSummary } from "../EditableSummary";
+import { useSectionChange } from "../useSectionChange";
 import { SectionPanel } from "../SectionPanel";
 import { previewStatus } from "../../../data/hrEngine";
 import type { Kpi } from "../../../types";
 import type { HrAttendanceData } from "../../../types/hr";
 import { calculateAbsenteeismRate, deriveTotalAbsenceDays, HR_KPI_IDS } from "../../../data/hrEngine";
-import { HrFieldset, HrNumberField, HrTextArea, HrSubheading } from "./HrFields";
+import { HrFieldset, HrNumberField, HrSubheading } from "./HrFields";
 import { HrNotApplicableToggle, HrWarningPreview } from "./HrSectionChrome";
 
 /**
@@ -22,8 +24,9 @@ export function HrAttendanceSection({
   standardWorkingDays: number;
   onChange: (data: HrAttendanceData) => void;
 }) {
+  const change = useSectionChange(data, onChange);
   const set = <K extends keyof HrAttendanceData>(key: K, value: HrAttendanceData[K]) =>
-    onChange({ ...data, [key]: value });
+    change({ [key]: value });
 
   const rate = calculateAbsenteeismRate(data, standardWorkingDays);
   const absent = deriveTotalAbsenceDays(data);
@@ -43,13 +46,8 @@ export function HrAttendanceSection({
 
   return (
     <div className="flex flex-col gap-4">
-      <HrNotApplicableToggle
-        checked={data.notApplicable}
-        onChange={(v) => set("notApplicable", v)}
-        what="Attendance reporting"
-      />
-
-<SectionPanel
+      <SectionPanel
+  summary={<EditableSummary storageKey="HR Attendance summary" label="Attendance Commentary" value={data.commentary} onSave={(v) => set("commentary", v)} placeholder="Explain any unusual absence pattern, outbreak, or change in the register process." hint="Free text - not used in any calculation." />}
   previewStatus={previewStatus}
   items={[
           {
@@ -65,6 +63,12 @@ export function HrAttendanceSection({
         items={items}
       />}
 />
+
+<HrNotApplicableToggle
+        checked={data.notApplicable}
+        onChange={(v) => set("notApplicable", v)}
+        what="Attendance reporting"
+      />
 
 <HrFieldset title="Workforce snapshot">
         <HrNumberField label="Total employees" value={data.totalEmployees} onChange={(v) => set("totalEmployees", v)} />
@@ -123,18 +127,6 @@ export function HrAttendanceSection({
           value={data.unauthorisedAbsenceDays}
           onChange={(v) => set("unauthorisedAbsenceDays", v)}
         />
-      </HrFieldset>
-
-<HrFieldset title="Attendance commentary">
-        <div className="col-span-full">
-          <HrTextArea
-            label="Attendance Commentary"
-            value={data.commentary}
-            onChange={(v) => set("commentary", v)}
-            placeholder="Explain any unusual absence pattern, outbreak, or change in the register process."
-            hint="Free text - not used in any calculation."
-          />
-        </div>
       </HrFieldset>
     </div>
   );

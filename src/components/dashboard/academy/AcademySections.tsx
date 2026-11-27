@@ -1,3 +1,6 @@
+import { SectionControlsContext } from "../sectionChromeContext";
+import { EditableSummary } from "../EditableSummary";
+import { useSectionChange } from "../useSectionChange";
 import { SectionPanel } from "../SectionPanel";
 import { BlockRecordTable } from "../BlockRecordTable";
 import { draftIssues } from "../blockRecordValidation";
@@ -82,8 +85,9 @@ function SectionShell({
   purpose: string;
   children: React.ReactNode;
 }) {
-  return (
-    <div className="flex flex-col gap-4">
+  // Handed to the section panel, which places these below the preview.
+  const controls = (
+    <>
       <SourceTag
         kind={report.dataSource.kind === "Manual Entry" ? "Manual entry" : "Not submitted"}
         period={report.reportingPeriod}
@@ -91,26 +95,41 @@ function SectionShell({
       />
       <p className="text-xs text-ink-soft/60">{purpose}</p>
       <NotApplicableToggle checked={notApplicable} onChange={onNotApplicable} what={what} />
+    </>
+  );
+
+  return (
+    <div className="flex flex-col gap-4">
       {notApplicable ? (
-        <NoDataNote
-          what={what}
-          reason="Marked Not Applicable. No KPI will be derived from this section and submission is not blocked."
-        />
+        <>
+          {controls}
+          <NoDataNote
+            what={what}
+            reason="Marked Not Applicable. No KPI will be derived from this section and submission is not blocked."
+          />
+        </>
       ) : (
-        children
+        <SectionControlsContext.Provider value={controls}>{children}</SectionControlsContext.Provider>
       )}
     </div>
   );
 }
 
-function Commentary({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+function Commentary({
+  storageKey,
+  value,
+  onChange,
+}: {
+  storageKey: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
   return (
-    <TextArea
-      label="Section commentary"
+    <EditableSummary
+      storageKey={storageKey}
       value={value}
-      onChange={onChange}
+      onSave={onChange}
       hint="What changed this period, and why"
-      rows={2}
       placeholder="What a reader needs to know about this period"
     />
   );
@@ -125,17 +144,19 @@ function Preview({ items }: { items: { kpi: Kpi | undefined; value: number | nul
 // ---------------------------------------------------------------------------
 
 export function ProgrammeSection({ report, data, onChange, kpis, config }: SectionProps<AcademyProgrammeData>) {
+  const change = useSectionChange(data, onChange);
   const summary = summariseProgrammes(report);
 
   return (
     <SectionShell
       report={report}
       notApplicable={data.notApplicable}
-      onNotApplicable={(notApplicable) => onChange({ ...data, notApplicable })}
+      onNotApplicable={(notApplicable) => change({ notApplicable })}
       what="Programme reporting"
       purpose={ACADEMY_SECTION_PURPOSE.programmes}
     >
       <SectionPanel
+  summary={<Commentary storageKey="Programme summary" value={data.commentary} onChange={(v) => change({ commentary: v })} />}
   previewStatus={previewAcademyStatus}
   items={[
           {
@@ -157,12 +178,25 @@ export function ProgrammeSection({ report, data, onChange, kpis, config }: Secti
 </>}
 />
 
+{summary && summary.lapsed.length > 0 && (
+        <NoDataNote
+          what="Lapsed accreditation"
+          reason={`${summary.lapsed.map((l) => `${l.name} (expired ${l.expiry})`).join(", ")} - marked Accredited but past expiry, so not counted as accredited.`}
+        />
+      )}
+
+{summary && summary.expiringSoon.length > 0 && (
+        <p className="rounded-xl bg-butter/20 px-3 py-2 text-[11px] text-ink-soft/70">
+          Expiring within 90 days: {summary.expiringSoon.map((l) => `${l.name} (${l.expiry})`).join(", ")}.
+        </p>
+      )}
+
 <Fieldset
         title="Programme register (typed)"
         description="One row per programme. Accreditation is judged on the expiry date as well as the status, so a lapsed accreditation is caught even if nobody updated the status."
       >
         <BlockRecordTable<ProgrammeRecord>
-          onChange={(records) => onChange({ ...data, records })}
+          onChange={(records) => change({ records })}
           blank={() => ({ ...blankProgrammeRecord(), id: uid() })}
           summary={["name", "nqfLevel", "accreditingBody", "accreditationExpiry"]}
           statusKey="status"
@@ -255,21 +289,6 @@ export function ProgrammeSection({ report, data, onChange, kpis, config }: Secti
           ]}
         />
       </Fieldset>
-
-{summary && summary.lapsed.length > 0 && (
-        <NoDataNote
-          what="Lapsed accreditation"
-          reason={`${summary.lapsed.map((l) => `${l.name} (expired ${l.expiry})`).join(", ")} - marked Accredited but past expiry, so not counted as accredited.`}
-        />
-      )}
-
-{summary && summary.expiringSoon.length > 0 && (
-        <p className="rounded-xl bg-butter/20 px-3 py-2 text-[11px] text-ink-soft/70">
-          Expiring within 90 days: {summary.expiringSoon.map((l) => `${l.name} (${l.expiry})`).join(", ")}.
-        </p>
-      )}
-
-<Commentary value={data.commentary} onChange={(v) => onChange({ ...data, commentary: v })} />
     </SectionShell>
   );
 }
@@ -279,6 +298,7 @@ export function ProgrammeSection({ report, data, onChange, kpis, config }: Secti
 // ---------------------------------------------------------------------------
 
 export function IntakeSection({ report, data, onChange, kpis, config }: SectionProps<AcademyIntakeData>) {
+  const change = useSectionChange(data, onChange);
   const summary = summariseIntakes(report);
   const programmeNames = report.programmes.records.map((r) => r.name).filter(Boolean);
 
@@ -286,11 +306,12 @@ export function IntakeSection({ report, data, onChange, kpis, config }: SectionP
     <SectionShell
       report={report}
       notApplicable={data.notApplicable}
-      onNotApplicable={(notApplicable) => onChange({ ...data, notApplicable })}
+      onNotApplicable={(notApplicable) => change({ notApplicable })}
       what="Intake reporting"
       purpose={ACADEMY_SECTION_PURPOSE.intakes}
     >
       <SectionPanel
+  summary={<Commentary storageKey="Intake summary" value={data.commentary} onChange={(v) => change({ commentary: v })} />}
   previewStatus={previewAcademyStatus}
   items={[
           {
@@ -327,7 +348,7 @@ export function IntakeSection({ report, data, onChange, kpis, config }: SectionP
         description="One row per programme intake. Applications, acceptances and registrations are separate counts, so an accepted applicant who never arrived is visible rather than hidden in a percentage."
       >
         <BlockRecordTable<IntakeRecord>
-          onChange={(records) => onChange({ ...data, records })}
+          onChange={(records) => change({ records })}
           blank={() => ({ ...blankIntakeRecord(), id: uid() })}
           summary={["programme", "intake", "startDate", "capacity", "learnersRegistered"]}
           dateKey="startDate"
@@ -433,8 +454,6 @@ export function IntakeSection({ report, data, onChange, kpis, config }: SectionP
           ]}
         />
       </Fieldset>
-
-<Commentary value={data.commentary} onChange={(v) => onChange({ ...data, commentary: v })} />
     </SectionShell>
   );
 }
@@ -444,17 +463,19 @@ export function IntakeSection({ report, data, onChange, kpis, config }: SectionP
 // ---------------------------------------------------------------------------
 
 export function AssessmentSection({ report, data, onChange, kpis, config }: SectionProps<AcademyAssessmentData>) {
+  const change = useSectionChange(data, onChange);
   const summary = summariseAssessments(report);
 
   return (
     <SectionShell
       report={report}
       notApplicable={data.notApplicable}
-      onNotApplicable={(notApplicable) => onChange({ ...data, notApplicable })}
+      onNotApplicable={(notApplicable) => change({ notApplicable })}
       what="Assessment reporting"
       purpose={ACADEMY_SECTION_PURPOSE.assessments}
     >
       <SectionPanel
+  summary={<Commentary storageKey="Assessment summary" value={data.commentary} onChange={(v) => change({ commentary: v })} />}
   previewStatus={previewAcademyStatus}
   items={[
           {
@@ -492,7 +513,7 @@ export function AssessmentSection({ report, data, onChange, kpis, config }: Sect
         description="One row per learner per module. Absent is its own result: a learner who did not sit the assessment is excluded from the competency rate rather than counted as not competent."
       >
         <BlockRecordTable<AssessmentRecord>
-          onChange={(records) => onChange({ ...data, records })}
+          onChange={(records) => change({ records })}
           blank={() => ({ ...blankAssessmentRecord(), id: uid() })}
           summary={["learner", "programme", "module", "assessmentDate"]}
           statusKey="result"
@@ -576,8 +597,6 @@ export function AssessmentSection({ report, data, onChange, kpis, config }: Sect
           ]}
         />
       </Fieldset>
-
-<Commentary value={data.commentary} onChange={(v) => onChange({ ...data, commentary: v })} />
     </SectionShell>
   );
 }
@@ -587,17 +606,19 @@ export function AssessmentSection({ report, data, onChange, kpis, config }: Sect
 // ---------------------------------------------------------------------------
 
 export function CertificationSection({ report, data, onChange, kpis, config }: SectionProps<AcademyCertificationData>) {
+  const change = useSectionChange(data, onChange);
   const summary = summariseCertification(report);
 
   return (
     <SectionShell
       report={report}
       notApplicable={data.notApplicable}
-      onNotApplicable={(notApplicable) => onChange({ ...data, notApplicable })}
+      onNotApplicable={(notApplicable) => change({ notApplicable })}
       what="Certification reporting"
       purpose={ACADEMY_SECTION_PURPOSE.certification}
     >
       <SectionPanel
+  summary={<Commentary storageKey="Certification summary" value={data.commentary} onChange={(v) => change({ commentary: v })} />}
   previewStatus={previewAcademyStatus}
   items={[
           {
@@ -633,7 +654,7 @@ export function CertificationSection({ report, data, onChange, kpis, config }: S
         description="One row per learner who completed a programme. Certificates are issued by the SETA, so Eligible, Submitted and Certified are kept apart: the wait between them is what this register exists to show. Graduates join the Alumni population."
       >
         <BlockRecordTable<CertificationRecord>
-          onChange={(records) => onChange({ ...data, records })}
+          onChange={(records) => change({ records })}
           blank={() => ({ ...blankCertificationRecord(), id: uid() })}
           summary={["learner", "programme", "cohort", "completionDate"]}
           statusKey="status"
@@ -727,8 +748,6 @@ export function CertificationSection({ report, data, onChange, kpis, config }: S
           ]}
         />
       </Fieldset>
-
-<Commentary value={data.commentary} onChange={(v) => onChange({ ...data, commentary: v })} />
     </SectionShell>
   );
 }

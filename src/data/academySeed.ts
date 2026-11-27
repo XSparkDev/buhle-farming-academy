@@ -325,6 +325,7 @@ const programme = (
   notes = ""
 ): ProgrammeRecord => ({
   id: rid("prog"),
+  createdAt: new Date().toISOString(),
   name,
   nqfLevel,
   accreditingBody,
@@ -344,6 +345,7 @@ const assessment = (
   reassessment = false
 ): AssessmentRecord => ({
   id: rid("asmt"),
+  createdAt: new Date().toISOString(),
   learner,
   programme: programmeName,
   module,
@@ -363,6 +365,7 @@ const certification = (
   graduated: boolean
 ): CertificationRecord => ({
   id: rid("cert"),
+  createdAt: new Date().toISOString(),
   learner,
   programme: programmeName,
   cohort: "2025 Intake B",
@@ -416,6 +419,7 @@ export function createDemoAcademyDraft(): AcademyReport {
       records: [
         {
           id: rid("intk"),
+          createdAt: new Date().toISOString(),
           programme: "Plant Production NQF 2",
           intake: "2026 Intake B",
           startDate: "2026-07-14",
@@ -427,6 +431,7 @@ export function createDemoAcademyDraft(): AcademyReport {
         },
         {
           id: rid("intk"),
+          createdAt: new Date().toISOString(),
           programme: "Animal Production NQF 2",
           intake: "2026 Intake B",
           startDate: "2026-07-14",
@@ -438,6 +443,7 @@ export function createDemoAcademyDraft(): AcademyReport {
         },
         {
           id: rid("intk"),
+          createdAt: new Date().toISOString(),
           programme: "Mixed Farming Systems NQF 2",
           intake: "2026 Intake B",
           startDate: "2026-07-21",
@@ -449,6 +455,7 @@ export function createDemoAcademyDraft(): AcademyReport {
         },
         {
           id: rid("intk"),
+          createdAt: new Date().toISOString(),
           programme: "Farm Enterprise Short Course",
           intake: "September 2026",
           startDate: "2026-09-07",

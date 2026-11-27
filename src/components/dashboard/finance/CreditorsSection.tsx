@@ -1,12 +1,12 @@
+import { EditableSummary } from "../EditableSummary";
+import { useSectionChange } from "../useSectionChange";
 import { departmentDisplayName } from "../../../data/masterData";
 import { SectionPanel } from "../SectionPanel";
 import { previewFinanceStatus } from "../../../data/financeEngine";
 import {
   FinEmptyRow,
-  FinFieldset,
   FinNumberField,
   FinSelectField,
-  FinTextArea,
   FinTextField,
 } from "./FinanceFields";
 import { EditableRegister } from "../EditableRegister";
@@ -45,6 +45,7 @@ export function CreditorsSection({
   config: FinanceConfig;
   departmentOptions: readonly Department[];
 }) {
+  const change = useSectionChange(data, onChange);
   const summary = calculateCreditors(data, config.ageingBuckets);
   const kpi = (id: string) => kpis.find((k) => k.id === id);
 
@@ -66,21 +67,28 @@ export function CreditorsSection({
     { key: "createdAt", label: "Created", render: (row) => formatTimestamp(row.createdAt) },
   ];
 
-  return (
-    <div className="flex flex-col gap-4">
-      <FinanceSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
-
-      <FinanceNotApplicableToggle
+  const sectionControls = (
+<>
+<FinanceSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
+<FinanceNotApplicableToggle
         checked={data.notApplicable}
-        onChange={(notApplicable) => onChange({ ...data, notApplicable })}
+        onChange={(notApplicable) => change({ notApplicable })}
         what="Creditors reporting"
       />
+</>
+);
 
-      {data.notApplicable ? (
-        <FinEmptyRow text="Creditors marked Not Applicable. No creditor KPI will be derived and submission will not be blocked." />
-      ) : (
+  return (
+    <div className="flex flex-col gap-4">
+      
+
+      {data.notApplicable ? (<>
+{sectionControls}
+<FinEmptyRow text="Creditors marked Not Applicable. No creditor KPI will be derived and submission will not be blocked." />
+</>) : (
         <>
           <SectionPanel
+  summary={<EditableSummary storageKey="Creditors summary" label="Creditors commentary" value={data.commentary} onSave={(commentary) => change({ commentary })} placeholder="Disputes, payment plans, early settlement discounts and any expected late payments." />}
   previewStatus={previewFinanceStatus}
   items={[
               {
@@ -105,12 +113,14 @@ export function CreditorsSection({
   </>}
 />
 
+{sectionControls}
+
 <EditableRegister<CreditorRecord>
             title="Supplier invoices"
             description="Every unpaid or part-paid supplier invoice at period end."
             addLabel="Add creditor"
             rows={data.records}
-            onChange={(records) => onChange({ ...data, records })}
+            onChange={(records) => change({ records })}
             blank={() => blankCreditorRecord()}
             columns={columns}
             nameFor={(row) => `creditor "${row.supplier || row.invoiceNumber || "untitled"}"`}
@@ -204,18 +214,6 @@ export function CreditorsSection({
               );
             }}
           />
-
-<FinFieldset title="Section commentary">
-            <div className="col-span-full">
-              <FinTextArea
-                label="Creditors commentary"
-                rows={3}
-                value={data.commentary}
-                onChange={(commentary) => onChange({ ...data, commentary })}
-                placeholder="Disputes, payment plans, early settlement discounts and any expected late payments."
-              />
-            </div>
-          </FinFieldset>
         </>
       )}
     </div>

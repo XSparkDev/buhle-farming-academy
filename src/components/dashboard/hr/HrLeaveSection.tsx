@@ -1,3 +1,5 @@
+import { EditableSummary } from "../EditableSummary";
+import { useSectionChange } from "../useSectionChange";
 import { SectionPanel } from "../SectionPanel";
 import { previewStatus } from "../../../data/hrEngine";
 import { useInSectionPanel } from "../panelContext";
@@ -5,7 +7,7 @@ import { PanelFigure } from "../PanelFigure";
 import type { Kpi } from "../../../types";
 import { LEAVE_TYPES, type HrLeaveData, type LeaveType } from "../../../types/hr";
 import { calculateLeaveUtilisation, HR_KPI_IDS } from "../../../data/hrEngine";
-import { HrFieldset, HrNumberField, HrTextArea, HrSubheading } from "./HrFields";
+import { HrFieldset, HrNumberField, HrSubheading } from "./HrFields";
 import { HrNotApplicableToggle, HrWarningPreview } from "./HrSectionChrome";
 
 /**
@@ -21,7 +23,8 @@ export function HrLeaveSection({
   kpis: Kpi[];
   onChange: (data: HrLeaveData) => void;
 }) {
-  const set = <K extends keyof HrLeaveData>(key: K, value: HrLeaveData[K]) => onChange({ ...data, [key]: value });
+  const change = useSectionChange(data, onChange);
+  const set = <K extends keyof HrLeaveData>(key: K, value: HrLeaveData[K]) => change({ [key]: value });
   const setLine = (type: LeaveType, key: "employees" | "days" | "previousPeriodDays", value: number | null) =>
     set("lines", { ...data.lines, [type]: { ...data.lines[type], [key]: value } });
 
@@ -41,9 +44,8 @@ export function HrLeaveSection({
 
   return (
     <div className="flex flex-col gap-4">
-      <HrNotApplicableToggle checked={data.notApplicable} onChange={(v) => set("notApplicable", v)} what="Leave reporting" />
-
-<SectionPanel
+      <SectionPanel
+  summary={<EditableSummary storageKey="HR Leave summary" label="Leave Commentary" value={data.commentary} onSave={(v) => set("commentary", v)} placeholder="Note any unusual sick-leave trend, backlog in approvals, or capacity impact." />}
   previewStatus={previewStatus}
   items={[
           {
@@ -75,6 +77,8 @@ export function HrLeaveSection({
 </>}
 />
 
+<HrNotApplicableToggle checked={data.notApplicable} onChange={(v) => set("notApplicable", v)} what="Leave reporting" />
+
 <HrFieldset
         title="Leave summary"
         description="Employees and days per leave type, with the previous period for comparison."
@@ -89,6 +93,11 @@ export function HrLeaveSection({
         ))}
       </HrFieldset>
 
+<p className="text-[11px] leading-relaxed text-ink-soft/40">
+        No approved threshold exists for leave days or sick-leave trends, so no automatic warning is generated for
+        them (Section 7). Utilisation is shown for monitoring only until HR management approves limits.
+      </p>
+
 <HrFieldset
         title="Leave requests"
         description="Approved + pending + declined must equal requests submitted."
@@ -101,22 +110,6 @@ export function HrLeaveSection({
         <HrNumberField label="Approved" value={data.requestsApproved} onChange={(v) => set("requestsApproved", v)} />
         <HrNumberField label="Pending" value={data.requestsPending} onChange={(v) => set("requestsPending", v)} />
         <HrNumberField label="Declined" value={data.requestsDeclined} onChange={(v) => set("requestsDeclined", v)} />
-      </HrFieldset>
-
-<p className="text-[11px] leading-relaxed text-ink-soft/40">
-        No approved threshold exists for leave days or sick-leave trends, so no automatic warning is generated for
-        them (Section 7). Utilisation is shown for monitoring only until HR management approves limits.
-      </p>
-
-<HrFieldset title="Leave commentary">
-        <div className="col-span-full">
-          <HrTextArea
-            label="Leave Commentary"
-            value={data.commentary}
-            onChange={(v) => set("commentary", v)}
-            placeholder="Note any unusual sick-leave trend, backlog in approvals, or capacity impact."
-          />
-        </div>
       </HrFieldset>
     </div>
   );

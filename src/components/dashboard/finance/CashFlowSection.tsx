@@ -1,11 +1,12 @@
+import { EditableSummary } from "../EditableSummary";
+import { useSectionChange } from "../useSectionChange";
 import { SectionPanel } from "../SectionPanel";
 import { previewFinanceStatus } from "../../../data/financeEngine";
 import {
   FinEmptyRow,
   FinFieldset,
   FinNumberField,
-  FinTextArea,
-} from "./FinanceFields";
+  } from "./FinanceFields";
 import {
   FinanceDataQualityNote,
   FinanceNotApplicableToggle,
@@ -53,13 +54,14 @@ export function CashFlowSection({
   config: FinanceConfig;
   previousPeriodClosingCash: number | null;
 }) {
+  const change = useSectionChange(data, onChange);
   const summary = calculateCashFlow(data, previousPeriodClosingCash);
 
   const setInflow = (type: CashInflowType, patch: { amount?: number | null; previousPeriod?: number | null }) =>
-    onChange({ ...data, inflows: { ...data.inflows, [type]: { ...data.inflows[type], ...patch } } });
+    change({ inflows: { ...data.inflows, [type]: { ...data.inflows[type], ...patch } } });
 
   const setOutflow = (type: CashOutflowType, patch: { amount?: number | null; previousPeriod?: number | null }) =>
-    onChange({ ...data, outflows: { ...data.outflows, [type]: { ...data.outflows[type], ...patch } } });
+    change({ outflows: { ...data.outflows, [type]: { ...data.outflows[type], ...patch } } });
 
   const kpi = (id: string) => kpis.find((k) => k.id === id);
 
@@ -71,21 +73,28 @@ export function CashFlowSection({
       ? summary.closingCash - data.closingCashEntered
       : null;
 
-  return (
-    <div className="flex flex-col gap-4">
-      <FinanceSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
-
-      <FinanceNotApplicableToggle
+  const sectionControls = (
+<>
+<FinanceSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
+<FinanceNotApplicableToggle
         checked={data.notApplicable}
-        onChange={(notApplicable) => onChange({ ...data, notApplicable })}
+        onChange={(notApplicable) => change({ notApplicable })}
         what="Cash flow reporting"
       />
+</>
+);
 
-      {data.notApplicable ? (
-        <FinEmptyRow text="Cash flow marked Not Applicable. No cash KPI will be derived and submission will not be blocked." />
-      ) : (
+  return (
+    <div className="flex flex-col gap-4">
+      
+
+      {data.notApplicable ? (<>
+{sectionControls}
+<FinEmptyRow text="Cash flow marked Not Applicable. No cash KPI will be derived and submission will not be blocked." />
+</>) : (
         <>
           <SectionPanel
+  summary={<EditableSummary storageKey="Cash Flow summary" label="Cash flow commentary" value={data.commentary} onSave={(commentary) => change({ commentary })} placeholder="Timing of receipts and payments, funding decisions, anything affecting the closing position." />}
   previewStatus={previewFinanceStatus}
   items={[
               {
@@ -115,6 +124,8 @@ export function CashFlowSection({
   )}
 />
 
+{sectionControls}
+
 <FinFieldset
             title="Opening position"
             description="Balance carried into the period."
@@ -122,14 +133,14 @@ export function CashFlowSection({
             <FinNumberField
               label="Opening bank balance"
               value={data.openingBankBalance}
-              onChange={(openingBankBalance) => onChange({ ...data, openingBankBalance })}
+              onChange={(openingBankBalance) => change({ openingBankBalance })}
               prefix={config.currencySymbol}
               required
             />
             <FinNumberField
               label="Opening cash on hand"
               value={data.openingCashOnHand}
-              onChange={(openingCashOnHand) => onChange({ ...data, openingCashOnHand })}
+              onChange={(openingCashOnHand) => change({ openingCashOnHand })}
               prefix={config.currencySymbol}
               hint="Petty cash and cash on hand, if any."
             />
@@ -192,13 +203,13 @@ export function CashFlowSection({
             <FinNumberField
               label="Forecast cash inflows"
               value={data.forecastInflows}
-              onChange={(forecastInflows) => onChange({ ...data, forecastInflows })}
+              onChange={(forecastInflows) => change({ forecastInflows })}
               prefix={config.currencySymbol}
             />
             <FinNumberField
               label="Forecast cash outflows"
               value={data.forecastOutflows}
-              onChange={(forecastOutflows) => onChange({ ...data, forecastOutflows })}
+              onChange={(forecastOutflows) => change({ forecastOutflows })}
               prefix={config.currencySymbol}
             />
             <div className="col-span-full">
@@ -222,7 +233,7 @@ export function CashFlowSection({
                 <FinNumberField
                   label="Closing balance as shown in the workbook (reconciliation)"
                   value={data.closingCashEntered}
-                  onChange={(closingCashEntered) => onChange({ ...data, closingCashEntered })}
+                  onChange={(closingCashEntered) => change({ closingCashEntered })}
                   prefix={config.currencySymbol}
                   hint="Optional, but if supplied it must agree with the calculated closing balance."
                 />
@@ -237,18 +248,6 @@ export function CashFlowSection({
               )}
             </FinFieldset>
           )}
-
-<FinFieldset title="Section commentary">
-            <div className="col-span-full">
-              <FinTextArea
-                label="Cash flow commentary"
-                rows={3}
-                value={data.commentary}
-                onChange={(commentary) => onChange({ ...data, commentary })}
-                placeholder="Timing of receipts and payments, funding decisions, anything affecting the closing position."
-              />
-            </div>
-          </FinFieldset>
         </>
       )}
     </div>

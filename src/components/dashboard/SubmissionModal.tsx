@@ -3,6 +3,7 @@ import { Modal } from "../common/Modal";
 import { useToast } from "../common/ToastContext";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { RegisterDraftContext } from "./registerDraftStore";
+import { PreviewPinContext } from "./sectionChromeContext";
 import type { RegisterEditHandle } from "./useRegisterEditor";
 
 export interface OpenRecord {
@@ -18,7 +19,7 @@ export function SubmissionModal({
   children,
   alsoOpen = [],
   ...props
-}: ComponentProps<typeof Modal> & {
+}: Omit<ComponentProps<typeof Modal>, "lockBackdrop"> & {
   /** Open records whose edit state the submission holds itself. */
   alsoOpen?: OpenRecord[];
 }) {
@@ -26,6 +27,7 @@ export function SubmissionModal({
   const [drafts, setDrafts] = useState<Record<string, unknown>>({});
   const handles = useRef(new Map<string, RegisterEditHandle>());
   const [confirming, setConfirming] = useState(false);
+  const [pinned, setPinned] = useState(false);
   const keys = Object.keys(drafts);
   const openLabels = [...alsoOpen.map((entry) => entry.label), ...keys];
 
@@ -45,8 +47,8 @@ export function SubmissionModal({
 
   return (
     <RegisterDraftContext.Provider value={{ drafts, setDrafts, handles }}>
-      <Modal {...props} onClose={requestClose}>
-        {children}
+      <Modal {...props} onClose={requestClose} lockBackdrop={openLabels.length > 0}>
+        <PreviewPinContext.Provider value={{ pinned, setPinned }}>{children}</PreviewPinContext.Provider>
       </Modal>
       <ConfirmDialog
         open={confirming}

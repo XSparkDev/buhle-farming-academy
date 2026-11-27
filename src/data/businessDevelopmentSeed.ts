@@ -484,6 +484,7 @@ const opportunity = (
   projectStatusChanges: [],
   contacts: [1, 2, 3, 4].map((n) => ({
     date: latestContactDate,
+    createdAt: `${latestContactDate}T08:00:00.000Z`,
     channel: n === 1 ? "Meeting" : n === 2 ? "Email" : n === 3 ? "Phone call" : "WhatsApp",
     note: "Recorded in the demo project register.",
   })),
@@ -566,13 +567,17 @@ export function createDemoBdDraft(): BdReport {
             frequency: "Quarterly",
             dueDates: ["2026-09-30", "2026-10-05"],
             submissions: [{ dueDate: "2026-09-30", submittedDate: "2026-09-28", onTime: true }],
+            rows: [
+              { id: "report-demo-1", createdAt: "2026-07-01T08:00:00.000Z", reportType: "Progress report", dueDate: "2026-09-30", submittedDate: "2026-09-28" },
+              { id: "report-demo-2", createdAt: "2026-07-01T08:00:00.000Z", reportType: "Progress report", dueDate: "2026-10-05" },
+            ],
           },
         }),
         opportunity("AgriSETA learner placement", "AgriSETA", "2026-09-05", 1200000, 40, "Implementation", "2026-09-28"),
         opportunity("Mahlathi poultry unit", "Mahlathi Trading", "2026-09-20", 320000, 25, "Awaiting funding", "2026-10-03"),
         opportunity("Waterfall irrigation audit", "Waterfall Estate", "2026-10-01", 180000, 15, "Implementation", "2026-10-05"),
         opportunity("Siyazisiza enterprise support", "Siyazisiza Co-operative", "2026-07-15", 450000, 50, "Awaiting funding", "2026-08-20", {
-          contacts: [{ date: "2026-08-20", channel: "Email", note: "Only one contact logged this quarter." }],
+          contacts: [{ date: "2026-08-20", createdAt: "2026-08-20T08:00:00.000Z", channel: "Email", note: "Only one contact logged this quarter." }],
           nextAction: "Chase the co-operative's board resolution - no contact since August.",
           nextActionDate: "2026-10-10",
         }),

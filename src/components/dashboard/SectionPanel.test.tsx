@@ -65,16 +65,18 @@ describe("submission section panel", () => {
     cleanup();
   });
 
-  it("puts the panel first, the register next and the commentary last", () => {
+  it("orders each section: figures, summary, preview, then the record list last", () => {
     renderModal(BdSubmitDataModal);
 
-    const panel = screen.getByTestId("section-panel");
-    const register = screen.getByText("Lead register");
-    const commentary = screen.getByRole("button", { name: "Regenerate summary" });
+    const order = [
+      screen.getByTestId("section-panel"),
+      screen.getByTestId("editable-summary"),
+      screen.getByTestId("early-warning"),
+      screen.getByText("Lead register"),
+    ];
     const follows = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
 
-    expect(follows(panel, register)).toBe(true);
-    expect(follows(register, commentary)).toBe(true);
+    for (let i = 1; i < order.length; i++) expect(follows(order[i - 1], order[i])).toBe(true);
   });
 });
 
@@ -91,7 +93,7 @@ describe("open record safety in a submission", () => {
     expect((screen.getByRole("textbox", { name: /^Learner/ }) as HTMLInputElement).value).toBe("Thandi");
 
     await user.click(screen.getByRole("button", { name: "Close" }));
-    const dialog = screen.getByRole("dialog");
+    const dialog = screen.getByRole("alertdialog");
     expect(dialog.textContent).toMatch(/save the open record before closing/);
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
     expect(screen.getByRole("button", { name: "Save" })).toBeTruthy();
@@ -146,13 +148,15 @@ describe("a new block", () => {
 });
 
 describe("Early Warning preview", () => {
-  it("sits directly below Section figures and floats only when switched on", async () => {
+  it("sits below the figures and summary, and floats only when switched on", async () => {
     const user = userEvent.setup();
     renderModal(BdSubmitDataModal);
 
     const figures = screen.getByTestId("section-panel");
     const preview = screen.getByTestId("early-warning");
-    expect(figures.nextElementSibling).toBe(preview);
+    const summary = screen.getByTestId("editable-summary");
+    expect(figures.nextElementSibling).toBe(summary);
+    expect(summary.nextElementSibling).toBe(preview);
     expect(preview.textContent).toMatch(/Early Warning preview/);
     expect(preview.className).not.toMatch(/sticky/);
 

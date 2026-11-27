@@ -1,3 +1,5 @@
+import { EditableSummary } from "../EditableSummary";
+import { useSectionChange } from "../useSectionChange";
 import { SectionPanel } from "../SectionPanel";
 import { previewOperationsStatus } from "../../../data/operationsEngine";
 import { BlockRecordTable } from "../BlockRecordTable";
@@ -9,7 +11,6 @@ import {
   OpsNumberField,
   OpsReadout,
   OpsSelectField,
-  OpsTextArea,
   OpsTextField,
 } from "./OperationsFields";
 import {
@@ -79,21 +80,22 @@ const pct = (v: number | null) => (v === null ? "Not derivable yet" : `${v.toFix
 const count = (v: number | null) => (v === null ? "None recorded" : v.toLocaleString("en-ZA"));
 
 function Commentary({
+  storageKey,
   value,
   onChange,
   hint,
 }: {
+  storageKey: string;
   value: string;
   onChange: (value: string) => void;
   hint: string;
 }) {
   return (
-    <OpsTextArea
-      label="Section commentary"
+    <EditableSummary
+      storageKey={storageKey}
       value={value}
-      onChange={onChange}
+      onSave={onChange}
       hint={hint}
-      rows={2}
       placeholder="What a reader needs to know about this period"
     />
   );
@@ -116,25 +118,38 @@ export function EnrolmentSection({
   kpis: Kpi[];
   config: OperationsConfig;
 }) {
+  const change = useSectionChange(data, onChange);
   const summary = summariseEnrolment(report);
+
+  const sectionControls = (
+<>
+<OperationsSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
+<OperationsNotApplicableToggle
+        checked={data.notApplicable}
+        onChange={(notApplicable) => change({ notApplicable })}
+        what="Enrolment reporting"
+      />
+</>
+);
 
   return (
     <div className="flex flex-col gap-4">
-      <OperationsSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
-      <OperationsNotApplicableToggle
-        checked={data.notApplicable}
-        onChange={(notApplicable) => onChange({ ...data, notApplicable })}
-        what="Enrolment reporting"
-      />
+      
 
-      {data.notApplicable ? (
-        <OperationsNoDataNote
+      {data.notApplicable ? (<>
+{sectionControls}
+<OperationsNoDataNote
           what="Enrolment"
           reason="Marked Not Applicable. No enrolment KPI will be derived and submission is not blocked."
         />
-      ) : (
+</>) : (
         <>
           <SectionPanel
+  summary={<Commentary storageKey="Enrolment summary"
+            value={data.commentary}
+            onChange={(commentary) => change({ commentary })}
+            hint="Anything a reader needs about this cohort that the register does not show."
+          />}
   previewStatus={previewOperationsStatus}
   items={[
               {
@@ -178,12 +193,14 @@ export function EnrolmentSection({
 </>}
 />
 
+{sectionControls}
+
 <OpsFieldset
             title="Register (typed)"
             description="One row per registration. Status is what decides whether a learner counts as active, so it is required rather than assumed."
           >
             <BlockRecordTable<EnrolmentRecord>
-              onChange={(records) => onChange({ ...data, records })}
+              onChange={(records) => change({ records })}
               blank={() => ({ ...blankEnrolmentRecord(), id: uid() })}
               summary={["learner", "course", "cohort", "registrationDate", "facilitator"]}
               statusKey="status"
@@ -287,12 +304,6 @@ export function EnrolmentSection({
               ]}
             />
           </OpsFieldset>
-
-<Commentary
-            value={data.commentary}
-            onChange={(commentary) => onChange({ ...data, commentary })}
-            hint="Anything a reader needs about this cohort that the register does not show."
-          />
         </>
       )}
     </div>
@@ -316,25 +327,38 @@ export function AttendanceSection({
   kpis: Kpi[];
   config: OperationsConfig;
 }) {
+  const change = useSectionChange(data, onChange);
   const summary = summariseAttendance(report, config);
+
+  const sectionControls = (
+<>
+<OperationsSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
+<OperationsNotApplicableToggle
+        checked={data.notApplicable}
+        onChange={(notApplicable) => change({ notApplicable })}
+        what="Attendance reporting"
+      />
+</>
+);
 
   return (
     <div className="flex flex-col gap-4">
-      <OperationsSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
-      <OperationsNotApplicableToggle
-        checked={data.notApplicable}
-        onChange={(notApplicable) => onChange({ ...data, notApplicable })}
-        what="Attendance reporting"
-      />
+      
 
-      {data.notApplicable ? (
-        <OperationsNoDataNote
+      {data.notApplicable ? (<>
+{sectionControls}
+<OperationsNoDataNote
           what="Attendance"
           reason="Marked Not Applicable. No attendance KPI will be derived and submission is not blocked."
         />
-      ) : (
+</>) : (
         <>
           <SectionPanel
+  summary={<Commentary storageKey="Attendance summary"
+            value={data.commentary}
+            onChange={(commentary) => change({ commentary })}
+            hint="Explain anything unusual about attendance, especially a low-rate session."
+          />}
   previewStatus={previewOperationsStatus}
   items={[
               {
@@ -380,12 +404,14 @@ export function AttendanceSection({
 </>}
 />
 
+{sectionControls}
+
 <OpsFieldset
             title="Session register (typed)"
             description="Counts only. There is no attendance percentage input: the rate is calculated from these rows, because a typed rate and the register behind it can disagree."
           >
             <BlockRecordTable<AttendanceRecord>
-              onChange={(records) => onChange({ ...data, records })}
+              onChange={(records) => change({ records })}
               blank={() => ({ ...blankAttendanceRecord(), id: uid() })}
               summary={["course", "cohort", "sessionDate", "registered", "attended"]}
               ownerKey="facilitator"
@@ -477,12 +503,6 @@ export function AttendanceSection({
               ]}
             />
           </OpsFieldset>
-
-<Commentary
-            value={data.commentary}
-            onChange={(commentary) => onChange({ ...data, commentary })}
-            hint="Explain anything unusual about attendance, especially a low-rate session."
-          />
         </>
       )}
     </div>
@@ -506,25 +526,38 @@ export function TrainingSection({
   kpis: Kpi[];
   config: OperationsConfig;
 }) {
+  const change = useSectionChange(data, onChange);
   const summary = summariseTraining(report);
+
+  const sectionControls = (
+<>
+<OperationsSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
+<OperationsNotApplicableToggle
+        checked={data.notApplicable}
+        onChange={(notApplicable) => change({ notApplicable })}
+        what="Training delivery reporting"
+      />
+</>
+);
 
   return (
     <div className="flex flex-col gap-4">
-      <OperationsSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
-      <OperationsNotApplicableToggle
-        checked={data.notApplicable}
-        onChange={(notApplicable) => onChange({ ...data, notApplicable })}
-        what="Training delivery reporting"
-      />
+      
 
-      {data.notApplicable ? (
-        <OperationsNoDataNote
+      {data.notApplicable ? (<>
+{sectionControls}
+<OperationsNoDataNote
           what="Training delivery"
           reason="Marked Not Applicable. No training KPI will be derived and submission is not blocked."
         />
-      ) : (
+</>) : (
         <>
           <SectionPanel
+  summary={<Commentary storageKey="Training summary"
+            value={data.commentary}
+            onChange={(commentary) => change({ commentary })}
+            hint="Note any delivery that was cut short, moved online or run below capacity."
+          />}
   previewStatus={previewOperationsStatus}
   items={[
               {
@@ -556,12 +589,14 @@ export function TrainingSection({
 </>}
 />
 
+{sectionControls}
+
 <OpsFieldset
             title="Delivery records (typed)"
             description="One row per delivery. Hours are contact hours, not sessions: a half-day and a full day are not the same amount of training."
           >
             <BlockRecordTable<TrainingRecord>
-              onChange={(records) => onChange({ ...data, records })}
+              onChange={(records) => change({ records })}
               blank={() => ({ ...blankTrainingRecord(), id: uid() })}
               summary={["course", "startDate", "endDate", "hours", "facilitator"]}
               statusKey="deliveryMode"
@@ -653,12 +688,6 @@ export function TrainingSection({
               ]}
             />
           </OpsFieldset>
-
-<Commentary
-            value={data.commentary}
-            onChange={(commentary) => onChange({ ...data, commentary })}
-            hint="Note any delivery that was cut short, moved online or run below capacity."
-          />
         </>
       )}
     </div>
@@ -682,25 +711,38 @@ export function CompletionSection({
   kpis: Kpi[];
   config: OperationsConfig;
 }) {
+  const change = useSectionChange(data, onChange);
   const summary = summariseCompletion(report);
+
+  const sectionControls = (
+<>
+<OperationsSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
+<OperationsNotApplicableToggle
+        checked={data.notApplicable}
+        onChange={(notApplicable) => change({ notApplicable })}
+        what="Completion reporting"
+      />
+</>
+);
 
   return (
     <div className="flex flex-col gap-4">
-      <OperationsSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
-      <OperationsNotApplicableToggle
-        checked={data.notApplicable}
-        onChange={(notApplicable) => onChange({ ...data, notApplicable })}
-        what="Completion reporting"
-      />
+      
 
-      {data.notApplicable ? (
-        <OperationsNoDataNote
+      {data.notApplicable ? (<>
+{sectionControls}
+<OperationsNoDataNote
           what="Completion"
           reason="Marked Not Applicable. No completion KPI will be derived and submission is not blocked."
         />
-      ) : (
+</>) : (
         <>
           <SectionPanel
+  summary={<Commentary storageKey="Completion summary"
+            value={data.commentary}
+            onChange={(commentary) => change({ commentary })}
+            hint="Explain a low completion rate or a cohort that finished ahead of schedule."
+          />}
   previewStatus={previewOperationsStatus}
   items={[
               {
@@ -724,12 +766,14 @@ export function CompletionSection({
 </>}
 />
 
+{sectionControls}
+
 <OpsFieldset
             title="Outcomes (typed)"
             description="One row per recorded outcome. Withdrawn learners appear here too: a learner who left is a real outcome of the course."
           >
             <BlockRecordTable<CompletionRecord>
-              onChange={(records) => onChange({ ...data, records })}
+              onChange={(records) => change({ records })}
               blank={() => ({ ...blankCompletionRecord(), id: uid() })}
               summary={["learner", "course", "cohort", "completionDate"]}
               statusKey="outcome"
@@ -822,12 +866,6 @@ export function CompletionSection({
               ]}
             />
           </OpsFieldset>
-
-<Commentary
-            value={data.commentary}
-            onChange={(commentary) => onChange({ ...data, commentary })}
-            hint="Explain a low completion rate or a cohort that finished ahead of schedule."
-          />
         </>
       )}
     </div>
@@ -851,25 +889,38 @@ export function DropoutsSection({
   kpis: Kpi[];
   config: OperationsConfig;
 }) {
+  const change = useSectionChange(data, onChange);
   const summary = summariseDropouts(report, config);
+
+  const sectionControls = (
+<>
+<OperationsSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
+<OperationsNotApplicableToggle
+        checked={data.notApplicable}
+        onChange={(notApplicable) => change({ notApplicable })}
+        what="Dropout reporting"
+      />
+</>
+);
 
   return (
     <div className="flex flex-col gap-4">
-      <OperationsSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
-      <OperationsNotApplicableToggle
-        checked={data.notApplicable}
-        onChange={(notApplicable) => onChange({ ...data, notApplicable })}
-        what="Dropout reporting"
-      />
+      
 
-      {data.notApplicable ? (
-        <OperationsNoDataNote
+      {data.notApplicable ? (<>
+{sectionControls}
+<OperationsNoDataNote
           what="Dropouts"
           reason="Marked Not Applicable. No dropout KPI will be derived and submission is not blocked."
         />
-      ) : (
+</>) : (
         <>
           <SectionPanel
+  summary={<Commentary storageKey="Dropouts summary"
+            value={data.commentary}
+            onChange={(commentary) => change({ commentary })}
+            hint="A reason that keeps recurring is worth a sentence here."
+          />}
   previewStatus={previewOperationsStatus}
   items={[
               {
@@ -924,12 +975,14 @@ export function DropoutsSection({
 </>}
 />
 
+{sectionControls}
+
 <OpsFieldset
             title="Dropout register (typed)"
             description="One row per learner who left. The reason is a configured category, because comparing reasons across terms is the only reason this register exists."
           >
             <BlockRecordTable<DropoutRecord>
-              onChange={(records) => onChange({ ...data, records })}
+              onChange={(records) => change({ records })}
               blank={() => ({ ...blankDropoutRecord(), id: uid() })}
               summary={["learner", "course", "cohort", "withdrawalDate", "weeksCompleted"]}
               statusKey="reason"
@@ -1036,12 +1089,6 @@ export function DropoutsSection({
               ]}
             />
           </OpsFieldset>
-
-<Commentary
-            value={data.commentary}
-            onChange={(commentary) => onChange({ ...data, commentary })}
-            hint="A reason that keeps recurring is worth a sentence here."
-          />
         </>
       )}
     </div>
@@ -1065,25 +1112,38 @@ export function ProjectsSection({
   kpis: Kpi[];
   config: OperationsConfig;
 }) {
+  const change = useSectionChange(data, onChange);
   const summary = summariseProjects(report);
+
+  const sectionControls = (
+<>
+<OperationsSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
+<OperationsNotApplicableToggle
+        checked={data.notApplicable}
+        onChange={(notApplicable) => change({ notApplicable })}
+        what="Project reporting"
+      />
+</>
+);
 
   return (
     <div className="flex flex-col gap-4">
-      <OperationsSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
-      <OperationsNotApplicableToggle
-        checked={data.notApplicable}
-        onChange={(notApplicable) => onChange({ ...data, notApplicable })}
-        what="Project reporting"
-      />
+      
 
-      {data.notApplicable ? (
-        <OperationsNoDataNote
+      {data.notApplicable ? (<>
+{sectionControls}
+<OperationsNoDataNote
           what="Projects"
           reason="Marked Not Applicable. No project KPI will be derived and submission is not blocked."
         />
-      ) : (
+</>) : (
         <>
           <SectionPanel
+  summary={<Commentary storageKey="Projects summary"
+            value={data.commentary}
+            onChange={(commentary) => change({ commentary })}
+            hint="Say why a project is behind, and what would bring it back on track."
+          />}
   previewStatus={previewOperationsStatus}
   items={[
               {
@@ -1122,12 +1182,14 @@ export function ProjectsSection({
 </>}
 />
 
+{sectionControls}
+
 <OpsFieldset
             title="Project register (typed)"
             description="A status nobody has refreshed is not a current status, so the review date is required."
           >
             <BlockRecordTable<ProjectRecord>
-              onChange={(records) => onChange({ ...data, records })}
+              onChange={(records) => change({ records })}
               blank={() => ({ ...blankProjectRecord(), id: uid() })}
               summary={["projectName", "type", "startDate", "plannedEndDate", "lead"]}
               statusKey="status"
@@ -1250,12 +1312,6 @@ export function ProjectsSection({
               ]}
             />
           </OpsFieldset>
-
-<Commentary
-            value={data.commentary}
-            onChange={(commentary) => onChange({ ...data, commentary })}
-            hint="Say why a project is behind, and what would bring it back on track."
-          />
         </>
       )}
     </div>
@@ -1279,25 +1335,38 @@ export function AssetsSection({
   kpis: Kpi[];
   config: OperationsConfig;
 }) {
+  const change = useSectionChange(data, onChange);
   const summary = summariseAssets(report);
+
+  const sectionControls = (
+<>
+<OperationsSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
+<OperationsNotApplicableToggle
+        checked={data.notApplicable}
+        onChange={(notApplicable) => change({ notApplicable })}
+        what="Asset reporting"
+      />
+</>
+);
 
   return (
     <div className="flex flex-col gap-4">
-      <OperationsSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
-      <OperationsNotApplicableToggle
-        checked={data.notApplicable}
-        onChange={(notApplicable) => onChange({ ...data, notApplicable })}
-        what="Asset reporting"
-      />
+      
 
-      {data.notApplicable ? (
-        <OperationsNoDataNote
+      {data.notApplicable ? (<>
+{sectionControls}
+<OperationsNoDataNote
           what="Assets"
           reason="Marked Not Applicable. No asset KPI will be derived and submission is not blocked."
         />
-      ) : (
+</>) : (
         <>
           <SectionPanel
+  summary={<Commentary storageKey="Assets summary"
+            value={data.commentary}
+            onChange={(commentary) => change({ commentary })}
+            hint="Explain anything idle or awaiting service, and what it is costing."
+          />}
   previewStatus={previewOperationsStatus}
   items={[
               {
@@ -1345,12 +1414,14 @@ export function AssetsSection({
 </>}
 />
 
+{sectionControls}
+
 <OpsFieldset
             title="Asset register (typed)"
             description="A tag is required: without one an asset cannot be located, de-duplicated or reconciled with an invoice."
           >
             <BlockRecordTable<AssetRecord>
-              onChange={(records) => onChange({ ...data, records })}
+              onChange={(records) => change({ records })}
               blank={() => ({ ...blankAssetRecord(), id: uid() })}
               summary={["assetName", "assetTag", "category", "location", "custodian"]}
               statusKey="status"
@@ -1468,12 +1539,6 @@ export function AssetsSection({
               ]}
             />
           </OpsFieldset>
-
-<Commentary
-            value={data.commentary}
-            onChange={(commentary) => onChange({ ...data, commentary })}
-            hint="Explain anything idle or awaiting service, and what it is costing."
-          />
         </>
       )}
     </div>

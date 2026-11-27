@@ -1,3 +1,5 @@
+import { EditableSummary } from "../EditableSummary";
+import { useSectionChange } from "../useSectionChange";
 import { departmentDisplayName } from "../../../data/masterData";
 import { SectionPanel } from "../SectionPanel";
 import { previewFinanceStatus } from "../../../data/financeEngine";
@@ -7,7 +9,6 @@ import {
   FinFieldset,
   FinNumberField,
   FinSelectField,
-  FinTextArea,
   FinTextField,
 } from "./FinanceFields";
 import { EditableRegister } from "../EditableRegister";
@@ -57,6 +58,7 @@ export function ProfitabilitySection({
   config: FinanceConfig;
   departmentOptions: readonly Department[];
 }) {
+  const change = useSectionChange(data, onChange);
   const summary = calculateProfitability(revenue, data);
 
   const kpi = (id: string) => kpis.find((k) => k.id === id);
@@ -74,21 +76,28 @@ export function ProfitabilitySection({
     { key: "createdAt", label: "Created", render: (row) => formatTimestamp(row.createdAt) },
   ];
 
-  return (
-    <div className="flex flex-col gap-4">
-      <FinanceSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
-
-      <FinanceNotApplicableToggle
+  const sectionControls = (
+<>
+<FinanceSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
+<FinanceNotApplicableToggle
         checked={data.notApplicable}
-        onChange={(notApplicable) => onChange({ ...data, notApplicable })}
+        onChange={(notApplicable) => change({ notApplicable })}
         what="Profitability reporting"
       />
+</>
+);
 
-      {data.notApplicable ? (
-        <FinEmptyRow text="Profitability marked Not Applicable. No surplus KPI will be derived and submission will not be blocked." />
-      ) : (
+  return (
+    <div className="flex flex-col gap-4">
+      
+
+      {data.notApplicable ? (<>
+{sectionControls}
+<FinEmptyRow text="Profitability marked Not Applicable. No surplus KPI will be derived and submission will not be blocked." />
+</>) : (
         <>
           <SectionPanel
+  summary={<EditableSummary storageKey="Profitability summary" label="Profitability commentary" value={data.commentary} onSave={(commentary) => change({ commentary })} placeholder="Cost drivers, one-off items, unrealised farming results, anything affecting the margin." />}
   previewStatus={previewFinanceStatus}
   items={[
               {
@@ -164,6 +173,8 @@ export function ProfitabilitySection({
 </>}
 />
 
+{sectionControls}
+
 {summary && summary.grossProfit === null && (
             <FinanceDataQualityNote
               state="Gross profit not reported"
@@ -183,7 +194,7 @@ export function ProfitabilitySection({
             description="Actual expenditure by category. Budgets are captured separately in the Budgets section."
             addLabel="Add expense line"
             rows={data.expenses}
-            onChange={(expenses) => onChange({ ...data, expenses })}
+            onChange={(expenses) => change({ expenses })}
             blank={() => blankExpenseLine("")}
             columns={columns}
             nameFor={(row) => `expense line "${row.description || "untitled"}"`}
@@ -263,18 +274,6 @@ export function ProfitabilitySection({
               </div>
             )}
           />
-
-<FinFieldset title="Section commentary">
-            <div className="col-span-full">
-              <FinTextArea
-                label="Profitability commentary"
-                rows={3}
-                value={data.commentary}
-                onChange={(commentary) => onChange({ ...data, commentary })}
-                placeholder="Cost drivers, one-off items, unrealised farming results, anything affecting the margin."
-              />
-            </div>
-          </FinFieldset>
         </>
       )}
     </div>

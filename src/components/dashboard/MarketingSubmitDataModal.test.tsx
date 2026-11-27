@@ -1,3 +1,4 @@
+import { recordButton, queryRecordButton } from "../../test/recordButtons";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useEffect } from "react";
@@ -76,7 +77,7 @@ async function newEnquiryRow() {
 
 /** Open an existing record for editing and return its block. */
 async function editEnquiryRow(index: number) {
-  await user.click(await screen.findByRole("button", { name: `Edit record ${index}` }));
+  await user.click(await waitFor(() => recordButton("Edit", index)));
   const cancel = (await screen.findAllByRole("button", { name: "Cancel" })).at(-1) as HTMLElement;
   return cancel.closest("article") as HTMLElement;
 }
@@ -265,8 +266,8 @@ describe("Marketing submission modal", () => {
     row = await editEnquiryRow(1);
     await user.selectOptions(within(row).getByLabelText(/^Status/), "Contacted");
     await user.click(within(row).getByRole("button", { name: "Save" }));
-    await user.click(await screen.findByRole("button", { name: "Expand record 1" }));
-    const block = (await screen.findByRole("button", { name: "Collapse record 1" })).closest("article") as HTMLElement;
+    await user.click(await waitFor(() => recordButton("Expand", 1)));
+    const block = (await waitFor(() => recordButton("Collapse", 1))).closest("article") as HTMLElement;
 
     expect(within(block).getAllByText(/→ New/).length).toBeGreaterThan(0);
     expect(within(block).getAllByText(/→ Contacted/).length).toBeGreaterThan(0);
@@ -294,7 +295,7 @@ describe("Marketing submission modal", () => {
     await user.click(await screen.findByRole("button", { name: /Import 1 row/ }));
 
     expect(await screen.findByText("2026-09")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Expand record 1/ })).toBeNull();
+    expect(queryRecordButton("Expand", 1)).toBeNull();
     expect(screen.queryByRole("button", { name: /Download template/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Export CSV/ })).toBeNull();
 

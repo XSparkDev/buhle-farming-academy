@@ -1,3 +1,4 @@
+import { formatTimestamp } from "../../../data/format";
 import { revealAddedRow } from "../revealAddedRow";
 import { ConfirmRemoveButton } from "../ConfirmDialog";
 import { SelectField, TextArea, TextField } from "../RegisterFields";
@@ -14,6 +15,7 @@ export interface ProjectContact {
   date: string;
   channel: string;
   note?: string;
+  createdAt?: string;
 }
 
 export function ProjectContactsEditor({
@@ -29,7 +31,7 @@ export function ProjectContactsEditor({
     onChange(contacts.map((contact, i) => (i === index ? { ...contact, ...value } : contact)));
 
   return (
-    <div className="flex flex-col gap-2 rounded-xl bg-ink/[0.03] p-3">
+    <div className="flex flex-col gap-3 rounded-xl bg-ink/[0.03] p-4 sm:p-5">
       <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">
         Funder contact log
       </span>
@@ -43,10 +45,12 @@ export function ProjectContactsEditor({
         contacts.map((contact, index) => (
           <div
             key={index}
-            className="grid grid-cols-1 items-start gap-2 rounded-xl border border-ink/10 bg-white p-2 sm:grid-cols-3"
+            className="grid grid-cols-1 items-start gap-x-6 gap-y-5 rounded-xl border border-ink/10 bg-white p-4 sm:grid-cols-3"
           >
             <div className="flex items-center justify-between sm:col-span-3">
-              <span className="text-[11px] font-medium text-ink-soft/50">Contact {index + 1}</span>
+              <span className="text-[11px] font-medium text-ink-soft/50">
+                Contact {index + 1} · Added {formatTimestamp(contact.createdAt)}
+              </span>
               <ConfirmRemoveButton
                 label="Remove"
                 name={`contact ${index + 1}`}
@@ -79,7 +83,7 @@ export function ProjectContactsEditor({
       <button
         type="button"
         onClick={(event) => {
-          onChange([...contacts, { date: "", channel: channels[0] ?? "" }]);
+          onChange([...contacts, { date: "", channel: channels[0] ?? "", createdAt: new Date().toISOString() }]);
           revealAddedRow(event.currentTarget);
         }}
         className="self-start rounded-xl border border-ink/15 px-3 py-1.5 text-[11px] font-semibold text-ink hover:bg-ink/5"

@@ -1,3 +1,4 @@
+import { recordButton, queryRecordButton } from "../../../test/recordButtons";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
@@ -77,11 +78,11 @@ describe("Marketing register readouts", () => {
     );
 
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "Expand record 1" }));
+    await user.click(recordButton("Expand", 1));
     expect(screen.getAllByRole("img", { name: /Reach vs target/ }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole("img", { name: /Spend vs budget/ }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole("img", { name: /Time elapsed/ }).length).toBeGreaterThan(0);
-    await user.click(screen.getByRole("button", { name: "Expand record 2" }));
+    await user.click(recordButton("Expand", 2));
     expect(screen.getByText("Set a reach target to see a progress bar.")).toBeTruthy();
     expect(screen.getByRole("img", { name: /Campaigns by channel group/ })).toBeTruthy();
     expect(screen.getByRole("img", { name: /Reach by channel group/ })).toBeTruthy();
@@ -138,7 +139,7 @@ describe("Marketing register readouts", () => {
     );
 
     expect(screen.getAllByText("Active").length).toBeGreaterThan(0);
-    await user.click(screen.getByRole("button", { name: "Expand record 1" }));
+    await user.click(recordButton("Expand", 1));
     expect(screen.getByText("Created")).toBeTruthy();
   });
 
@@ -171,7 +172,7 @@ describe("Marketing register readouts", () => {
     expect(screen.getAllByText("Sessions").length).toBeGreaterThan(0);
     expect(screen.getByText("2026-09")).toBeTruthy();
     expect(screen.getByText("/courses")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Expand record 1/ })).toBeNull();
+    expect(queryRecordButton("Expand", 1)).toBeNull();
     expect(screen.queryByRole("button", { name: /Remove/ })).toBeNull();
     expect(screen.getByRole("button", { name: /^Import CSV$/ })).toBeTruthy();
   });

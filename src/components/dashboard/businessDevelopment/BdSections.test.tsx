@@ -1,3 +1,4 @@
+import { recordButton } from "../../../test/recordButtons";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
@@ -69,9 +70,9 @@ describe("proposal removal", () => {
     const user = userEvent.setup();
     const result = setup(true);
 
-    await user.click(screen.getByRole("button", { name: "Expand record 1" }));
+    await user.click(recordButton("Expand", 1));
     await user.click(screen.getByRole("button", { name: "Remove" }));
-    const dialog = screen.getByRole("dialog");
+    const dialog = screen.getByRole("alertdialog");
 
     expect(within(dialog).getByRole("button", { name: "Remove proposal only" })).toBeTruthy();
     expect(within(dialog).getByRole("button", { name: "Remove proposal and linked rows" })).toBeTruthy();
@@ -87,7 +88,7 @@ describe("proposal removal", () => {
     const user = userEvent.setup();
     const result = setup(true);
 
-    await user.click(screen.getByRole("button", { name: "Expand record 1" }));
+    await user.click(recordButton("Expand", 1));
     await user.click(screen.getByRole("button", { name: "Remove" }));
     await user.click(screen.getByRole("button", { name: "Remove proposal only" }));
 
@@ -98,7 +99,7 @@ describe("proposal removal", () => {
     const user = userEvent.setup();
     setup(false);
 
-    await user.click(screen.getByRole("button", { name: "Expand record 1" }));
+    await user.click(recordButton("Expand", 1));
     await user.click(screen.getByRole("button", { name: "Remove" }));
     const button = screen.getByRole("button", { name: "Remove proposal and linked rows" }) as HTMLButtonElement;
 

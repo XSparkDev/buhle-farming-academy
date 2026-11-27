@@ -1,3 +1,6 @@
+import { SectionControlsContext } from "../sectionChromeContext";
+import { EditableSummary } from "../EditableSummary";
+import { useSectionChange } from "../useSectionChange";
 import { panelValue } from "../panelContext";
 import { FilteredTable } from "../FilteredTable";
 import { SectionPanel } from "../SectionPanel";
@@ -138,8 +141,9 @@ function SectionShell({
   purpose: string;
   children: ReactNode;
 }) {
-  return (
-    <div className="flex flex-col gap-4">
+  // Handed to the section panel, which places these below the preview.
+  const controls = (
+    <>
       <SourceTag
         kind={report.dataSource?.kind === "Manual Entry" ? "Manual entry" : "Not submitted"}
         period={report.reportingPeriod}
@@ -151,55 +155,56 @@ function SectionShell({
       </p>
       <p className="text-xs text-ink-soft/60">{purpose}</p>
       <NotApplicableToggle checked={notApplicable} onChange={onNotApplicable} what={what} />
+    </>
+  );
+
+  return (
+    <div className="flex flex-col gap-4">
       {notApplicable ? (
-        <NoDataNote
-          what={what}
-          reason="Marked Not Applicable. No KPI will be derived from this section and submission is not blocked."
-        />
+        <>
+          {controls}
+          <NoDataNote
+            what={what}
+            reason="Marked Not Applicable. No KPI will be derived from this section and submission is not blocked."
+          />
+        </>
       ) : (
-        children
+        <SectionControlsContext.Provider value={controls}>{children}</SectionControlsContext.Provider>
       )}
     </div>
   );
 }
 
 function SectionCommentary<T extends { commentary: string; commentaryGenerated?: boolean }>({
+  storageKey,
   section,
   report,
   config,
   data,
-  onChange,
+  change,
   hint,
   placeholder,
 }: {
+  storageKey: string;
   section: BdSectionKey;
   report: BdReport;
   config: BdConfig;
   data: T;
-  onChange: (data: T) => void;
+  change: (patch: { commentary: string; commentaryGenerated: boolean }) => void;
   hint: string;
   placeholder: string;
 }) {
   const generated = generateBdSectionCommentary(report, section, config);
   return (
-    <div className="flex flex-col gap-2">
-      <TextArea
-        label="Section commentary"
-        value={data.commentary}
-        onChange={(value) => onChange({ ...data, commentary: value, commentaryGenerated: false })}
-        hint={hint}
-        rows={2}
-        placeholder={placeholder}
-      />
-      <button
-        type="button"
-        disabled={!generated}
-        onClick={() => onChange({ ...data, commentary: generated, commentaryGenerated: true })}
-        className="self-start rounded-full border border-ink/15 px-3 py-1 text-[11px] font-semibold text-ink-soft/70 hover:bg-ink/5 disabled:opacity-40"
-      >
-        Regenerate summary
-      </button>
-    </div>
+    <EditableSummary
+      storageKey={storageKey}
+      value={data.commentary}
+      onSave={(value) => change({ commentary: value, commentaryGenerated: false })}
+      hint={hint}
+      placeholder={placeholder}
+      generated={generated}
+      onRegenerate={() => change({ commentary: generated, commentaryGenerated: true })}
+    />
   );
 }
 
@@ -250,7 +255,7 @@ function RegisterControls({
       >
         + {addLabel}
       </button>
-      {blocked && <span className="text-[11px] text-ink-soft/50">Save or cancel the open record first</span>}
+      {blocked && <span className="text-[11px] text-ink-soft/50">Save or cancel the open record first.</span>}
       <RegisterGuardNote message={message} />
     </div>
   );
@@ -269,6 +274,7 @@ export function LeadSection({
   setEdit,
   editRef,
 }: SectionProps<BdLeadsData> & LeadSectionExtra) {
+  const change = useSectionChange(data, onChange);
   const summary = summariseLeads(report);
   const update = (id: string, patch: Partial<Lead>) =>
     onChange({
@@ -303,7 +309,7 @@ export function LeadSection({
         .issues.filter((issue) => issue.section === "leads")
         .map((issue) => issue.message.replace(/^Lead 1 - /, "")),
     commit: (id, draft) => update(id, draft),
-    dropRow: (id) => onChange({ ...data, leads: data.leads.filter((r) => r.id !== id) }),
+    dropRow: (id) => change({ leads: data.leads.filter((r) => r.id !== id) }),
   });
   const { patchDraft } = editor;
 
@@ -330,11 +336,20 @@ export function LeadSection({
     <SectionShell
       report={report}
       notApplicable={data.notApplicable}
-      onNotApplicable={(notApplicable) => onChange({ ...data, notApplicable })}
+      onNotApplicable={(notApplicable) => change({ notApplicable })}
       what="Lead reporting"
       purpose={BD_SECTION_PURPOSE.leads}
     >
       <SectionPanel
+  summary={<SectionCommentary storageKey="Lead summary"
+        section="leads"
+        report={report}
+        config={config}
+        data={data}
+        change={change}
+        hint="What changed this period, and why"
+        placeholder="Where the leads came from, and what happened to them"
+      />}
   previewStatus={previewBdStatus}
   items={[
           {
@@ -383,7 +398,7 @@ export function LeadSection({
             const row = { ...blankLead(), id: uid(), owner: actor };
             // Newest first, beside the button. Clearing filters keeps the blank record visible.
             filter.clear();
-            onChange({ ...data, leads: [row, ...data.leads] });
+            change({ leads: [row, ...data.leads] });
             editor.startEdit(row, true);
           }}
         />
@@ -462,7 +477,7 @@ export function LeadSection({
                     <ConfirmRemoveButton
                       label="Remove"
                       name={`lead "${row.organisation || "untitled"}"`}
-                      onConfirm={() => onChange({ ...data, leads: data.leads.filter((r) => r.id !== row.id) })}
+                      onConfirm={() => change({ leads: data.leads.filter((r) => r.id !== row.id) })}
                     />
                     </>
                   }
@@ -474,16 +489,6 @@ export function LeadSection({
           )}
         </div>
       </Fieldset>
-
-<SectionCommentary
-        section="leads"
-        report={report}
-        config={config}
-        data={data}
-        onChange={onChange}
-        hint="What changed this period, and why"
-        placeholder="Where the leads came from, and what happened to them"
-      />
     </SectionShell>
   );
 }
@@ -507,6 +512,7 @@ export function OpportunitySection({
   setEdit,
   editRef,
 }: SectionProps<BdOpportunitiesData> & RegisterEditProps<Opportunity>) {
+  const change = useSectionChange(data, onChange);
   const summary = summariseOpportunities(report, config);
   const [removing, setRemoving] = useState<Opportunity | null>(null);
   const [returning, setReturning] = useState<Opportunity | null>(null);
@@ -554,7 +560,7 @@ export function OpportunitySection({
         .issues.filter((issue) => issue.section === "opportunities")
         .map((issue) => issue.message.replace(/^Project 1 - /, "")),
     commit: (id, draft) => update(id, draft),
-    dropRow: (id) => onChange({ ...data, opportunities: data.opportunities.filter((r) => r.id !== id) }),
+    dropRow: (id) => change({ opportunities: data.opportunities.filter((r) => r.id !== id) }),
   });
   const { patchDraft } = editor;
 
@@ -625,11 +631,20 @@ export function OpportunitySection({
     <SectionShell
       report={report}
       notApplicable={data.notApplicable}
-      onNotApplicable={(notApplicable) => onChange({ ...data, notApplicable })}
+      onNotApplicable={(notApplicable) => change({ notApplicable })}
       what="Active Project reporting"
       purpose={BD_SECTION_PURPOSE.opportunities}
     >
       <SectionPanel
+  summary={<SectionCommentary storageKey="Opportunity summary"
+        section="opportunities"
+        report={report}
+        config={config}
+        data={data}
+        change={change}
+        hint="What changed this period, and why"
+        placeholder="Which projects moved, which stalled, and what happens next"
+      />}
   previewStatus={previewBdStatus}
   items={[
           {
@@ -688,6 +703,51 @@ export function OpportunitySection({
 </>}
 />
 
+<ConfirmDialog
+        open={Boolean(returning)}
+        title="Return to Leads?"
+        message={
+          returning
+            ? `"${returning.opportunityName}" will move out of Active Projects and back to Leads.`
+            : ""
+        }
+        onClose={() => setReturning(null)}
+        actions={[
+          { label: "Cancel", tone: "quiet", onClick: () => setReturning(null) },
+          {
+            label: "Return to Leads",
+            tone: "primary",
+            onClick: () => {
+              if (returning) onReturnToLeads?.(returning);
+            },
+          },
+        ]}
+      />
+
+<ConfirmDialog
+        open={Boolean(removing)}
+        title="Remove from list?"
+        message={
+          `"${removing?.opportunityName || "This project"}" will be removed.` +
+          (removing?.sourceLeadId || removing?.proposalId
+            ? " The source lead or proposal stays in its register and will show as not moved."
+            : "")
+        }
+        onClose={() => setRemoving(null)}
+        actions={[
+          { label: "Cancel", tone: "quiet", onClick: () => setRemoving(null) },
+          {
+            label: "Remove project only",
+            tone: "danger",
+            onClick: () => {
+              if (removing) change({ opportunities: data.opportunities.filter((r) => r.id !== removing.id) });
+            },
+          },
+        ]}
+      />
+
+<ClientListPanel report={report} />
+
 <Fieldset
         title="Active Projects register"
         description="One compact row per project; a client can have several projects. Click a row to read it, use the pencil to edit one record at a time. The active project value and the stall count are calculated from these rows - no rate is typed here."
@@ -710,7 +770,7 @@ export function OpportunitySection({
             const row = { ...blankOpportunity(), id: uid(), owner: actor };
             // Newest first, beside the button. Clearing filters keeps the blank record visible.
             filter.clear();
-            onChange({ ...data, opportunities: [row, ...data.opportunities] });
+            change({ opportunities: [row, ...data.opportunities] });
             editor.startEdit(row, true);
           }}
         />
@@ -877,61 +937,6 @@ export function OpportunitySection({
           )}
         </div>
       </Fieldset>
-
-<ConfirmDialog
-        open={Boolean(returning)}
-        title="Return to Leads?"
-        message={
-          returning
-            ? `"${returning.opportunityName}" will move out of Active Projects and back to Leads.`
-            : ""
-        }
-        onClose={() => setReturning(null)}
-        actions={[
-          { label: "Cancel", tone: "quiet", onClick: () => setReturning(null) },
-          {
-            label: "Return to Leads",
-            tone: "primary",
-            onClick: () => {
-              if (returning) onReturnToLeads?.(returning);
-            },
-          },
-        ]}
-      />
-
-<ConfirmDialog
-        open={Boolean(removing)}
-        title="Remove from list?"
-        message={
-          `"${removing?.opportunityName || "This project"}" will be removed.` +
-          (removing?.sourceLeadId || removing?.proposalId
-            ? " The source lead or proposal stays in its register and will show as not moved."
-            : "")
-        }
-        onClose={() => setRemoving(null)}
-        actions={[
-          { label: "Cancel", tone: "quiet", onClick: () => setRemoving(null) },
-          {
-            label: "Remove project only",
-            tone: "danger",
-            onClick: () => {
-              if (removing) onChange({ ...data, opportunities: data.opportunities.filter((r) => r.id !== removing.id) });
-            },
-          },
-        ]}
-      />
-
-<ClientListPanel report={report} />
-
-<SectionCommentary
-        section="opportunities"
-        report={report}
-        config={config}
-        data={data}
-        onChange={onChange}
-        hint="What changed this period, and why"
-        placeholder="Which projects moved, which stalled, and what happens next"
-      />
     </SectionShell>
   );
 }
@@ -1018,6 +1023,7 @@ export function ProposalSection({
   setEdit,
   editRef,
 }: SectionProps<BdProposalsData> & RegisterEditProps<Proposal>) {
+  const change = useSectionChange(data, onChange);
   const summary = summariseProposals(report);
   const [removing, setRemoving] = useState<Proposal | null>(null);
   const update = (id: string, patch: Partial<Proposal>) =>
@@ -1049,7 +1055,7 @@ export function ProposalSection({
         .issues.filter((issue) => issue.section === "proposals")
         .map((issue) => issue.message.replace(/^Proposal 1 - /, "")),
     commit: (id, draft) => update(id, draft),
-    dropRow: (id) => onChange({ ...data, proposals: data.proposals.filter((r) => r.id !== id) }),
+    dropRow: (id) => change({ proposals: data.proposals.filter((r) => r.id !== id) }),
   });
   const { patchDraft } = editor;
 
@@ -1083,11 +1089,20 @@ export function ProposalSection({
     <SectionShell
       report={report}
       notApplicable={data.notApplicable}
-      onNotApplicable={(notApplicable) => onChange({ ...data, notApplicable })}
+      onNotApplicable={(notApplicable) => change({ notApplicable })}
       what="Proposal reporting"
       purpose={BD_SECTION_PURPOSE.proposals}
     >
       <SectionPanel
+  summary={<SectionCommentary storageKey="Proposal summary"
+        section="proposals"
+        report={report}
+        config={config}
+        data={data}
+        change={change}
+        hint="What changed this period, and why"
+        placeholder="Which proposals went out, which were decided, and how they went"
+      />}
   previewStatus={previewBdStatus}
   items={[
           {
@@ -1123,6 +1138,38 @@ export function ProposalSection({
 </>}
 />
 
+<ConfirmDialog
+        open={Boolean(removing)}
+        title="Remove proposal?"
+        message={
+          `The proposal for "${removing?.client || "this client"}" will be removed. ` +
+          (linkedCount > 0
+            ? `It was carried forward into ${linkedLabels.join(" and ")}. Choose whether to remove only the proposal, or the proposal together with those linked rows.`
+            : "No linked rows were carried forward.")
+        }
+        onClose={() => setRemoving(null)}
+        actions={[
+          { label: "Cancel", tone: "quiet", onClick: () => setRemoving(null) },
+          {
+            label: "Remove proposal only",
+            tone: "danger",
+            onClick: () => {
+              if (removing) change({ proposals: data.proposals.filter((r) => r.id !== removing.id) });
+            },
+          },
+          {
+            label: "Remove proposal and linked rows",
+            tone: "danger",
+            disabled: linkedCount === 0,
+            onClick: () => {
+              if (!removing) return;
+              change({ proposals: data.proposals.filter((r) => r.id !== removing.id) });
+              onRemoveLinked?.(removing);
+            },
+          },
+        ]}
+      />
+
 <Fieldset
         title="Proposal register"
         description="One compact row per proposal sent. The win rate divides by DECIDED proposals only - one still under review is not a loss - and the conversion rate divides by all of them. Neither is typed."
@@ -1145,7 +1192,7 @@ export function ProposalSection({
             const row = { ...blankProposal(), id: uid(), owner: actor };
             // Newest first, beside the button. Clearing filters keeps the blank record visible.
             filter.clear();
-            onChange({ ...data, proposals: [row, ...data.proposals] });
+            change({ proposals: [row, ...data.proposals] });
             editor.startEdit(row, true);
           }}
         />
@@ -1278,48 +1325,6 @@ export function ProposalSection({
           )}
         </div>
       </Fieldset>
-
-<ConfirmDialog
-        open={Boolean(removing)}
-        title="Remove proposal?"
-        message={
-          `The proposal for "${removing?.client || "this client"}" will be removed. ` +
-          (linkedCount > 0
-            ? `It was carried forward into ${linkedLabels.join(" and ")}. Choose whether to remove only the proposal, or the proposal together with those linked rows.`
-            : "No linked rows were carried forward.")
-        }
-        onClose={() => setRemoving(null)}
-        actions={[
-          { label: "Cancel", tone: "quiet", onClick: () => setRemoving(null) },
-          {
-            label: "Remove proposal only",
-            tone: "danger",
-            onClick: () => {
-              if (removing) onChange({ ...data, proposals: data.proposals.filter((r) => r.id !== removing.id) });
-            },
-          },
-          {
-            label: "Remove proposal and linked rows",
-            tone: "danger",
-            disabled: linkedCount === 0,
-            onClick: () => {
-              if (!removing) return;
-              onChange({ ...data, proposals: data.proposals.filter((r) => r.id !== removing.id) });
-              onRemoveLinked?.(removing);
-            },
-          },
-        ]}
-      />
-
-<SectionCommentary
-        section="proposals"
-        report={report}
-        config={config}
-        data={data}
-        onChange={onChange}
-        hint="What changed this period, and why"
-        placeholder="Which proposals went out, which were decided, and how they went"
-      />
     </SectionShell>
   );
 }
@@ -1339,10 +1344,11 @@ export function NewBusinessSection({
   setEdit,
   editRef,
 }: SectionProps<BdNewBusinessData> & RegisterEditProps<NewBusiness>) {
+  const change = useSectionChange(data, onChange);
   const summary = summariseNewBusiness(report);
   const [removing, setRemoving] = useState<NewBusiness | null>(null);
   const update = (id: string, patch: Partial<NewBusiness>) =>
-    onChange({ ...data, newBusiness: data.newBusiness.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
+    change({ newBusiness: data.newBusiness.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
 
   const editor = useRegisterEditor<NewBusiness>({
     edit,
@@ -1353,7 +1359,7 @@ export function NewBusinessSection({
         .issues.filter((issue) => issue.section === "newBusiness")
         .map((issue) => issue.message.replace(/^Win 1 - /, "")),
     commit: (id, draft) => update(id, draft),
-    dropRow: (id) => onChange({ ...data, newBusiness: data.newBusiness.filter((r) => r.id !== id) }),
+    dropRow: (id) => change({ newBusiness: data.newBusiness.filter((r) => r.id !== id) }),
   });
   const { patchDraft } = editor;
 
@@ -1378,11 +1384,20 @@ export function NewBusinessSection({
     <SectionShell
       report={report}
       notApplicable={data.notApplicable}
-      onNotApplicable={(notApplicable) => onChange({ ...data, notApplicable })}
+      onNotApplicable={(notApplicable) => change({ notApplicable })}
       what="New business reporting"
       purpose={BD_SECTION_PURPOSE.newBusiness}
     >
       <SectionPanel
+  summary={<SectionCommentary storageKey="New Business summary"
+        section="newBusiness"
+        report={report}
+        config={config}
+        data={data}
+        change={change}
+        hint="What changed this period, and why"
+        placeholder="What was won this period, and on what terms"
+      />}
   previewStatus={previewBdStatus}
   items={[
           {
@@ -1407,6 +1422,23 @@ export function NewBusinessSection({
 </>}
 />
 
+<ConfirmDialog
+        open={Boolean(removing)}
+        title="Remove from list?"
+        message={`The win for "${removing?.client || "this client"}" will be removed.`}
+        onClose={() => setRemoving(null)}
+        actions={[
+          { label: "Cancel", tone: "quiet", onClick: () => setRemoving(null) },
+          {
+            label: "Remove",
+            tone: "danger",
+            onClick: () => {
+              if (removing) change({ newBusiness: data.newBusiness.filter((r) => r.id !== removing.id) });
+            },
+          },
+        ]}
+      />
+
 <Fieldset
         title="New business register"
         description="One compact row per contract won. Value and count are kept apart: one large contract is one win, not three."
@@ -1430,7 +1462,7 @@ export function NewBusinessSection({
             const row = { ...blankNewBusiness(), id: uid(), owner: actor };
             // Newest first, beside the button. Clearing filters keeps the blank record visible.
             filter.clear();
-            onChange({ ...data, newBusiness: [row, ...data.newBusiness] });
+            change({ newBusiness: [row, ...data.newBusiness] });
             editor.startEdit(row, true);
           }}
         />
@@ -1505,33 +1537,6 @@ export function NewBusinessSection({
           )}
         </div>
       </Fieldset>
-
-<ConfirmDialog
-        open={Boolean(removing)}
-        title="Remove from list?"
-        message={`The win for "${removing?.client || "this client"}" will be removed.`}
-        onClose={() => setRemoving(null)}
-        actions={[
-          { label: "Cancel", tone: "quiet", onClick: () => setRemoving(null) },
-          {
-            label: "Remove",
-            tone: "danger",
-            onClick: () => {
-              if (removing) onChange({ ...data, newBusiness: data.newBusiness.filter((r) => r.id !== removing.id) });
-            },
-          },
-        ]}
-      />
-
-<SectionCommentary
-        section="newBusiness"
-        report={report}
-        config={config}
-        data={data}
-        onChange={onChange}
-        hint="What changed this period, and why"
-        placeholder="What was won this period, and on what terms"
-      />
     </SectionShell>
   );
 }

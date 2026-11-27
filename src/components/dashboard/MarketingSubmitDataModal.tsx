@@ -11,6 +11,7 @@ import { computeNextDueDate, getOpenMarketingCycle } from "../../data/cycleEngin
 import { createBlankMarketingReport } from "../../data/marketingSeed";
 import {
   computeMarketingKpis,
+  withGeneratedMarketingCommentary,
   marketingKpisNeedingExplanation,
   previewMarketingStatus,
 } from "../../data/marketingEngine";
@@ -229,7 +230,7 @@ export function MarketingSubmitDataModal({ open, onClose }: { open: boolean; onC
 
   async function handleSubmit() {
     if (!working) return;
-    const outcome = await submitMarketingReport(working, user?.name ?? "Unknown", nextDateOverride ?? undefined);
+    const outcome = await submitMarketingReport(withGeneratedMarketingCommentary(working), user?.name ?? "Unknown", nextDateOverride ?? undefined);
     if (!outcome.ok) {
       setIssues(outcome.issues);
       setShowReview(false);

@@ -1,3 +1,5 @@
+import { EditableSummary } from "../EditableSummary";
+import { useSectionChange } from "../useSectionChange";
 import { departmentDisplayName } from "../../../data/masterData";
 import { SectionPanel } from "../SectionPanel";
 import { previewStatus } from "../../../data/hrEngine";
@@ -9,7 +11,6 @@ import {
   HrFieldset,
   HrNumberField,
   HrSelectField,
-  HrTextArea,
   HrTextField,
 } from "./HrFields";
 import { EditableRegister } from "../EditableRegister";
@@ -70,6 +71,7 @@ export function HrVacancySection({
   kpis: Kpi[];
   onChange: (data: HrVacancyData) => void;
 }) {
+  const change = useSectionChange(data, onChange);
   const timeToFillKpi = kpis.find((k) => k.id === HR_KPI_IDS.timeToFill);
   const costKpi = kpis.find((k) => k.id === HR_KPI_IDS.costPerHire);
   const offerKpi = kpis.find((k) => k.id === HR_KPI_IDS.offerAcceptance);
@@ -88,7 +90,7 @@ export function HrVacancySection({
   if (data.notApplicable) {
     return (
       <div className="flex flex-col gap-4">
-        <HrNotApplicableToggle checked onChange={(v) => onChange({ ...data, notApplicable: v })} what="Vacancy reporting" />
+        <HrNotApplicableToggle checked onChange={(v) => change({ notApplicable: v })} what="Vacancy reporting" />
         <p className="text-sm text-ink-soft/50">
           Vacancies are marked Not Applicable for this period, so no recruitment figures will be reported.
         </p>
@@ -98,13 +100,8 @@ export function HrVacancySection({
 
   return (
     <div className="flex flex-col gap-4">
-      <HrNotApplicableToggle
-        checked={data.notApplicable}
-        onChange={(v) => onChange({ ...data, notApplicable: v })}
-        what="Vacancy reporting"
-      />
-
-<SectionPanel
+      <SectionPanel
+  summary={<EditableSummary storageKey="HR Vacancy summary" label="Vacancy Commentary" value={data.commentary} onSave={(v) => change({ commentary: v })} placeholder="Note hard-to-fill roles, budget constraints, or offer declines." />}
   previewStatus={previewStatus}
   items={[
           { kpi: timeToFillKpi, value: summary?.timeToFillDays ?? null, emptyNote: "Time to Fill needs at least one vacancy with a filled date." },
@@ -130,12 +127,45 @@ export function HrVacancySection({
 </>}
 />
 
+<HrNotApplicableToggle
+        checked={data.notApplicable}
+        onChange={(v) => change({ notApplicable: v })}
+        what="Vacancy reporting"
+      />
+
+{summary && summary.pastRequiredStart.length > 0 && (
+        <div className="rounded-2xl border border-butter-dark/40 bg-butter/20 p-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft/60">Past required start date</p>
+          <ul className="mt-2 flex flex-col gap-1">
+            {summary.pastRequiredStart.map((v) => (
+              <li key={v.vacancyId} className="text-xs text-ink-soft/70">
+                <span className="font-medium text-ink">{v.vacancyId} {v.position}</span> · was required to start{" "}
+                {new Date(v.requiredStartDate).toLocaleDateString("en-ZA")} and is still open
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+{summary && summary.repeatedRejections.length > 0 && (
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-rose-700">Repeated offer rejection</p>
+          <ul className="mt-2 flex flex-col gap-1">
+            {summary.repeatedRejections.map((v) => (
+              <li key={v.vacancyId} className="text-xs text-rose-800">
+                <span className="font-medium">{v.vacancyId} {v.position}</span> · {v.declined} offers declined
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
 <EditableRegister<Vacancy>
         title="Vacancies & recruitment pipeline"
         description="One block per vacancy. Dates and counts stay facts; the engine derives the recruitment KPIs."
         addLabel="Add vacancy"
         rows={data.vacancies}
-        onChange={(vacancies) => onChange({ ...data, vacancies })}
+        onChange={(vacancies) => change({ vacancies })}
         blank={blankVacancy}
         columns={columns}
         nameFor={(row) => `vacancy "${row.vacancyId || row.position || "untitled"}"`}
@@ -246,45 +276,6 @@ export function HrVacancySection({
           );
         }}
       />
-
-{summary && summary.pastRequiredStart.length > 0 && (
-        <div className="rounded-2xl border border-butter-dark/40 bg-butter/20 p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft/60">Past required start date</p>
-          <ul className="mt-2 flex flex-col gap-1">
-            {summary.pastRequiredStart.map((v) => (
-              <li key={v.vacancyId} className="text-xs text-ink-soft/70">
-                <span className="font-medium text-ink">{v.vacancyId} {v.position}</span> · was required to start{" "}
-                {new Date(v.requiredStartDate).toLocaleDateString("en-ZA")} and is still open
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-{summary && summary.repeatedRejections.length > 0 && (
-        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-rose-700">Repeated offer rejection</p>
-          <ul className="mt-2 flex flex-col gap-1">
-            {summary.repeatedRejections.map((v) => (
-              <li key={v.vacancyId} className="text-xs text-rose-800">
-                <span className="font-medium">{v.vacancyId} {v.position}</span> · {v.declined} offers declined
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-<HrFieldset title="Vacancy commentary">
-        <div className="col-span-full">
-          <HrTextArea
-            label="Vacancy Commentary"
-            rows={3}
-            value={data.commentary}
-            onChange={(v) => onChange({ ...data, commentary: v })}
-            placeholder="Note hard-to-fill roles, budget constraints, or offer declines."
-          />
-        </div>
-      </HrFieldset>
     </div>
   );
 }

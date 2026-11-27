@@ -1,3 +1,4 @@
+import { recordButton } from "../../test/recordButtons";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useEffect, useState, type ComponentType } from "react";
@@ -86,7 +87,7 @@ describe("closing a submission", () => {
     await user.click(screen.getByRole("button", { name: /^Attendance/ }));
 
     await user.click(screen.getByRole("button", { name: "Close" }));
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Save" }));
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Save" }));
 
     await waitFor(() =>
       expect(store.operationsReports[0]?.enrolment.records.map((r) => r.learner)).toContain("Sipho Open")
@@ -100,7 +101,7 @@ describe("closing a submission", () => {
     await user.click(screen.getByRole("button", { name: /Add registration/ }));
 
     await user.click(screen.getByRole("button", { name: "Close" }));
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Discard" }));
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Discard" }));
 
     await waitFor(() =>
       expect(store.operationsReports[0]?.enrolment.records.map((r) => r.learner)).toEqual(["Kept Learner"])
@@ -109,13 +110,13 @@ describe("closing a submission", () => {
 
   it("BD Save and close keeps the saved lead", async () => {
     renderModal(BdSubmitDataModal);
-    await user.click(await screen.findByRole("button", { name: "Edit record 1" }));
+    await user.click(await waitFor(() => recordButton("Edit", 1)));
     const field = within(openRecord()).getByLabelText(/^Organisation/);
     await user.clear(field);
     await user.type(field, "Renamed Co-op");
 
     await user.click(screen.getByRole("button", { name: "Close" }));
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Save" }));
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(store.bdReports.some((r) => r.leads.leads.some((l) => l.organisation === "Renamed Co-op"))).toBe(true));
     await user.click(screen.getByRole("button", { name: "Reopen" }));
 
@@ -200,7 +201,7 @@ describe("enquiry contact rules", () => {
 describe("status audit and on-time reports", () => {
   it("audits a status change as soon as the record is saved, once", async () => {
     renderModal(BdSubmitDataModal);
-    await user.click(await screen.findByRole("button", { name: "Edit record 1" }));
+    await user.click(await waitFor(() => recordButton("Edit", 1)));
     await user.selectOptions(within(openRecord()).getByLabelText(/^Status/), "Contacted");
     await user.click(screen.getByRole("button", { name: "Save" }));
 
@@ -229,12 +230,12 @@ describe("status audit and on-time reports", () => {
 describe("removing records", () => {
   it("lets a BD lead be removed after confirming", async () => {
     renderModal(BdSubmitDataModal);
-    await user.click(await screen.findByRole("button", { name: "Expand record 1" }));
+    await user.click(await waitFor(() => recordButton("Expand", 1)));
     const before = document.querySelectorAll("[data-record-id]").length;
 
     await user.click(screen.getByRole("button", { name: "Remove" }));
     expect(document.querySelectorAll("[data-record-id]").length).toBe(before);
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Remove" }));
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Remove" }));
 
     expect(document.querySelectorAll("[data-record-id]").length).toBe(before - 1);
   });

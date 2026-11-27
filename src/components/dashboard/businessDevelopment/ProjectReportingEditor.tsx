@@ -1,3 +1,4 @@
+import { formatTimestamp } from "../../../data/format";
 import { revealAddedRow } from "../revealAddedRow";
 import { useState } from "react";
 import { ConfirmDialog, ConfirmRemoveButton } from "../ConfirmDialog";
@@ -11,6 +12,7 @@ import { reportRowsFor } from "../../../data/businessDevelopmentEngine";
  */
 export interface ProjectReportRowUi {
   id: string;
+  createdAt?: string;
   reportType: string;
   dueDate: string;
   submittedDate?: string;
@@ -99,6 +101,7 @@ export function ProjectReportingEditor({
       if (!generated.some((r) => r.dueDate === dueDate) && !generated.some((r, i) => i >= keep.length && r.dueDate === dueDate)) {
         generated.push({
           id: `report-${count}-${dueDate}`,
+          createdAt: new Date().toISOString(),
           reportType: reportTypes[0] ?? "Progress report",
           dueDate,
         });
@@ -110,7 +113,7 @@ export function ProjectReportingEditor({
   }
 
   return (
-    <div className="flex flex-col gap-2 rounded-xl bg-ink/[0.03] p-3">
+    <div className="flex flex-col gap-3 rounded-xl bg-ink/[0.03] p-4 sm:p-5">
       <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">Reporting schedule</span>
       <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-3">
         <div className="max-w-xs">
@@ -164,6 +167,7 @@ export function ProjectReportingEditor({
                 <th className="px-2 py-1.5 font-medium">Due date</th>
                 <th className="px-2 py-1.5 font-medium">Submitted on</th>
                 <th className="px-2 py-1.5 font-medium">State</th>
+                <th className="px-2 py-1.5 font-medium">Added</th>
                 <th className="px-2 py-1.5 font-medium" />
               </tr>
             </thead>
@@ -218,6 +222,7 @@ export function ProjectReportingEditor({
                         {state}
                       </span>
                     </td>
+                    <td className="whitespace-nowrap px-2 py-1.5 text-ink-soft/50">{formatTimestamp(row.createdAt)}</td>
                     <td className="px-2 py-1.5">
                       <ConfirmRemoveButton
                         label="Remove"
@@ -240,6 +245,7 @@ export function ProjectReportingEditor({
             ...rows,
             {
               id: `report-${Date.now().toString(36)}`,
+              createdAt: new Date().toISOString(),
               reportType: reportTypes[0] ?? "Progress report",
               dueDate: "",
             },

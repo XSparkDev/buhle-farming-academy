@@ -1,3 +1,4 @@
+import { FilteredTable } from "../FilteredTable";
 import { panelValue } from "../panelContext";
 import { SectionPanel } from "../SectionPanel";
 import { useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
@@ -1481,7 +1482,9 @@ export function WebsiteSection({
               </p>
             ) : (
               <div className="overflow-x-auto rounded-2xl border border-ink/10">
-                <table className="w-full min-w-[720px] text-left">
+                <FilteredTable rows={data.records} searchLabel="Search website periods" textOf={(row) => `${row.period} ${row.topLandingPage}`} dateOf={(row) => row.startDate}>
+{(visible) => (
+<table className="w-full min-w-[720px] text-left">
                   <thead className="bg-ink/[0.03] text-[10px] uppercase tracking-wide text-ink-soft/50">
                     <tr>
                       <th className="px-4 py-3">Period</th>
@@ -1493,7 +1496,7 @@ export function WebsiteSection({
                     </tr>
                   </thead>
                   <tbody>
-                    {data.records.map((row) => (
+                    {visible.map((row) => (
                       <tr key={row.id} className="border-t border-ink/5 text-xs text-ink-soft/75">
                         <td className="px-4 py-3 font-semibold text-ink">{row.period || "-"}</td>
                         <td className="px-4 py-3">{panelValue(count(row.sessions)).text}</td>
@@ -1505,6 +1508,8 @@ export function WebsiteSection({
                     ))}
                   </tbody>
                 </table>
+)}
+</FilteredTable>
               </div>
             )}
           </Fieldset>

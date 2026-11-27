@@ -1,15 +1,15 @@
 import type { Kpi } from "../../../types";
 import {
   DEPARTMENT_OPTIONS,
-  HrEmptyRow,
   HrFieldset,
   HrNumberField,
-  HrRecordList,
-  HrRemoveButton,
   HrSelectField,
   HrTextArea,
   HrTextField,
 } from "./HrFields";
+import { EditableRegister } from "../EditableRegister";
+import { ReadOnlyField, type SummaryColumn } from "../RecordBlock";
+import { formatTimestamp } from "../../../data/format";
 import type {
   HrSkillsData,
   SkillPriority,
@@ -26,6 +26,10 @@ const PRIORITIES: readonly SkillPriority[] = ["Low", "Medium", "High", "Critical
 /**
  * Section 5 - Skills & Training. Completion rate is derived across programmes;
  * skills gaps and overdue programmes feed the EWS notes (Section 12/13).
+ *
+ * Both repeating lists use the shared block register, so one record is open at
+ * a time, edits are saved explicitly, Remove always confirms and filters are
+ * display-only. The derived figures and the warning preview are untouched.
  */
 export function HrSkillsSection({
   data,
@@ -39,43 +43,23 @@ export function HrSkillsSection({
   const trainingKpi = kpis.find((k) => k.id === HR_KPI_IDS.trainingCompletion);
   const completion = calculateTrainingCompletion(data);
 
-  const addProgramme = () =>
-    onChange({
-      ...data,
-      programmes: [
-        ...data.programmes,
-        {
-          id: `prog-${Date.now()}-${data.programmes.length}`,
-          programme: "",
-          provider: "",
-          enrolled: null,
-          completed: null,
-          startDate: "",
-          completionDate: "",
-          status: "Planned",
-        },
-      ],
-    });
+  const programmeColumns: SummaryColumn<TrainingProgramme>[] = [
+    { key: "programme", label: "Programme", render: (row) => row.programme || "New programme" },
+    { key: "provider", label: "Provider", render: (row) => row.provider || "-" },
+    { key: "status", label: "Status", render: (row) => row.status },
+    { key: "enrolled", label: "Enrolled", render: (row) => (row.enrolled === null ? "-" : String(row.enrolled)) },
+    { key: "completed", label: "Completed", render: (row) => (row.completed === null ? "-" : String(row.completed)) },
+    { key: "createdAt", label: "Created", render: (row) => formatTimestamp(row.createdAt) },
+  ];
 
-  const addGap = () =>
-    onChange({
-      ...data,
-      gaps: [
-        ...data.gaps,
-        {
-          id: `gap-${Date.now()}-${data.gaps.length}`,
-          department: "Human Resources",
-          role: "",
-          requiredSkill: "",
-          currentLevel: "",
-          requiredLevel: "",
-          priority: "Medium",
-          developmentAction: "",
-          owner: "",
-          targetDate: "",
-        },
-      ],
-    });
+  const gapColumns: SummaryColumn<SkillsGap>[] = [
+    { key: "role", label: "Role", render: (row) => row.role || row.requiredSkill || "New gap" },
+    { key: "department", label: "Department", render: (row) => row.department },
+    { key: "requiredSkill", label: "Required skill", render: (row) => row.requiredSkill || "-" },
+    { key: "priority", label: "Priority", render: (row) => row.priority },
+    { key: "owner", label: "Owner", render: (row) => row.owner || "-" },
+    { key: "createdAt", label: "Created", render: (row) => formatTimestamp(row.createdAt) },
+  ];
 
   if (data.notApplicable) {
     return (
@@ -104,29 +88,72 @@ export function HrSkillsSection({
         />
       </HrFieldset>
 
-      <HrRecordList
+      <EditableRegister<TrainingProgramme>
         title="Training programmes"
+        description="One block per programme. Completion is derived from the enrolled and completed counts."
         addLabel="Add programme"
-        onAdd={addProgramme}
-      >
-        
-        {data.programmes.length === 0 ? (
-          <HrEmptyRow text="No training programmes recorded this period." />
-        ) : (
-          <div className="flex flex-col gap-3">
-            {data.programmes.map((p, i) => (
-              <ProgrammeRow
-                key={p.id}
-                programme={p}
-                onChange={(next) =>
-                  onChange({ ...data, programmes: data.programmes.map((x, j) => (j === i ? next : x)) })
-                }
-                onRemove={() => onChange({ ...data, programmes: data.programmes.filter((_, j) => j !== i) })}
-              />
-            ))}
+        rows={data.programmes}
+        onChange={(programmes) => onChange({ ...data, programmes })}
+        blank={() => ({
+          id: newId("prog"),
+          createdAt: new Date().toISOString(),
+          programme: "",
+          provider: "",
+          enrolled: null,
+          completed: null,
+          startDate: "",
+          completionDate: "",
+          status: "Planned",
+        })}
+        columns={programmeColumns}
+        nameFor={(row) => `training programme "${row.programme || "untitled"}"`}
+        validate={(draft) => {
+          const issues: string[] = [];
+          if (!draft.programme.trim()) issues.push("Programme name is required.");
+          if (draft.completed !== null && draft.enrolled !== null && draft.completed > draft.enrolled) {
+            issues.push("Completed cannot be greater than enrolled.");
+          }
+          return issues;
+        }}
+        searchKeys={["programme", "provider", "status"]}
+        searchLabel="Search programmes"
+        statusKey="status"
+        statuses={STATUSES}
+        ownerKey="provider"
+        owners={[...new Set(data.programmes.map((p) => p.provider).filter(Boolean))]}
+        dateKey="startDate"
+        extraFields={[{ key: "status", label: "Status", options: STATUSES }]}
+        editFields={(source, patch) => (
+          <div className="sm:col-span-3 flex flex-col gap-2">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">Programme details</p>
+            <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+              <HrTextField label="Programme" value={source.programme} onChange={(v) => patch({ programme: v })} required />
+              <HrTextField label="Provider" value={source.provider} onChange={(v) => patch({ provider: v })} />
+              <HrSelectField label="Status" value={source.status} options={STATUSES} onChange={(v) => patch({ status: v as TrainingStatus })} />
+              <HrNumberField label="Enrolled" value={source.enrolled} onChange={(v) => patch({ enrolled: v })} />
+              <HrNumberField label="Completed" value={source.completed} onChange={(v) => patch({ completed: v })} />
+              <HrTextField label="Start date" type="date" value={source.startDate} onChange={(v) => patch({ startDate: v })} />
+              <HrTextField label="Completion date" type="date" value={source.completionDate} onChange={(v) => patch({ completionDate: v })} />
+            </div>
           </div>
         )}
-      </HrRecordList>
+        readOnly={(source) => (
+          <>
+            <ReadOnlyField label="Provider" value={source.provider || "-"} />
+            <ReadOnlyField label="Enrolled" value={source.enrolled ?? "-"} />
+            <ReadOnlyField label="Completed" value={source.completed ?? "-"} />
+            <ReadOnlyField label="Start date" value={source.startDate || "-"} />
+            <ReadOnlyField label="Completion date" value={source.completionDate || "-"} />
+          </>
+        )}
+        derived={(source) => (
+          <div className="sm:col-span-3 rounded-xl bg-ink/[0.03] px-3 py-2 text-[11px] text-ink-soft/60">
+            {source.enrolled === null || source.completed === null
+              ? "Enrolled and completed counts are both needed to derive this programme's completion."
+              : `${source.completed} of ${source.enrolled} completed (${((source.completed / source.enrolled) * 100).toFixed(1)}%).`}
+          </div>
+        )}
+      />
 
       {completion && (
         <HrFieldset title="Calculated outcomes" description="Derived by the engine from the programmes above.">
@@ -135,11 +162,7 @@ export function HrSkillsSection({
           <ReadOnlyStat label="Completion rate" value={completion.completionPct} suffix="%" />
           <ReadOnlyStat label="Programmes in progress" value={completion.inProgress} />
           <ReadOnlyStat label="Critical skills gaps" value={completion.criticalGaps} />
-          <ReadOnlyStat
-            label="Gaps without a development plan"
-            value={completion.gapsWithoutPlan}
-            fallback="None"
-          />
+          <ReadOnlyStat label="Gaps without a development plan" value={completion.gapsWithoutPlan} fallback="None" />
         </HrFieldset>
       )}
 
@@ -156,28 +179,86 @@ export function HrSkillsSection({
         </div>
       )}
 
-      <HrRecordList title="Skills gaps" addLabel="Add gap" onAdd={addGap}>
-        
-        {data.gaps.length === 0 ? (
-          <HrEmptyRow text="No skills gaps recorded this period." />
-        ) : (
-          <div className="flex flex-col gap-3">
-            {data.gaps.map((g, i) => (
-              <GapRow
-                key={g.id}
-                gap={g}
-                onChange={(next) => onChange({ ...data, gaps: data.gaps.map((x, j) => (j === i ? next : x)) })}
-                onRemove={() => onChange({ ...data, gaps: data.gaps.filter((_, j) => j !== i) })}
-              />
-            ))}
-          </div>
+      <EditableRegister<SkillsGap>
+        title="Skills gaps"
+        description="One block per gap. A blank development action is reported as a gap without a plan."
+        addLabel="Add gap"
+        rows={data.gaps}
+        onChange={(gaps) => onChange({ ...data, gaps })}
+        blank={() => ({
+          id: newId("gap"),
+          createdAt: new Date().toISOString(),
+          department: "Human Resources",
+          role: "",
+          requiredSkill: "",
+          currentLevel: "",
+          requiredLevel: "",
+          priority: "Medium",
+          developmentAction: "",
+          owner: "",
+          targetDate: "",
+        })}
+        columns={gapColumns}
+        nameFor={(row) => `skills gap "${row.requiredSkill || row.role || "untitled"}"`}
+        validate={(draft) => {
+          const issues: string[] = [];
+          if (!draft.requiredSkill.trim()) issues.push("Required skill is required.");
+          if (!draft.role.trim()) issues.push("Role is required.");
+          return issues;
+        }}
+        searchKeys={["role", "requiredSkill", "developmentAction", "owner"]}
+        searchLabel="Search skills gaps"
+        ownerKey="owner"
+        owners={[...new Set(data.gaps.map((g) => g.owner).filter(Boolean))]}
+        dateKey="targetDate"
+        extraFields={[
+          { key: "department", label: "Department", options: DEPARTMENT_OPTIONS },
+          { key: "priority", label: "Priority", options: PRIORITIES },
+        ]}
+        editFields={(source, patch) => (
+          <>
+            <div className="sm:col-span-3 flex flex-col gap-2">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">Gap</p>
+              <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+                <HrSelectField label="Department" value={source.department} options={DEPARTMENT_OPTIONS} onChange={(v) => patch({ department: v as SkillsGap["department"] })} />
+                <HrTextField label="Role" value={source.role} onChange={(v) => patch({ role: v })} required />
+                <HrTextField label="Required skill" value={source.requiredSkill} onChange={(v) => patch({ requiredSkill: v })} required />
+                <HrTextField label="Current level" value={source.currentLevel} onChange={(v) => patch({ currentLevel: v })} />
+                <HrTextField label="Required level" value={source.requiredLevel} onChange={(v) => patch({ requiredLevel: v })} />
+                <HrSelectField label="Priority" value={source.priority} options={PRIORITIES} onChange={(v) => patch({ priority: v as SkillPriority })} />
+              </div>
+            </div>
+            <div className="sm:col-span-3 flex flex-col gap-2">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">Development plan</p>
+              <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+                <HrTextField
+                  label="Development action"
+                  value={source.developmentAction}
+                  onChange={(v) => patch({ developmentAction: v })}
+                  hint="Leave blank to flag this gap as having no development plan."
+                />
+                <HrTextField label="Owner" value={source.owner} onChange={(v) => patch({ owner: v })} />
+                <HrTextField label="Target completion" type="date" value={source.targetDate} onChange={(v) => patch({ targetDate: v })} />
+              </div>
+            </div>
+          </>
         )}
-      </HrRecordList>
+        readOnly={(source) => (
+          <>
+            <ReadOnlyField label="Department" value={source.department} />
+            <ReadOnlyField label="Current level" value={source.currentLevel || "-"} />
+            <ReadOnlyField label="Required level" value={source.requiredLevel || "-"} />
+            <ReadOnlyField label="Development action" value={source.developmentAction || "No plan captured"} />
+            <ReadOnlyField label="Target completion" value={source.targetDate || "-"} />
+          </>
+        )}
+      />
 
       <HrFieldset title="Skills commentary">
         <div className="col-span-full">
           <HrTextArea
             label="Skills Commentary"
+            rows={3}
             value={data.commentary}
             onChange={(v) => onChange({ ...data, commentary: v })}
             placeholder="Note priority skills gaps, funding constraints, or provider issues."
@@ -202,150 +283,16 @@ export function HrSkillsSection({
   );
 }
 
-function ProgrammeRow({
-  programme,
-  onChange,
-  onRemove,
-}: {
-  programme: TrainingProgramme;
-  onChange: (next: TrainingProgramme) => void;
-  onRemove: () => void;
-}) {
-  return (
-    <div className="grid grid-cols-1 gap-3 rounded-xl bg-ink/[0.03] p-3 sm:grid-cols-2 lg:grid-cols-4">
-      <div className="sm:col-span-2">
-        <HrTextField
-          label="Programme"
-          value={programme.programme}
-          onChange={(v) => onChange({ ...programme, programme: v })}
-          required
-        />
-      </div>
-      <HrTextField
-        label="Provider"
-        value={programme.provider}
-        onChange={(v) => onChange({ ...programme, provider: v })}
-      />
-      <HrSelectField
-        label="Status"
-        value={programme.status}
-        options={STATUSES}
-        onChange={(v) => onChange({ ...programme, status: v })}
-      />
-      <HrNumberField
-        label="Enrolled"
-        value={programme.enrolled}
-        onChange={(v) => onChange({ ...programme, enrolled: v })}
-        min={0}
-      />
-      <HrNumberField
-        label="Completed"
-        value={programme.completed}
-        onChange={(v) => onChange({ ...programme, completed: v })}
-        min={0}
-      />
-      <HrTextField
-        label="Start date"
-        type="date"
-        value={programme.startDate}
-        onChange={(v) => onChange({ ...programme, startDate: v })}
-      />
-      <div className="flex items-end gap-2">
-        <div className="flex-1">
-          <HrTextField
-            label="Completion date"
-            type="date"
-            value={programme.completionDate}
-            onChange={(v) => onChange({ ...programme, completionDate: v })}
-          />
-        </div>
-        <HrRemoveButton onClick={onRemove} label="Remove programme" />
-      </div>
-    </div>
-  );
+function newId(prefix: string) {
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-function GapRow({
-  gap,
-  onChange,
-  onRemove,
-}: {
-  gap: SkillsGap;
-  onChange: (next: SkillsGap) => void;
-  onRemove: () => void;
-}) {
-  return (
-    <div className="grid grid-cols-1 gap-3 rounded-xl bg-ink/[0.03] p-3 sm:grid-cols-2 lg:grid-cols-4">
-      <HrSelectField
-        label="Department"
-        value={gap.department}
-        options={DEPARTMENT_OPTIONS}
-        onChange={(v) => onChange({ ...gap, department: v })}
-        required
-      />
-      <HrTextField label="Role" value={gap.role} onChange={(v) => onChange({ ...gap, role: v })} />
-      <HrTextField
-        label="Required skill"
-        value={gap.requiredSkill}
-        onChange={(v) => onChange({ ...gap, requiredSkill: v })}
-        required
-      />
-      <HrTextField label="Current level" value={gap.currentLevel} onChange={(v) => onChange({ ...gap, currentLevel: v })} />
-      <HrTextField
-        label="Required level"
-        value={gap.requiredLevel}
-        onChange={(v) => onChange({ ...gap, requiredLevel: v })}
-      />
-      <HrSelectField
-        label="Priority"
-        value={gap.priority}
-        options={PRIORITIES}
-        onChange={(v) => onChange({ ...gap, priority: v })}
-      />
-      <div className="sm:col-span-2">
-        <HrTextField
-          label="Development action"
-          value={gap.developmentAction}
-          onChange={(v) => onChange({ ...gap, developmentAction: v })}
-          hint="Leave blank to flag this gap as having no development plan."
-        />
-      </div>
-      <HrTextField label="Owner" value={gap.owner} onChange={(v) => onChange({ ...gap, owner: v })} />
-      <div className="flex items-end gap-2">
-        <div className="flex-1">
-          <HrTextField
-            label="Target completion"
-            type="date"
-            value={gap.targetDate}
-            onChange={(v) => onChange({ ...gap, targetDate: v })}
-          />
-        </div>
-        <HrRemoveButton onClick={onRemove} label="Remove skills gap" />
-      </div>
-    </div>
-  );
-}
-
-function ReadOnlyStat({
-  label,
-  value,
-  suffix,
-  fallback,
-}: {
-  label: string;
-  value: number | null;
-  suffix?: string;
-  fallback?: string;
-}) {
+function ReadOnlyStat({ label, value, suffix, fallback }: { label: string; value: number | null; suffix?: string; fallback?: string }) {
   return (
     <div className="flex flex-col">
       <span className="text-xs font-medium text-ink-soft/60">{label}</span>
       <span className="text-lg font-bold text-ink">
-        {value === null ? (
-          <span className="text-sm font-normal text-ink-soft/40">{fallback ?? "Not available"}</span>
-        ) : (
-          `${value}${suffix ?? ""}`
-        )}
+        {value === null ? <span className="text-sm font-normal text-ink-soft/40">{fallback ?? "Not available"}</span> : `${value}${suffix ?? ""}`}
       </span>
     </div>
   );

@@ -61,18 +61,31 @@ async function goToSection(name: RegExp) {
   await user.click(await screen.findByRole("button", { name }));
 }
 
+/** Fields inside the one open register block are scoped to that block; form
+ * sections fall back to the page. This also keeps a filter label from being
+ * mistaken for a field label. */
+function fieldScope(): HTMLElement {
+  const save = screen.queryAllByRole("button", { name: "Save" }).at(-1);
+  return save ? (save.closest("article") as HTMLElement) : document.body;
+}
+
+async function saveOpenRecord() {
+  const save = (await screen.findAllByRole("button", { name: "Save" })).at(-1) as HTMLElement;
+  await user.click(save);
+}
+
 /**
  * Field lookups are prefix regexes: a required field's label renders with a
  * trailing "*" marker, so an exact string match would never resolve.
  */
 async function setNumber(label: RegExp, value: number) {
-  const field = screen.getByLabelText(label);
+  const field = within(fieldScope()).getByLabelText(label);
   await user.clear(field);
   await user.type(field, String(value));
 }
 
 async function setText(label: RegExp, value: string) {
-  const field = screen.getByLabelText(label);
+  const field = within(fieldScope()).getByLabelText(label);
   await user.clear(field);
   await user.type(field, value);
 }
@@ -204,11 +217,12 @@ describe("HR Data Submission", () => {
     await user.click(await screen.findByRole("button", { name: /Add vacancy/ }));
     await setText(/^Vacancy ID/, "VAC-OPEN-01");
     await setText(/^Position/, "Finance Manager");
-    await user.selectOptions(screen.getByLabelText(/^Department/), "Finance");
+    await user.selectOptions(within(fieldScope()).getByLabelText(/^Department/), "Finance");
     await setText(/^Hiring manager/, "A. Manager");
-    await user.selectOptions(screen.getByLabelText(/^Vacancy status/), "Open");
+    await user.selectOptions(within(fieldScope()).getByLabelText(/^Vacancy status/), "Open");
     await setText(/^Date opened/, "2026-06-01");
     await setText(/^Required start date/, "2026-09-01");
+    await saveOpenRecord();
 
     await goToReview();
     await user.click(screen.getByRole("button", { name: /^Submit HR Data$/ }));

@@ -1,16 +1,16 @@
 import type { Kpi } from "../../../types";
 import {
   DEPARTMENT_OPTIONS,
-  HrEmptyRow,
   HrFieldset,
   HrNumberField,
-  HrRecordList,
-  HrRemoveButton,
   HrSelectField,
   HrSubheading,
   HrTextArea,
   HrTextField,
 } from "./HrFields";
+import { EditableRegister } from "../EditableRegister";
+import { ReadOnlyField, type SummaryColumn } from "../RecordBlock";
+import { formatTimestamp } from "../../../data/format";
 import { EXIT_REASONS, type EmploymentType, type ExitRecord, type HrTurnoverData, type NewHire } from "../../../types/hr";
 import { calculateTurnoverRate, HR_KPI_IDS, summariseExits } from "../../../data/hrEngine";
 import { HrNotApplicableToggle, HrWarningPreview } from "./HrSectionChrome";
@@ -22,6 +22,8 @@ const EMPLOYMENT_TYPES: readonly EmploymentType[] = ["Permanent", "Contract", "P
  *
  * Movements are captured per employee, by employee code (Section 26), and the
  * turnover rate is derived - HR never types the percentage (Sections 10/11).
+ * Both movement lists use the shared block register: Save commits a record,
+ * Cancel discards it, Remove asks first, and one block is open at a time.
  */
 export function HrTurnoverSection({
   data,
@@ -36,29 +38,23 @@ export function HrTurnoverSection({
   const rate = calculateTurnoverRate(data, null);
   const summary = summariseExits(data);
 
-  const addHire = () =>
-    onChange({
-      ...data,
-      newHires: [
-        ...data.newHires,
-        { employeeCode: "", department: "Human Resources", position: "", startDate: "", employmentType: "Permanent" },
-      ],
-    });
-  const addExit = () =>
-    onChange({
-      ...data,
-      exits: [
-        ...data.exits,
-        {
-          employeeCode: "",
-          department: "Human Resources",
-          position: "",
-          exitDate: "",
-          reason: "Resignation",
-          exitInterviewCompleted: false,
-        },
-      ],
-    });
+  const hireColumns: SummaryColumn<NewHire>[] = [
+    { key: "employeeCode", label: "Employee code", render: (row) => row.employeeCode || "New employee" },
+    { key: "position", label: "Position", render: (row) => row.position || "-" },
+    { key: "department", label: "Department", render: (row) => row.department },
+    { key: "startDate", label: "Start date", render: (row) => row.startDate || "-" },
+    { key: "employmentType", label: "Type", render: (row) => row.employmentType },
+    { key: "createdAt", label: "Created", render: (row) => formatTimestamp(row.createdAt) },
+  ];
+
+  const exitColumns: SummaryColumn<ExitRecord>[] = [
+    { key: "employeeCode", label: "Employee code", render: (row) => row.employeeCode || "New exit" },
+    { key: "position", label: "Position", render: (row) => row.position || "-" },
+    { key: "department", label: "Department", render: (row) => row.department },
+    { key: "exitDate", label: "Exit date", render: (row) => row.exitDate || "-" },
+    { key: "reason", label: "Reason", render: (row) => row.reason },
+    { key: "createdAt", label: "Created", render: (row) => formatTimestamp(row.createdAt) },
+  ];
 
   if (data.notApplicable) {
     return (
@@ -91,43 +87,130 @@ export function HrTurnoverSection({
         />
       </HrFieldset>
 
-      <HrRecordList title="New employees" addLabel="Add new employee" onAdd={addHire}>
-        
-        {data.newHires.length === 0 ? (
-          <HrEmptyRow text="No new employees recorded this period." />
-        ) : (
-          <div className="flex flex-col gap-3">
-            {data.newHires.map((hire, i) => (
-              <NewHireRow
-                key={i}
-                hire={hire}
-                onChange={(next) =>
-                  onChange({ ...data, newHires: data.newHires.map((h, j) => (j === i ? next : h)) })
-                }
-                onRemove={() => onChange({ ...data, newHires: data.newHires.filter((_, j) => j !== i) })}
-              />
-            ))}
+      <EditableRegister<NewHire>
+        title="New employees"
+        description="One block per employee who joined during the period."
+        addLabel="Add new employee"
+        rows={data.newHires}
+        onChange={(newHires) => onChange({ ...data, newHires })}
+        blank={() => ({
+          id: newId("hire"),
+          createdAt: new Date().toISOString(),
+          employeeCode: "",
+          department: "Human Resources",
+          position: "",
+          startDate: "",
+          employmentType: "Permanent",
+        })}
+        columns={hireColumns}
+        nameFor={(row) => `new employee "${row.employeeCode || "untitled"}"`}
+        validate={(draft, others) => {
+          const issues: string[] = [];
+          if (!draft.employeeCode.trim()) issues.push("Employee code is required.");
+          if (!draft.startDate) issues.push("Start date is required.");
+          if (others.some((r) => r.employeeCode.trim().toLowerCase() === draft.employeeCode.trim().toLowerCase())) {
+            issues.push(`Duplicate employee code "${draft.employeeCode}".`);
+          }
+          return issues;
+        }}
+        searchKeys={["employeeCode", "position", "department"]}
+        searchLabel="Search new employees"
+        ownerKey="department"
+        owners={DEPARTMENT_OPTIONS}
+        dateKey="startDate"
+        extraFields={[
+          { key: "department", label: "Department", options: DEPARTMENT_OPTIONS },
+          { key: "employmentType", label: "Employment type", options: EMPLOYMENT_TYPES },
+        ]}
+        editFields={(source, patch) => (
+          <div className="sm:col-span-3 flex flex-col gap-2">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">New employee</p>
+            <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+              <HrTextField label="Employee code" value={source.employeeCode} onChange={(v) => patch({ employeeCode: v })} required />
+              <HrSelectField label="Department" value={source.department} options={DEPARTMENT_OPTIONS} onChange={(v) => patch({ department: v })} />
+              <HrTextField label="Position" value={source.position} onChange={(v) => patch({ position: v })} />
+              <HrTextField label="Start date" type="date" value={source.startDate} onChange={(v) => patch({ startDate: v })} required />
+              <HrSelectField label="Employment type" value={source.employmentType} options={EMPLOYMENT_TYPES} onChange={(v) => patch({ employmentType: v })} />
+            </div>
           </div>
         )}
-      </HrRecordList>
+        readOnly={(source) => (
+          <>
+            <ReadOnlyField label="Position" value={source.position || "-"} />
+            <ReadOnlyField label="Department" value={source.department} />
+            <ReadOnlyField label="Start date" value={source.startDate || "-"} />
+            <ReadOnlyField label="Employment type" value={source.employmentType} />
+          </>
+        )}
+      />
 
-      <HrRecordList title="Employee exits" addLabel="Add exit" onAdd={addExit}>
-        
-        {data.exits.length === 0 ? (
-          <HrEmptyRow text="No exits recorded this period." />
-        ) : (
-          <div className="flex flex-col gap-3">
-            {data.exits.map((exit, i) => (
-              <ExitRow
-                key={i}
-                exit={exit}
-                onChange={(next) => onChange({ ...data, exits: data.exits.map((e, j) => (j === i ? next : e)) })}
-                onRemove={() => onChange({ ...data, exits: data.exits.filter((_, j) => j !== i) })}
-              />
-            ))}
+      <EditableRegister<ExitRecord>
+        title="Employee exits"
+        description="One block per employee who left. Interview completion is recorded with the exit."
+        addLabel="Add exit"
+        rows={data.exits}
+        onChange={(exits) => onChange({ ...data, exits })}
+        blank={() => ({
+          id: newId("exit"),
+          createdAt: new Date().toISOString(),
+          employeeCode: "",
+          department: "Human Resources",
+          position: "",
+          exitDate: "",
+          reason: "Resignation",
+          exitInterviewCompleted: false,
+        })}
+        columns={exitColumns}
+        nameFor={(row) => `exit for "${row.employeeCode || "untitled"}"`}
+        validate={(draft, others) => {
+          const issues: string[] = [];
+          if (!draft.employeeCode.trim()) issues.push("Employee code is required.");
+          if (!draft.exitDate) issues.push("Exit date is required.");
+          if (others.some((r) => r.employeeCode.trim().toLowerCase() === draft.employeeCode.trim().toLowerCase())) {
+            issues.push(`Duplicate employee code "${draft.employeeCode}".`);
+          }
+          return issues;
+        }}
+        searchKeys={["employeeCode", "position", "reason"]}
+        searchLabel="Search exits"
+        ownerKey="department"
+        owners={DEPARTMENT_OPTIONS}
+        dateKey="exitDate"
+        extraFields={[
+          { key: "department", label: "Department", options: DEPARTMENT_OPTIONS },
+          { key: "reason", label: "Reason", options: EXIT_REASONS },
+        ]}
+        editFields={(source, patch) => (
+          <div className="sm:col-span-3 flex flex-col gap-2">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">Exit record</p>
+            <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+              <HrTextField label="Employee code" value={source.employeeCode} onChange={(v) => patch({ employeeCode: v })} required />
+              <HrSelectField label="Department" value={source.department} options={DEPARTMENT_OPTIONS} onChange={(v) => patch({ department: v })} />
+              <HrTextField label="Position" value={source.position} onChange={(v) => patch({ position: v })} />
+              <HrTextField label="Exit date" type="date" value={source.exitDate} onChange={(v) => patch({ exitDate: v })} required />
+              <HrSelectField label="Exit reason" value={source.reason} options={EXIT_REASONS} onChange={(v) => patch({ reason: v })} />
+              <label className="flex items-center gap-2 pb-2">
+                <input
+                  type="checkbox"
+                  checked={source.exitInterviewCompleted}
+                  onChange={(e) => patch({ exitInterviewCompleted: e.target.checked })}
+                  className="h-4 w-4 rounded border-ink/20 accent-ink"
+                />
+                <span className="text-xs text-ink-soft/60">Exit interview done</span>
+              </label>
+            </div>
           </div>
         )}
-      </HrRecordList>
+        readOnly={(source) => (
+          <>
+            <ReadOnlyField label="Position" value={source.position || "-"} />
+            <ReadOnlyField label="Department" value={source.department} />
+            <ReadOnlyField label="Exit date" value={source.exitDate || "-"} />
+            <ReadOnlyField label="Exit reason" value={source.reason} />
+            <ReadOnlyField label="Exit interview" value={source.exitInterviewCompleted ? "Completed" : "Not completed"} />
+          </>
+        )}
+      />
 
       <HrFieldset title="Calculated movement" description="Derived by the engine from the records above.">
         <HrSubheading>Movement summary</HrSubheading>
@@ -137,18 +220,14 @@ export function HrTurnoverSection({
         <ReadOnlyStat label="Net change" value={summary.netChange} />
         <ReadOnlyStat label="Voluntary exits" value={summary.voluntary} />
         <ReadOnlyStat label="Involuntary exits" value={summary.involuntary} />
-        <ReadOnlyStat
-          label="Exit interviews completed"
-          value={summary.exitInterviewsCompleted}
-          suffix={`/ ${summary.total}`}
-          fallback="No exits"
-        />
+        <ReadOnlyStat label="Exit interviews completed" value={summary.exitInterviewsCompleted} suffix={`/ ${summary.total}`} fallback="No exits" />
       </HrFieldset>
 
       <HrFieldset title="Turnover commentary">
         <div className="col-span-full">
           <HrTextArea
             label="Turnover Commentary"
+            rows={3}
             value={data.commentary}
             onChange={(v) => onChange({ ...data, commentary: v })}
             placeholder="Explain the drivers behind any exits, and the net effect on capacity."
@@ -169,98 +248,11 @@ export function HrTurnoverSection({
   );
 }
 
-function NewHireRow({
-  hire,
-  onChange,
-  onRemove,
-}: {
-  hire: NewHire;
-  onChange: (next: NewHire) => void;
-  onRemove: () => void;
-}) {
-  return (
-    <div className="flex flex-col gap-3 rounded-xl bg-ink/[0.03] p-3 sm:flex-row sm:items-end">
-      <HrTextField
-        label="Employee code"
-        value={hire.employeeCode}
-        onChange={(v) => onChange({ ...hire, employeeCode: v })}
-        required
-      />
-      <HrSelectField
-        label="Department"
-        value={hire.department}
-        options={DEPARTMENT_OPTIONS}
-        onChange={(v) => onChange({ ...hire, department: v })}
-      />
-      <HrTextField label="Position" value={hire.position} onChange={(v) => onChange({ ...hire, position: v })} />
-      <HrTextField label="Start date" type="date" value={hire.startDate} onChange={(v) => onChange({ ...hire, startDate: v })} required />
-      <HrSelectField
-        label="Employment type"
-        value={hire.employmentType}
-        options={EMPLOYMENT_TYPES}
-        onChange={(v) => onChange({ ...hire, employmentType: v })}
-      />
-      <HrRemoveButton onClick={onRemove} label="Remove new employee" />
-    </div>
-  );
+function newId(prefix: string) {
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-function ExitRow({
-  exit,
-  onChange,
-  onRemove,
-}: {
-  exit: ExitRecord;
-  onChange: (next: ExitRecord) => void;
-  onRemove: () => void;
-}) {
-  return (
-    <div className="flex flex-col gap-3 rounded-xl bg-ink/[0.03] p-3 sm:flex-row sm:items-end">
-      <HrTextField
-        label="Employee code"
-        value={exit.employeeCode}
-        onChange={(v) => onChange({ ...exit, employeeCode: v })}
-        required
-      />
-      <HrSelectField
-        label="Department"
-        value={exit.department}
-        options={DEPARTMENT_OPTIONS}
-        onChange={(v) => onChange({ ...exit, department: v })}
-      />
-      <HrTextField label="Position" value={exit.position} onChange={(v) => onChange({ ...exit, position: v })} />
-      <HrTextField label="Exit date" type="date" value={exit.exitDate} onChange={(v) => onChange({ ...exit, exitDate: v })} required />
-      <HrSelectField
-        label="Exit reason"
-        value={exit.reason}
-        options={EXIT_REASONS}
-        onChange={(v) => onChange({ ...exit, reason: v })}
-      />
-      <label className="flex items-center gap-2 pb-2">
-        <input
-          type="checkbox"
-          checked={exit.exitInterviewCompleted}
-          onChange={(e) => onChange({ ...exit, exitInterviewCompleted: e.target.checked })}
-          className="h-4 w-4 rounded border-ink/20 accent-ink"
-        />
-        <span className="text-xs text-ink-soft/60">Exit interview done</span>
-      </label>
-      <HrRemoveButton onClick={onRemove} label="Remove exit" />
-    </div>
-  );
-}
-
-function ReadOnlyStat({
-  label,
-  value,
-  suffix,
-  fallback,
-}: {
-  label: string;
-  value: number | null;
-  suffix?: string;
-  fallback?: string;
-}) {
+function ReadOnlyStat({ label, value, suffix, fallback }: { label: string; value: number | null; suffix?: string; fallback?: string }) {
   return (
     <div className="flex flex-col">
       <span className="text-xs font-medium text-ink-soft/60">{label}</span>

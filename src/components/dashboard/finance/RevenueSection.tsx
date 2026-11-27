@@ -7,7 +7,7 @@ import {
   FinTextArea,
   FinTextField,
 } from "./FinanceFields";
-import { EditableRegister } from "./EditableRegister";
+import { EditableRegister } from "../EditableRegister";
 import { ReadOnlyField, type SummaryColumn } from "../RecordBlock";
 import { formatTimestamp } from "../../../data/format";
 import {

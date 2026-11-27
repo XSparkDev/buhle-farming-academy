@@ -172,8 +172,9 @@ export type ExitReason = (typeof EXIT_REASONS)[number];
 
 export interface NewHire {
   /** Set when the row is first created, typed or imported. */
-  id?: string;
+  id: string;
   createdAt?: string;
+  updatedAt?: string;
   employeeCode: string;
   department: Department;
   position: string;
@@ -183,8 +184,9 @@ export interface NewHire {
 
 export interface ExitRecord {
   /** Set when the row is first created, typed or imported. */
-  id?: string;
+  id: string;
   createdAt?: string;
+  updatedAt?: string;
   employeeCode: string;
   department: Department;
   position: string;
@@ -211,6 +213,7 @@ export type TrainingStatus = "Planned" | "In Progress" | "Completed" | "Cancelle
 export interface TrainingProgramme {
   /** ISO timestamp set when the row is first created. */
   createdAt?: string;
+  updatedAt?: string;
   id: string;
   programme: string;
   provider: string;
@@ -226,6 +229,7 @@ export type SkillPriority = "Low" | "Medium" | "High" | "Critical";
 export interface SkillsGap {
   /** ISO timestamp set when the row is first created. */
   createdAt?: string;
+  updatedAt?: string;
   id: string;
   department: Department;
   role: string;
@@ -261,6 +265,7 @@ export type VacancyPriority = "Low" | "Medium" | "High" | "Critical";
 export interface Vacancy {
   /** ISO timestamp set when the row is first created. */
   createdAt?: string;
+  updatedAt?: string;
   id: string;
   vacancyId: string;
   position: string;

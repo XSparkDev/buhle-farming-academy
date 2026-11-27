@@ -1,15 +1,15 @@
 import type { Kpi } from "../../../types";
 import {
   DEPARTMENT_OPTIONS,
-  HrEmptyRow,
   HrFieldset,
   HrNumberField,
-  HrRecordList,
-  HrRemoveButton,
   HrSelectField,
   HrTextArea,
   HrTextField,
 } from "./HrFields";
+import { EditableRegister } from "../EditableRegister";
+import { ReadOnlyField, type SummaryColumn } from "../RecordBlock";
+import { formatTimestamp } from "../../../data/format";
 import type { EmploymentType, HrVacancyData, Vacancy, VacancyPriority, VacancyStatus } from "../../../types/hr";
 import { HR_KPI_IDS, summariseRecruitment } from "../../../data/hrEngine";
 import { HrNotApplicableToggle, HrWarningPreview } from "./HrSectionChrome";
@@ -18,9 +18,10 @@ const STATUSES: readonly VacancyStatus[] = ["Open", "Shortlisting", "Interviewin
 const PRIORITIES: readonly VacancyPriority[] = ["Low", "Medium", "High", "Critical"];
 const EMPLOYMENT_TYPES: readonly EmploymentType[] = ["Permanent", "Contract", "Part-time", "Intern", "Learner"];
 
-function blankVacancy(index: number): Vacancy {
+function blankVacancy(): Vacancy {
   return {
-    id: `vac-${Date.now()}-${index}`,
+    id: newId("vac"),
+    createdAt: new Date().toISOString(),
     vacancyId: "",
     position: "",
     department: "Human Resources",
@@ -53,7 +54,7 @@ function blankVacancy(index: number): Vacancy {
  * Section 6 - Vacancies / Recruitment. Each vacancy carries its own pipeline and
  * dates, so Time to Fill and Offer Acceptance are computed rather than typed
  * (Section 15). Cost per Hire stays blank when no cost was captured, rather than
- * defaulting to zero.
+ * defaulting to zero. The whole pipeline now lives inside one editable block.
  */
 export function HrVacancySection({
   data,
@@ -70,7 +71,14 @@ export function HrVacancySection({
   const openKpi = kpis.find((k) => k.id === HR_KPI_IDS.openVacancies);
   const summary = summariseRecruitment(data);
 
-  const addVacancy = () => onChange({ ...data, vacancies: [...data.vacancies, blankVacancy(data.vacancies.length)] });
+  const columns: SummaryColumn<Vacancy>[] = [
+    { key: "vacancyId", label: "Vacancy ID", render: (row) => row.vacancyId || "New vacancy" },
+    { key: "position", label: "Position", render: (row) => row.position || "-" },
+    { key: "department", label: "Department", render: (row) => row.department },
+    { key: "status", label: "Status", render: (row) => row.status },
+    { key: "priority", label: "Priority", render: (row) => row.priority },
+    { key: "createdAt", label: "Created", render: (row) => formatTimestamp(row.createdAt) },
+  ];
 
   if (data.notApplicable) {
     return (
@@ -91,53 +99,131 @@ export function HrVacancySection({
         what="Vacancy reporting"
       />
 
-      <HrRecordList
-        title="Vacancies &amp; recruitment pipeline"
+      <EditableRegister<Vacancy>
+        title="Vacancies & recruitment pipeline"
+        description="One block per vacancy. Dates and counts stay facts; the engine derives the recruitment KPIs."
         addLabel="Add vacancy"
-        onAdd={addVacancy}
-      >
-        
-        {data.vacancies.length === 0 ? (
-          <HrEmptyRow text="No vacancies recorded. Add one, or mark vacancies Not Applicable if none are open." />
-        ) : (
-          <div className="flex flex-col gap-4">
-            {data.vacancies.map((v, i) => (
-              <VacancyCard
-                key={v.id}
-                vacancy={v}
-                onChange={(next) =>
-                  onChange({ ...data, vacancies: data.vacancies.map((x, j) => (j === i ? next : x)) })
-                }
-                onRemove={() => onChange({ ...data, vacancies: data.vacancies.filter((_, j) => j !== i) })}
-                timeToFill={
-                  v.filledDate && v.dateOpened
-                    ? Math.round((new Date(v.filledDate).getTime() - new Date(v.dateOpened).getTime()) / 86400000)
-                    : null
-                }
-              />
-            ))}
-          </div>
+        rows={data.vacancies}
+        onChange={(vacancies) => onChange({ ...data, vacancies })}
+        blank={blankVacancy}
+        columns={columns}
+        nameFor={(row) => `vacancy "${row.vacancyId || row.position || "untitled"}"`}
+        validate={(draft, others) => {
+          const issues: string[] = [];
+          if (!draft.vacancyId.trim()) issues.push("Vacancy ID is required.");
+          if (!draft.position.trim()) issues.push("Position is required.");
+          if (!draft.hiringManager.trim()) issues.push("Hiring manager is required.");
+          if (!draft.dateOpened) issues.push("Date opened is required.");
+          if (others.some((v) => v.vacancyId.trim().toLowerCase() === draft.vacancyId.trim().toLowerCase())) {
+            issues.push(`Duplicate vacancy ID "${draft.vacancyId}".`);
+          }
+          if (draft.offersAccepted !== null && draft.offersMade !== null && draft.offersAccepted > draft.offersMade) {
+            issues.push("Offers accepted cannot be greater than offers made.");
+          }
+          return issues;
+        }}
+        searchKeys={["vacancyId", "position", "hiringManager", "reasonForVacancy", "location"]}
+        searchLabel="Search vacancies"
+        statusKey="status"
+        statuses={STATUSES}
+        ownerKey="hiringManager"
+        owners={[...new Set(data.vacancies.map((v) => v.hiringManager).filter(Boolean))]}
+        dateKey="dateOpened"
+        extraFields={[
+          { key: "department", label: "Department", options: DEPARTMENT_OPTIONS },
+          { key: "priority", label: "Priority", options: PRIORITIES },
+          { key: "employmentType", label: "Employment type", options: EMPLOYMENT_TYPES },
+        ]}
+        editFields={(source, patch) => (
+          <>
+            <HrFieldset title="Vacancy record">
+              <HrTextField label="Vacancy ID" value={source.vacancyId} onChange={(v) => patch({ vacancyId: v })} required />
+              <HrTextField label="Position" value={source.position} onChange={(v) => patch({ position: v })} required />
+              <HrSelectField label="Department" value={source.department} options={DEPARTMENT_OPTIONS} onChange={(v) => patch({ department: v })} required />
+              <HrTextField label="Location" value={source.location} onChange={(v) => patch({ location: v })} />
+              <HrTextField label="Hiring manager" value={source.hiringManager} onChange={(v) => patch({ hiringManager: v })} required />
+              <HrTextField label="Date opened" type="date" value={source.dateOpened} onChange={(v) => patch({ dateOpened: v })} required />
+              <HrTextField label="Required start date" type="date" value={source.requiredStartDate} onChange={(v) => patch({ requiredStartDate: v })} />
+              <HrSelectField label="Employment type" value={source.employmentType} options={EMPLOYMENT_TYPES} onChange={(v) => patch({ employmentType: v })} />
+              <HrSelectField label="Vacancy status" value={source.status} options={STATUSES} onChange={(v) => patch({ status: v })} required />
+              <HrSelectField label="Priority" value={source.priority} options={PRIORITIES} onChange={(v) => patch({ priority: v })} />
+              <div className="sm:col-span-2">
+                <HrTextField label="Reason for vacancy" value={source.reasonForVacancy} onChange={(v) => patch({ reasonForVacancy: v })} />
+              </div>
+              <HrNumberField label="Budgeted salary" value={source.budgetedSalary} onChange={(v) => patch({ budgetedSalary: v })} prefix="R" />
+            </HrFieldset>
+
+            <HrFieldset title="Recruitment pipeline">
+              <HrNumberField label="Applications received" value={source.applicationsReceived} onChange={(v) => patch({ applicationsReceived: v })} />
+              <HrNumberField label="Candidates shortlisted" value={source.candidatesShortlisted} onChange={(v) => patch({ candidatesShortlisted: v })} />
+              <HrNumberField label="Interviews conducted" value={source.interviewsConducted} onChange={(v) => patch({ interviewsConducted: v })} />
+              <HrNumberField label="Offers made" value={source.offersMade} onChange={(v) => patch({ offersMade: v })} />
+              <HrNumberField label="Offers accepted" value={source.offersAccepted} onChange={(v) => patch({ offersAccepted: v })} />
+              <HrNumberField label="Offers declined" value={source.offersDeclined} onChange={(v) => patch({ offersDeclined: v })} />
+            </HrFieldset>
+
+            <HrFieldset title="Recruitment dates">
+              <HrTextField label="Shortlisting date" type="date" value={source.shortlistingDate} onChange={(v) => patch({ shortlistingDate: v })} />
+              <HrTextField label="Interview date" type="date" value={source.interviewDate} onChange={(v) => patch({ interviewDate: v })} />
+              <HrTextField label="Offer date" type="date" value={source.offerDate} onChange={(v) => patch({ offerDate: v })} />
+              <HrTextField label="Acceptance date" type="date" value={source.acceptanceDate} onChange={(v) => patch({ acceptanceDate: v })} />
+              <HrTextField label="Filled date" type="date" value={source.filledDate} onChange={(v) => patch({ filledDate: v })} hint="Required for Time to Fill when the vacancy is filled or closed." />
+            </HrFieldset>
+
+            <HrFieldset title="Recruitment cost">
+              <HrNumberField label="Recruitment cost" value={source.recruitmentCost} onChange={(v) => patch({ recruitmentCost: v })} prefix="R" />
+              <HrNumberField label="Other hiring-related costs" value={source.hiringRelatedCosts} onChange={(v) => patch({ hiringRelatedCosts: v })} prefix="R" />
+              <p className="col-span-full text-[11px] text-ink-soft/40">
+                Cost per Hire = (recruitment cost + hiring-related costs) ÷ filled vacancies. If no costs are captured the
+                KPI reports &quot;Data not available&quot; rather than R0.
+              </p>
+            </HrFieldset>
+          </>
         )}
-      </HrRecordList>
+        readOnly={(source) => (
+          <>
+            <ReadOnlyField label="Department" value={source.department} />
+            <ReadOnlyField label="Location" value={source.location || "-"} />
+            <ReadOnlyField label="Hiring manager" value={source.hiringManager || "-"} />
+            <ReadOnlyField label="Date opened" value={source.dateOpened || "-"} />
+            <ReadOnlyField label="Required start date" value={source.requiredStartDate || "-"} />
+            <ReadOnlyField label="Employment type" value={source.employmentType} />
+            <ReadOnlyField label="Priority" value={source.priority} />
+            <ReadOnlyField label="Reason for vacancy" value={source.reasonForVacancy || "-"} />
+            <ReadOnlyField label="Budgeted salary" value={source.budgetedSalary === null ? "-" : `R${source.budgetedSalary}`} />
+            <ReadOnlyField label="Applications received" value={source.applicationsReceived ?? "-"} />
+            <ReadOnlyField label="Candidates shortlisted" value={source.candidatesShortlisted ?? "-"} />
+            <ReadOnlyField label="Interviews conducted" value={source.interviewsConducted ?? "-"} />
+            <ReadOnlyField label="Offers made" value={source.offersMade ?? "-"} />
+            <ReadOnlyField label="Offers accepted" value={source.offersAccepted ?? "-"} />
+            <ReadOnlyField label="Offers declined" value={source.offersDeclined ?? "-"} />
+            <ReadOnlyField label="Filled date" value={source.filledDate || "-"} />
+            <ReadOnlyField label="Recruitment cost" value={source.recruitmentCost === null ? "-" : `R${source.recruitmentCost}`} />
+            <ReadOnlyField label="Other hiring-related costs" value={source.hiringRelatedCosts === null ? "-" : `R${source.hiringRelatedCosts}`} />
+          </>
+        )}
+        derived={(source) => {
+          const days = source.filledDate && source.dateOpened
+            ? Math.round((new Date(source.filledDate).getTime() - new Date(source.dateOpened).getTime()) / 86400000)
+            : null;
+          return (
+            <div className="sm:col-span-3 rounded-xl bg-ink/[0.03] px-3 py-2 text-[11px] text-ink-soft/60">
+              {days === null
+                ? "Time to Fill needs both a date opened and a filled date."
+                : `Time to fill: ${days} days. Cost per Hire = (recruitment cost + hiring-related costs) ÷ filled vacancies; no cost means "Data not available", never R0.`}
+            </div>
+          );
+        }}
+      />
 
       {summary && (
         <HrFieldset title="Calculated recruitment" description="Derived by the engine from the vacancies above.">
           <ReadOnlyStat label="Open vacancies" value={summary.openVacancies} />
           <ReadOnlyStat label="Filled this period" value={summary.filledVacancies} />
-          <ReadOnlyStat
-            label="Time to Fill"
-            value={summary.timeToFillDays}
-            suffix=" days"
-            fallback="No vacancies filled in period"
-          />
+          <ReadOnlyStat label="Time to Fill" value={summary.timeToFillDays} suffix=" days" fallback="No vacancies filled in period" />
           <ReadOnlyStat label="Cost per Hire" value={summary.costPerHire} prefix="R" fallback="Data not available" />
           <ReadOnlyStat label="Offers made" value={summary.offersMade} />
-          <ReadOnlyStat
-            label="Offer acceptance rate"
-            value={summary.offerAcceptancePct}
-            suffix="%"
-            fallback="No offers made"
-          />
+          <ReadOnlyStat label="Offer acceptance rate" value={summary.offerAcceptancePct} suffix="%" fallback="No offers made" />
           <ReadOnlyStat label="Critical vacancies open" value={summary.criticalOpen} />
         </HrFieldset>
       )}
@@ -148,10 +234,7 @@ export function HrVacancySection({
           <ul className="mt-2 flex flex-col gap-1">
             {summary.pastRequiredStart.map((v) => (
               <li key={v.vacancyId} className="text-xs text-ink-soft/70">
-                <span className="font-medium text-ink">
-                  {v.vacancyId} {v.position}
-                </span>{" "}
-                · was required to start{" "}
+                <span className="font-medium text-ink">{v.vacancyId} {v.position}</span> · was required to start{" "}
                 {new Date(v.requiredStartDate).toLocaleDateString("en-ZA")} and is still open
               </li>
             ))}
@@ -165,10 +248,7 @@ export function HrVacancySection({
           <ul className="mt-2 flex flex-col gap-1">
             {summary.repeatedRejections.map((v) => (
               <li key={v.vacancyId} className="text-xs text-rose-800">
-                <span className="font-medium">
-                  {v.vacancyId} {v.position}
-                </span>{" "}
-                · {v.declined} offers declined
+                <span className="font-medium">{v.vacancyId} {v.position}</span> · {v.declined} offers declined
               </li>
             ))}
           </ul>
@@ -179,6 +259,7 @@ export function HrVacancySection({
         <div className="col-span-full">
           <HrTextArea
             label="Vacancy Commentary"
+            rows={3}
             value={data.commentary}
             onChange={(v) => onChange({ ...data, commentary: v })}
             placeholder="Note hard-to-fill roles, budget constraints, or offer declines."
@@ -188,21 +269,9 @@ export function HrVacancySection({
 
       <HrWarningPreview
         items={[
-          {
-            kpi: timeToFillKpi,
-            value: summary?.timeToFillDays ?? null,
-            emptyNote: "Time to Fill needs at least one vacancy with a filled date.",
-          },
-          {
-            kpi: costKpi,
-            value: summary?.costPerHire ?? null,
-            emptyNote: "Cost per Hire: no recruitment costs captured this period.",
-          },
-          {
-            kpi: offerKpi,
-            value: summary?.offerAcceptancePct ?? null,
-            emptyNote: "Offer acceptance needs at least one offer made.",
-          },
+          { kpi: timeToFillKpi, value: summary?.timeToFillDays ?? null, emptyNote: "Time to Fill needs at least one vacancy with a filled date." },
+          { kpi: costKpi, value: summary?.costPerHire ?? null, emptyNote: "Cost per Hire: no recruitment costs captured this period." },
+          { kpi: offerKpi, value: summary?.offerAcceptancePct ?? null, emptyNote: "Offer acceptance needs at least one offer made." },
           { kpi: openKpi, value: summary?.openVacancies ?? null, emptyNote: "Add at least one vacancy." },
         ]}
       />
@@ -210,204 +279,11 @@ export function HrVacancySection({
   );
 }
 
-function VacancyCard({
-  vacancy,
-  onChange,
-  onRemove,
-  timeToFill,
-}: {
-  vacancy: Vacancy;
-  onChange: (next: Vacancy) => void;
-  onRemove: () => void;
-  timeToFill: number | null;
-}) {
-  return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-ink/10 bg-white p-4">
-      <div className="flex items-start justify-between gap-2">
-        <span className="text-xs font-semibold uppercase tracking-wide text-ink-soft/50">
-          {vacancy.vacancyId || "New vacancy"}
-        </span>
-        <div className="flex items-center gap-2">
-          {timeToFill !== null && (
-            <span className="rounded-full bg-ink/[0.06] px-2 py-0.5 text-[11px] font-semibold text-ink-soft/70">
-              Time to fill: {timeToFill} days
-            </span>
-          )}
-          <HrRemoveButton onClick={onRemove} label="Remove vacancy" />
-        </div>
-      </div>
-
-      <HrFieldset title="Vacancy record">
-        <HrTextField
-          label="Vacancy ID"
-          value={vacancy.vacancyId}
-          onChange={(v) => onChange({ ...vacancy, vacancyId: v })}
-          required
-        />
-        <HrTextField
-          label="Position"
-          value={vacancy.position}
-          onChange={(v) => onChange({ ...vacancy, position: v })}
-          required
-        />
-        <HrSelectField
-          label="Department"
-          value={vacancy.department}
-          options={DEPARTMENT_OPTIONS}
-          onChange={(v) => onChange({ ...vacancy, department: v })}
-          required
-        />
-        <HrTextField label="Location" value={vacancy.location} onChange={(v) => onChange({ ...vacancy, location: v })} />
-        <HrTextField
-          label="Hiring manager"
-          value={vacancy.hiringManager}
-          onChange={(v) => onChange({ ...vacancy, hiringManager: v })}
-          required
-        />
-        <HrTextField
-          label="Date opened"
-          type="date"
-          value={vacancy.dateOpened}
-          onChange={(v) => onChange({ ...vacancy, dateOpened: v })}
-          required
-        />
-        <HrTextField
-          label="Required start date"
-          type="date"
-          value={vacancy.requiredStartDate}
-          onChange={(v) => onChange({ ...vacancy, requiredStartDate: v })}
-        />
-        <HrSelectField
-          label="Employment type"
-          value={vacancy.employmentType}
-          options={EMPLOYMENT_TYPES}
-          onChange={(v) => onChange({ ...vacancy, employmentType: v })}
-        />
-        <HrSelectField
-          label="Vacancy status"
-          value={vacancy.status}
-          options={STATUSES}
-          onChange={(v) => onChange({ ...vacancy, status: v })}
-          required
-        />
-        <HrSelectField
-          label="Priority"
-          value={vacancy.priority}
-          options={PRIORITIES}
-          onChange={(v) => onChange({ ...vacancy, priority: v })}
-        />
-        <div className="sm:col-span-2">
-          <HrTextField
-            label="Reason for vacancy"
-            value={vacancy.reasonForVacancy}
-            onChange={(v) => onChange({ ...vacancy, reasonForVacancy: v })}
-          />
-        </div>
-        <HrNumberField
-          label="Budgeted salary"
-          value={vacancy.budgetedSalary}
-          onChange={(v) => onChange({ ...vacancy, budgetedSalary: v })}
-          prefix="R"
-        />
-      </HrFieldset>
-
-      <HrFieldset title="Recruitment pipeline">
-        <HrNumberField
-          label="Applications received"
-          value={vacancy.applicationsReceived}
-          onChange={(v) => onChange({ ...vacancy, applicationsReceived: v })}
-        />
-        <HrNumberField
-          label="Candidates shortlisted"
-          value={vacancy.candidatesShortlisted}
-          onChange={(v) => onChange({ ...vacancy, candidatesShortlisted: v })}
-        />
-        <HrNumberField
-          label="Interviews conducted"
-          value={vacancy.interviewsConducted}
-          onChange={(v) => onChange({ ...vacancy, interviewsConducted: v })}
-        />
-        <HrNumberField
-          label="Offers made"
-          value={vacancy.offersMade}
-          onChange={(v) => onChange({ ...vacancy, offersMade: v })}
-        />
-        <HrNumberField
-          label="Offers accepted"
-          value={vacancy.offersAccepted}
-          onChange={(v) => onChange({ ...vacancy, offersAccepted: v })}
-        />
-        <HrNumberField
-          label="Offers declined"
-          value={vacancy.offersDeclined}
-          onChange={(v) => onChange({ ...vacancy, offersDeclined: v })}
-        />
-      </HrFieldset>
-
-      <HrFieldset title="Recruitment dates">
-        <HrTextField
-          label="Shortlisting date"
-          type="date"
-          value={vacancy.shortlistingDate}
-          onChange={(v) => onChange({ ...vacancy, shortlistingDate: v })}
-        />
-        <HrTextField
-          label="Interview date"
-          type="date"
-          value={vacancy.interviewDate}
-          onChange={(v) => onChange({ ...vacancy, interviewDate: v })}
-        />
-        <HrTextField label="Offer date" type="date" value={vacancy.offerDate} onChange={(v) => onChange({ ...vacancy, offerDate: v })} />
-        <HrTextField
-          label="Acceptance date"
-          type="date"
-          value={vacancy.acceptanceDate}
-          onChange={(v) => onChange({ ...vacancy, acceptanceDate: v })}
-        />
-        <HrTextField
-          label="Filled date"
-          type="date"
-          value={vacancy.filledDate}
-          onChange={(v) => onChange({ ...vacancy, filledDate: v })}
-          hint="Required for Time to Fill when the vacancy is filled or closed."
-        />
-      </HrFieldset>
-
-      <HrFieldset title="Recruitment cost">
-        <HrNumberField
-          label="Recruitment cost"
-          value={vacancy.recruitmentCost}
-          onChange={(v) => onChange({ ...vacancy, recruitmentCost: v })}
-          prefix="R"
-        />
-        <HrNumberField
-          label="Other hiring-related costs"
-          value={vacancy.hiringRelatedCosts}
-          onChange={(v) => onChange({ ...vacancy, hiringRelatedCosts: v })}
-          prefix="R"
-        />
-        <p className="col-span-full text-[11px] text-ink-soft/40">
-          Cost per Hire = (recruitment cost + hiring-related costs) ÷ filled vacancies. If no costs are captured the
-          KPI reports &quot;Data not available&quot; rather than R0.
-        </p>
-      </HrFieldset>
-    </div>
-  );
+function newId(prefix: string) {
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-function ReadOnlyStat({
-  label,
-  value,
-  suffix,
-  prefix,
-  fallback,
-}: {
-  label: string;
-  value: number | null;
-  suffix?: string;
-  prefix?: string;
-  fallback?: string;
-}) {
+function ReadOnlyStat({ label, value, suffix, prefix, fallback }: { label: string; value: number | null; suffix?: string; prefix?: string; fallback?: string }) {
   return (
     <div className="flex flex-col">
       <span className="text-xs font-medium text-ink-soft/60">{label}</span>

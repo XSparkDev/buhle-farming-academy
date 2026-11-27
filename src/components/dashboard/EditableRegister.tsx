@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from "react";
-import { ConfirmRemoveButton } from "../ConfirmDialog";
-import { RecordBlock, type SummaryColumn } from "../RecordBlock";
-import { RegisterFilterBar } from "../RegisterFilterBar";
-import { RegisterGuardNote, useRegisterEditor, type RecordEditState } from "../useRegisterEditor";
-import { useRegisterFilter } from "../useRegisterFilter";
+import { ConfirmRemoveButton } from "./ConfirmDialog";
+import { RecordBlock, type SummaryColumn } from "./RecordBlock";
+import { RegisterFilterBar } from "./RegisterFilterBar";
+import { RegisterGuardNote, useRegisterEditor, type RecordEditState } from "./useRegisterEditor";
+import { useRegisterFilter } from "./useRegisterFilter";
 
 /**
  * The shared block register used by every repeating Finance list.

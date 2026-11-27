@@ -1,4 +1,3 @@
-import { ConfirmRemoveButton } from "../ConfirmDialog";
 import type { ReactNode } from "react";
 import type { Department } from "../../../types";
 import { SelectChevron } from "../../common/SelectChevron";
@@ -232,49 +231,3 @@ export const DEPARTMENT_OPTIONS: Department[] = [
   "Alumni",
   "Business Development",
 ];
-
-/** Repeating-record table shell shared by the movement/training/vacancy lists. */
-export function HrRecordList({
-  title,
-  addLabel,
-  onAdd,
-  children,
-}: {
-  title: string;
-  addLabel: string;
-  onAdd: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <div className="rounded-2xl border border-ink/10 bg-white/50 p-4">
-      <div className="mb-3 flex items-center justify-between">
-        <span className="text-xs font-semibold uppercase tracking-wide text-ink-soft/50">{title}</span>
-        <button
-          type="button"
-          onClick={onAdd}
-          className="rounded-full border border-ink/15 px-3 py-1 text-xs font-semibold text-ink hover:bg-ink/5"
-        >
-          + {addLabel}
-        </button>
-      </div>
-      {children}
-    </div>
-  );
-}
-
-export function HrEmptyRow({ text }: { text: string }) {
-  return <p className="rounded-xl bg-ink/[0.03] px-3 py-3 text-xs text-ink-soft/40">{text}</p>;
-}
-
-export function HrRemoveButton({ onClick, label }: { onClick: () => void; label: string }) {
-  return (
-    <ConfirmRemoveButton
-      label={label}
-      ariaLabel={label}
-      onConfirm={onClick}
-      className="h-8 w-8 shrink-0 rounded-full text-xs text-ink-soft/40 hover:bg-rose-50 hover:text-rose-600"
-    >
-      ✕
-    </ConfirmRemoveButton>
-  );
-}

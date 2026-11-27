@@ -1,11 +1,30 @@
-import { useState } from "react";
-import { DEMO_KPIS, DEMO_USERS } from "../data/demoData";
+import { useEffect, useState } from "react";
+import { getKpiThresholds, saveKpiThreshold, type KpiThreshold } from "../data/storage";
+import { useLiveKpis } from "../data/useLiveKpis";
+import { supabase } from "../lib/supabase";
+import type { Database } from "../lib/database.types";
+import type { Kpi } from "../types";
+
+type Profile = Database["public"]["Tables"]["profiles"]["Row"];
+const ROLES = ["board", "executive", "department_manager", "finance", "operations", "farm", "hr", "marketing", "alumni", "admin"];
 
 export function Administration() {
-  const [kpis, setKpis] = useState(DEMO_KPIS);
+  const kpis = useLiveKpis();
+  const [profiles, setProfiles] = useState<Profile[]>([]);
+  const [profileError, setProfileError] = useState<string | null>(null);
 
-  function updateThreshold(id: string, field: "greenThreshold" | "amberThreshold" | "target", value: number) {
-    setKpis((prev) => prev.map((k) => (k.id === id ? { ...k, [field]: value } : k)));
+  useEffect(() => {
+    supabase.from("profiles").select("*").order("name").then(({ data, error }) => {
+      if (error) setProfileError(error.message);
+      else setProfiles(data ?? []);
+    });
+  }, []);
+
+  async function changeRole(id: string, role: string) {
+    setProfileError(null);
+    const { data, error } = await supabase.from("profiles").update({ role }).eq("id", id).select().single();
+    if (error) setProfileError(error.message);
+    else setProfiles((prev) => prev.map((p) => (p.id === id ? data : p)));
   }
 
   return (
@@ -19,7 +38,11 @@ export function Administration() {
       </div>
 
       <section>
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-ink-soft/50">KPI Thresholds</h2>
+        <h2 className="mb-1 text-sm font-semibold uppercase tracking-wide text-ink-soft/50">KPI Thresholds</h2>
+        <p className="mb-3 text-xs text-ink-soft/50">
+          Saved changes apply to every user immediately after their next page load. For KPIs where lower is better,
+          “Green” and “Amber” are upper limits.
+        </p>
         <div className="card-surface overflow-x-auto rounded-3xl border border-ink/10 shadow-sm">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-ink/10 bg-ink/[0.03] text-xs uppercase text-ink-soft/40">
@@ -30,39 +53,12 @@ export function Administration() {
                 <th className="px-4 py-2.5 font-medium">Target</th>
                 <th className="px-4 py-2.5 font-medium">Green ≥</th>
                 <th className="px-4 py-2.5 font-medium">Amber ≥</th>
+                <th className="px-4 py-2.5 font-medium"><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
             <tbody>
               {kpis.map((k) => (
-                <tr key={k.id} className="border-b border-ink/5 last:border-0">
-                  <td className="px-4 py-2 font-medium text-ink">{k.name}</td>
-                  <td className="px-4 py-2 text-ink-soft/70">{k.owner}</td>
-                  <td className="px-4 py-2 capitalize text-ink-soft/70">{k.measurementFrequency}</td>
-                  <td className="px-4 py-2">
-                    <input
-                      type="number"
-                      className="w-28 rounded-full border border-ink/10 bg-white px-3 py-1"
-                      value={k.target}
-                      onChange={(e) => updateThreshold(k.id, "target", Number(e.target.value))}
-                    />
-                  </td>
-                  <td className="px-4 py-2">
-                    <input
-                      type="number"
-                      className="w-28 rounded-full border border-ink/10 bg-white px-3 py-1"
-                      value={k.greenThreshold}
-                      onChange={(e) => updateThreshold(k.id, "greenThreshold", Number(e.target.value))}
-                    />
-                  </td>
-                  <td className="px-4 py-2">
-                    <input
-                      type="number"
-                      className="w-28 rounded-full border border-ink/10 bg-white px-3 py-1"
-                      value={k.amberThreshold}
-                      onChange={(e) => updateThreshold(k.id, "amberThreshold", Number(e.target.value))}
-                    />
-                  </td>
-                </tr>
+                <ThresholdRow key={k.id} kpi={k} />
               ))}
             </tbody>
           </table>
@@ -71,6 +67,7 @@ export function Administration() {
 
       <section>
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-ink-soft/50">Users &amp; Roles</h2>
+        {profileError && <p role="alert" className="mb-2 text-xs text-rose-700">{profileError}</p>}
         <div className="card-surface overflow-hidden rounded-3xl border border-ink/10 shadow-sm">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-ink/10 bg-ink/[0.03] text-xs uppercase text-ink-soft/40">
@@ -82,11 +79,23 @@ export function Administration() {
               </tr>
             </thead>
             <tbody>
-              {DEMO_USERS.map((u) => (
+              {profiles.map((u) => (
                 <tr key={u.id} className="border-b border-ink/5 last:border-0">
                   <td className="px-4 py-2 text-ink">{u.name}</td>
                   <td className="px-4 py-2 text-ink-soft/50">{u.email}</td>
-                  <td className="px-4 py-2 capitalize text-ink-soft/70">{u.role.replace("_", " ")}</td>
+                  <td className="px-4 py-2">
+                    <select
+                      aria-label={`Role for ${u.email}`}
+                      className="rounded-full border border-ink/10 bg-white px-3 py-1 capitalize text-ink-soft/80"
+                      value={u.role ?? ""}
+                      onChange={(e) => changeRole(u.id, e.target.value)}
+                    >
+                      {!u.role && <option value="">No role</option>}
+                      {ROLES.map((r) => (
+                        <option key={r} value={r}>{r.replace("_", " ")}</option>
+                      ))}
+                    </select>
+                  </td>
                   <td className="px-4 py-2 text-ink-soft/70">{u.department ?? "—"}</td>
                 </tr>
               ))}
@@ -104,5 +113,80 @@ export function Administration() {
         </p>
       </section>
     </div>
+  );
+}
+
+const FIELDS: { key: keyof KpiThreshold; label: string }[] = [
+  { key: "target", label: "Target" },
+  { key: "greenThreshold", label: "Green threshold" },
+  { key: "amberThreshold", label: "Amber threshold" },
+];
+
+function ThresholdRow({ kpi }: { kpi: Kpi }) {
+  const current: KpiThreshold = { target: kpi.target, greenThreshold: kpi.greenThreshold, amberThreshold: kpi.amberThreshold };
+  const [draft, setDraft] = useState<Record<keyof KpiThreshold, string> | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const overridden = getKpiThresholds().has(kpi.id);
+
+  const shown = draft ?? { target: String(current.target), greenThreshold: String(current.greenThreshold), amberThreshold: String(current.amberThreshold) };
+  const parsed = FIELDS.map((f) => Number(shown[f.key]));
+  const valid = FIELDS.every((f, i) => shown[f.key].trim() !== "" && Number.isFinite(parsed[i]));
+  const dirty = draft !== null && FIELDS.some((f, i) => parsed[i] !== current[f.key]);
+
+  async function save(value: KpiThreshold | null) {
+    setSaving(true);
+    setError(null);
+    const err = await saveKpiThreshold(kpi.id, value);
+    setSaving(false);
+    if (err) setError(err);
+    else setDraft(null);
+  }
+
+  return (
+    <tr className="border-b border-ink/5 last:border-0">
+      <td className="px-4 py-2 font-medium text-ink">
+        {kpi.name}
+        {error && <p role="alert" className="mt-1 text-xs font-normal text-rose-700">{error}</p>}
+      </td>
+      <td className="px-4 py-2 text-ink-soft/70">{kpi.owner}</td>
+      <td className="px-4 py-2 capitalize text-ink-soft/70">{kpi.measurementFrequency}</td>
+      {FIELDS.map((f) => (
+        <td key={f.key} className="px-4 py-2">
+          <input
+            type="number"
+            aria-label={`${f.label} for ${kpi.name}`}
+            className="w-28 rounded-full border border-ink/10 bg-white px-3 py-1"
+            value={shown[f.key]}
+            onChange={(e) => setDraft({ ...shown, [f.key]: e.target.value })}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && dirty && valid) save({ target: parsed[0], greenThreshold: parsed[1], amberThreshold: parsed[2] });
+              if (e.key === "Escape") setDraft(null);
+            }}
+          />
+        </td>
+      ))}
+      <td className="whitespace-nowrap px-4 py-2 text-xs">
+        {dirty ? (
+          <>
+            <button
+              type="button"
+              disabled={!valid || saving}
+              className="rounded-full bg-ink px-3 py-1 font-medium text-white disabled:opacity-40"
+              onClick={() => save({ target: parsed[0], greenThreshold: parsed[1], amberThreshold: parsed[2] })}
+            >
+              {saving ? "Saving…" : "Save"}
+            </button>
+            <button type="button" className="ml-2 text-ink-soft/60 underline" onClick={() => setDraft(null)}>
+              Cancel
+            </button>
+          </>
+        ) : overridden ? (
+          <button type="button" disabled={saving} className="text-ink-soft/60 underline" onClick={() => save(null)}>
+            Reset to default
+          </button>
+        ) : null}
+      </td>
+    </tr>
   );
 }

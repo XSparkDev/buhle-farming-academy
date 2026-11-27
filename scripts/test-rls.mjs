@@ -1,0 +1,92 @@
+// Checks RLS through the real API: signs in as each demo user and tries
+// reads/writes that should (or should not) work. Run: node scripts/test-rls.mjs
+// Reads .env.local and demo-passwords.local (both gitignored).
+import { createClient } from "@supabase/supabase-js";
+import { readFileSync } from "node:fs";
+
+const env = Object.fromEntries(
+  readFileSync(".env.local", "utf8").split("\n").filter((l) => l.includes("=")).map((l) => l.split(/=(.*)/s).slice(0, 2)),
+);
+const pw = Object.fromEntries(
+  readFileSync("demo-passwords.local", "utf8").split("\n").filter((l) => l && !l.startsWith("#")).map((l) => l.trim().split(/\s+/)),
+);
+
+const mk = () => createClient(env.VITE_SUPABASE_URL, env.VITE_SUPABASE_ANON_KEY, { auth: { persistSession: false } });
+async function as(email) {
+  const c = mk();
+  const { error } = await c.auth.signInWithPassword({ email, password: pw[email] });
+  if (error) throw new Error(`login ${email}: ${error.message}`);
+  return c;
+}
+
+let failures = 0;
+function check(label, ok, detail = "") {
+  if (!ok) failures++;
+  console.log(`${ok ? "PASS" : "FAIL"}  ${label}${detail ? "  — " + detail : ""}`);
+}
+// A write is "blocked" if it errors OR affects zero rows (RLS hides rows on update/delete).
+const blocked = (r) => !!r.error || (r.data ?? []).length === 0;
+
+const fin = await as("pieter@buhle.demo");
+const board = await as("thabo@buhle.demo");
+const hr = await as("ayanda@buhle.demo");
+const admin = await as("admin@buhle.demo");
+const anon = mk();
+
+// --- finance user ---
+let r = await fin.from("hr_employees").insert({ id: "rls-x", name: "x", status: "Active", start_date: "2026-01-01" }).select();
+check("finance cannot insert into hr_employees", blocked(r), r.error?.message);
+r = await fin.from("hr_employees").select("id");
+check("finance reads 0 hr_employees", !r.error && r.data.length === 0, `${r.data?.length} rows`);
+r = await fin.from("finance_entries").insert({ id: "rls-t", period: "2026-10", type: "income", category: "RLS test", budget_amount: 1, actual_amount: 1 }).select();
+check("finance CAN insert finance_entries", !r.error && r.data.length === 1, r.error?.message);
+r = await fin.from("finance_entries").delete().eq("id", "rls-t").select();
+check("finance CAN delete its test row", !r.error && r.data.length === 1, r.error?.message);
+// kpi_snapshots has no delete policy by design, so use an upsert of an existing real KPI
+// (a no-op rewrite) rather than inserting junk that can't be cleaned up.
+const existing = await fin.from("kpi_snapshots").select("kpi_id,kpi").eq("kpi_id", "kpi-revenue").maybeSingle();
+if (existing.data) {
+  r = await fin.from("kpi_snapshots").upsert({ kpi_id: "kpi-revenue", kpi: existing.data.kpi }).select();
+  check("finance CAN upsert kpi_snapshots", !r.error && r.data.length === 1, r.error?.message);
+}
+
+// --- board user ---
+r = await board.from("kpi_snapshots").insert({ kpi_id: "rls-k", kpi: {} }).select();
+check("board cannot insert kpi_snapshots", blocked(r), r.error?.message);
+r = await board.from("kpi_snapshots").update({ kpi: {} }).eq("kpi_id", "kpi-revenue").select();
+check("board cannot overwrite a KPI snapshot", blocked(r), r.error?.message);
+r = await board.from("finance_entries").select("id");
+check("board reads 0 finance_entries", !r.error && r.data.length === 0, `${r.data?.length} rows`);
+r = await board.from("profiles").update({ role: "admin" }).eq("email", "thabo@buhle.demo").select();
+check("board cannot promote self to admin", blocked(r), r.error?.message);
+r = await board.from("profiles").select("email");
+check("board sees only own profile", !r.error && r.data.length === 1, `${r.data?.length} rows`);
+
+// --- hr user ---
+r = await hr.from("finance_entries").select("id");
+check("hr reads 0 finance_entries", !r.error && r.data.length === 0, `${r.data?.length} rows`);
+r = await hr.from("hr_employees").update({ name: "Bongani Radebe" }).eq("id", "e1").select();
+check("hr CAN update hr_employees", !r.error && r.data.length === 1, r.error?.message);
+
+// --- kpi_thresholds: admin-only writes, readable by every role ---
+r = await board.from("kpi_thresholds").insert({ kpi_id: "rls-thr", target: 1, green_threshold: 1, amber_threshold: 0 }).select();
+check("board cannot insert kpi_thresholds", blocked(r), r.error?.message);
+r = await fin.from("kpi_thresholds").insert({ kpi_id: "rls-thr", target: 1, green_threshold: 1, amber_threshold: 0 }).select();
+check("finance cannot insert kpi_thresholds", blocked(r), r.error?.message);
+r = await admin.from("kpi_thresholds").insert({ kpi_id: "rls-thr", target: 1, green_threshold: 1, amber_threshold: 0 }).select();
+check("admin CAN insert kpi_thresholds", !r.error && r.data.length === 1, r.error?.message);
+r = await board.from("kpi_thresholds").select("kpi_id").eq("kpi_id", "rls-thr");
+check("board CAN read kpi_thresholds", !r.error && r.data.length === 1, r.error?.message ?? `${r.data.length} rows`);
+r = await board.from("kpi_thresholds").delete().eq("kpi_id", "rls-thr").select();
+check("board cannot delete kpi_thresholds", blocked(r), r.error?.message);
+r = await admin.from("kpi_thresholds").delete().eq("kpi_id", "rls-thr").select();
+check("admin CAN delete its test threshold", !r.error && r.data.length === 1, r.error?.message);
+
+// --- not signed in ---
+for (const t of ["hr_employees", "finance_entries", "profiles", "kpi_snapshots", "kpi_thresholds"]) {
+  r = await anon.from(t).select("*");
+  check(`anon reads 0 rows from ${t}`, !r.error ? r.data.length === 0 : true, r.error?.message ?? `${r.data.length} rows`);
+}
+
+console.log(failures ? `\n${failures} FAILED` : "\nall checks passed");
+process.exit(failures ? 1 : 0);

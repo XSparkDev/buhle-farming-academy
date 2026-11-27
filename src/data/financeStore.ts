@@ -58,7 +58,7 @@
 // this as an assumption requiring Finance confirmation rather than silently
 // treating "secured" and "received" as certainly the same thing.
 import type { Kpi } from "../types";
-import { loadJson, saveJson, saveJsonSilently, removeKey } from "./storage";
+import { loadJson, saveJson, saveJsonSilently } from "./storage";
 
 export type FinanceEntryType = "income" | "expense";
 
@@ -420,6 +420,5 @@ export function buildLiveFinanceKpis(baseKpis: Kpi[]): Kpi[] {
 }
 
 export function resetFinanceData(): void {
-  removeKey(ENTRIES_KEY);
-  loadFinanceEntries();
+  resetFinanceEntries();
 }

@@ -551,7 +551,7 @@ export function HrKpiExtras() {
   }, []);
 
   function handleResetAll() {
-    if (!window.confirm("Reset all additional HR KPI demonstration data back to the original sample dataset?")) return;
+    if (!window.confirm("Reset all additional HR KPI demonstration data back to the original sample dataset? This replaces the shared data for everyone.")) return;
     resetAllHrExtras();
     setResetKey((k) => k + 1);
   }

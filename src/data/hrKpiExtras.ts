@@ -44,7 +44,7 @@
 import type { Kpi } from "../types";
 import type { Employee } from "./hrStore";
 import { loadEmployees, computeTurnoverQuarters } from "./hrStore";
-import { loadJson, saveJson, saveJsonSilently, removeKey } from "./storage";
+import { loadJson, saveJson, saveJsonSilently } from "./storage";
 
 // --- KPI metadata registry (sections 25/26/33/38) ----------------------
 
@@ -521,10 +521,9 @@ export const hrRequestStore = makeStore<HrRequest[]>(HR_REQUESTS_KEY, SEED_HR_RE
 export const hrConfigStore = makeStore<HrConfig>(HR_CONFIG_KEY, SEED_HR_CONFIG);
 
 export function resetAllHrExtras(): void {
-  [VACANCIES_KEY, ENGAGEMENT_KEY, ENPS_KEY, TRAINING_KEY, PROMOTIONS_KEY, COMPLIANCE_KEY, PAYROLL_KEY, SALARY_SPLIT_KEY, BENEFITS_CTC_KEY, BENEFITS_UTIL_KEY, HR_REQUESTS_KEY, HR_CONFIG_KEY].forEach(removeKey);
-  vacancyStore.load(); engagementStore.load(); enpsStore.load(); trainingStore.load();
-  promotionStore.load(); complianceStore.load(); payrollStore.load(); salarySplitStore.load();
-  benefitsCtcStore.load(); benefitsUtilStore.load(); hrRequestStore.load(); hrConfigStore.load();
+  [vacancyStore, engagementStore, enpsStore, trainingStore, promotionStore, complianceStore, payrollStore,
+    salarySplitStore, benefitsCtcStore, benefitsUtilStore, hrRequestStore].forEach((s) => s.reset());
+  hrConfigStore.reset();
 }
 
 // --- Calculations ----------------------------------------------------------

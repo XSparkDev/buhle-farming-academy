@@ -16,7 +16,8 @@ import { Reports } from "./pages/Reports";
 import { Administration } from "./pages/Administration";
 
 function Protected({ path, children }: { path: string; children: React.ReactNode }) {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
+  if (loading) return <LoadingScreen />;
   if (!user) return <Navigate to="/login" replace />;
   if (!canAccess(user.role, path)) {
     return (
@@ -31,8 +32,17 @@ function Protected({ path, children }: { path: string; children: React.ReactNode
   return <AppShell>{children}</AppShell>;
 }
 
+function LoadingScreen() {
+  return (
+    <div className="app-gradient-bg flex min-h-screen items-center justify-center text-sm text-ink-soft/60" role="status">
+      Loading…
+    </div>
+  );
+}
+
 function AppRoutes() {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
+  if (loading) return <LoadingScreen />;
 
   return (
     <Routes>

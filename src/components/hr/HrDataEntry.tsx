@@ -126,7 +126,7 @@ export function HrDataEntry() {
   }
 
   function handleResetAll() {
-    if (!window.confirm("Reset HR demonstration data back to the original sample dataset? This discards any changes you've made.")) return;
+    if (!window.confirm("Reset HR demonstration data back to the original sample dataset? This replaces the shared HR data for everyone and discards all changes.")) return;
     persistEmployees(resetEmployees());
     persistAttendance(resetAttendance());
     resetEmpForm();
@@ -142,8 +142,8 @@ export function HrDataEntry() {
         <div>
           <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-soft/50">HR Data Entry</h2>
           <p className="mt-1 text-xs text-ink-soft/40">
-            Feeds the Staff Absenteeism Rate and Staff Turnover Rate KPIs above. Data is stored locally in this
-            browser for demonstration only.
+            Feeds the Staff Absenteeism Rate and Staff Turnover Rate KPIs above. Changes are saved to the shared
+            database and are visible to everyone with HR access.
           </p>
         </div>
         <button

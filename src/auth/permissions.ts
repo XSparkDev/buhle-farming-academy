@@ -48,3 +48,29 @@ export function canAccess(role: Role, path: string): boolean {
 export function canViewPII(role: Role): boolean {
   return role !== "board";
 }
+
+// Who may read the underlying records. These mirror the database RLS policies
+// exactly (RLS is the real enforcement; this decides what the client attempts
+// to load). Roles outside these sets get department KPIs from kpi_snapshots.
+export function canReadHrData(role: Role): boolean {
+  return role === "hr" || role === "executive" || role === "admin";
+}
+export function canReadFinanceData(role: Role): boolean {
+  return role === "finance" || role === "executive" || role === "admin";
+}
+// Who may publish KPI snapshots for a department (mirrors kpi_snapshots RLS
+// plus: a role can only publish what it can compute from data it can read).
+export function canPublishKpiDepartment(role: Role, department: string): boolean {
+  if (department === "Human Resources") return role === "hr" || role === "admin";
+  if (department === "Finance") return role === "finance" || role === "admin";
+  return false;
+}
+
+// Who may edit the records (mirrors the write RLS policies). Roles that can read
+// but not write (e.g. executive) see the data entry sections read-only.
+export function canWriteHrData(role: Role): boolean {
+  return role === "hr" || role === "admin";
+}
+export function canWriteFinanceData(role: Role): boolean {
+  return role === "finance" || role === "admin";
+}

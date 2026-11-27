@@ -83,7 +83,7 @@ export function FinanceDataEntry() {
   }
 
   function handleResetAll() {
-    if (!window.confirm("Reset Finance demonstration data back to the original sample dataset? This discards any changes you've made.")) return;
+    if (!window.confirm("Reset Finance demonstration data back to the original sample dataset? This replaces the shared Finance data for everyone and discards all changes.")) return;
     persist(resetFinanceEntries());
     resetForm();
   }
@@ -98,8 +98,8 @@ export function FinanceDataEntry() {
           <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-soft/50">Finance Data Entry</h2>
           <p className="mt-1 text-xs text-ink-soft/40">
             Feeds Total Revenue, Operating Surplus/Deficit, Donor Funding Secured and Accumulated Cash Flow
-            Position above. Categories mirror the Budget Monitor structure. Data is stored locally in this browser
-            for demonstration only.
+            Position above. Categories mirror the Budget Monitor structure. Changes are saved to the shared
+            database and are visible to everyone with Finance access.
           </p>
         </div>
         <button

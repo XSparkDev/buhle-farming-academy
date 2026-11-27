@@ -25,7 +25,7 @@
 //   explicitly NOT represented as a confirmed departmental KPI — see the
 //   "Formula & Source Notes" panel in HrDataEntry.tsx.
 import type { Kpi } from "../types";
-import { loadJson, saveJson, saveJsonSilently, removeKey } from "./storage";
+import { loadJson, saveJson, saveJsonSilently } from "./storage";
 
 export type EmployeeStatus = "Active" | "Exited";
 export type Gender = "Female" | "Male";
@@ -144,10 +144,8 @@ export function resetAttendance(): AttendanceEntry[] {
 }
 
 export function resetHrData(): void {
-  removeKey(EMPLOYEES_KEY);
-  removeKey(ATTENDANCE_KEY);
-  loadEmployees();
-  loadAttendance();
+  resetEmployees();
+  resetAttendance();
 }
 
 // --- Calculations -----------------------------------------------------

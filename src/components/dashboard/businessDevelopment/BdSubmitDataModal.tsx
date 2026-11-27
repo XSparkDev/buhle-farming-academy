@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { ConfirmDialog } from "../ConfirmDialog";
 import { Modal } from "../../common/Modal";
 import { HowItWorksPanel } from "../../common/HowItWorksPanel";
 import { ProjectTrackerEditor } from "../ProjectTracker";
@@ -33,7 +34,7 @@ import {
   type Proposal,
 } from "../../../types/businessDevelopment";
 import type { Kpi } from "../../../types";
-import { LeadSection, NewBusinessSection, OpportunitySection, ProposalSection } from "./BdSections";
+import { LeadSection, NewBusinessSection, OpportunitySection, ProposalSection, type LeadEditState } from "./BdSections";
 
 type Step = BdSectionKey | "projectTracker" | "review";
 
@@ -79,6 +80,9 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
   const [issues, setIssues] = useState<BdValidationIssue[]>([]);
   const [nextDateOverride, setNextDateOverride] = useState<string | null>(null);
   const [done, setDone] = useState<{ nextDueDate?: string; nextPeriod?: string; warnings: number } | null>(null);
+  const [leadEdit, setLeadEdit] = useState<LeadEditState | null>(null);
+  const [confirmClose, setConfirmClose] = useState(false);
+  const leadEditRef = useRef<{ save: () => boolean; discard: () => void } | null>(null);
 
   const working = useMemo(() => {
     if (!cycle) return null;
@@ -222,12 +226,22 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
     setIssues([]);
     setStep("leads");
     setDone(null);
+    setLeadEdit(null);
+    leadEditRef.current = null;
     onClose();
+  }
+
+  function requestClose() {
+    if (leadEdit) {
+      setConfirmClose(true);
+      return;
+    }
+    handleClose();
   }
 
   if (!cycle || !working || !validation || !computation) {
     return (
-      <Modal open={open} onClose={handleClose} title="Submit Business Development Data" subtitle="No open BD reporting cycle.">
+      <Modal open={open} onClose={requestClose} title="Submit Business Development Data" subtitle="No open BD reporting cycle.">
         <p className="text-sm text-ink-soft/60">
           There is no open Business Development reporting cycle to submit against. An administrator can open one from
           Data / Submissions.
@@ -242,9 +256,10 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
   const stepIndex = isSectionStep(step) ? BD_SECTION_KEYS.indexOf(step) : -1;
 
   return (
+    <>
     <Modal
       open={open}
-      onClose={handleClose}
+      onClose={requestClose}
       size="xl"
       title="Business Development Data Submission"
       subtitle="Recorded to this demo session only - no backend is connected yet."
@@ -370,6 +385,9 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
                   kpis={kpis}
                   config={bdConfig}
                   actor={user?.name ?? "Unknown"}
+                  edit={leadEdit}
+                  setEdit={setLeadEdit}
+                  editRef={leadEditRef}
                   onMoveToProject={(lead) => {
                     if (working.opportunities.opportunities.some((o) => o.sourceLeadId === lead.id)) return;
                     update({
@@ -483,6 +501,30 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
         </div>
       )}
     </Modal>
+      <ConfirmDialog
+        open={confirmClose}
+        title="Unsaved lead edit"
+        message="This lead has unsaved changes. Save it before closing, or discard the changes."
+        onClose={() => setConfirmClose(false)}
+        actions={[
+          {
+            label: "Save and close",
+            onClick: () => {
+              if (leadEditRef.current?.save() !== false) handleClose();
+            },
+          },
+          {
+            label: "Discard and close",
+            tone: "danger",
+            onClick: () => {
+              leadEditRef.current?.discard();
+              handleClose();
+            },
+          },
+          { label: "Cancel", tone: "quiet", onClick: () => setConfirmClose(false) },
+        ]}
+      />
+    </>
   );
 }
 

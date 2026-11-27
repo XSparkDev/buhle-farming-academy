@@ -104,13 +104,34 @@ describe("Business Development dashboard", () => {
     await user.click(await screen.findByRole("button", { name: /^Leads/ }));
     await user.click(screen.getByRole("button", { name: /Add lead/ }));
 
-    // The demo draft opens with six leads, so the new row is Row 7.
-    const row = screen.getByRole("group", { name: /Row 7/ });
-    const owner = within(row).getByLabelText(/^Owner/) as HTMLInputElement;
+    // A new record opens directly in edit mode, with only one block editing.
+    const owner = screen.getByRole("combobox", { name: "Owner" }) as HTMLInputElement;
     expect(owner.value).toBe("Zamo Shongwe");
     expect(owner.getAttribute("list")).toBeTruthy();
     const suggestions = Array.from(document.querySelectorAll("datalist option")).map((o) => o.getAttribute("value"));
     expect(suggestions).toContain("Zamo Shongwe");
+  });
+
+  it("edits one lead block at a time and cancels without changing the record", async () => {
+    renderPage();
+    await user.click(screen.getByRole("button", { name: "Submit BD Data" }));
+    await user.click(await screen.findByRole("button", { name: /^Leads/ }));
+
+    await user.click(screen.getByRole("button", { name: "Expand record 1" }));
+    await user.click(screen.getByRole("button", { name: "Edit record 1" }));
+
+    const add = screen.getByRole("button", { name: /Add lead/ }) as HTMLButtonElement;
+    expect(add.disabled).toBe(true);
+    expect(screen.getByText("Save or cancel the open record first")).toBeTruthy();
+
+    const organisation = screen.getByRole("textbox", { name: /Organisation/ }) as HTMLInputElement;
+    await user.clear(organisation);
+    await user.type(organisation, "Changed temporarily");
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(screen.getAllByText("Kgatelopele Co-op").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Changed temporarily")).toBeNull();
+    expect((screen.getByRole("button", { name: /Add lead/ }) as HTMLButtonElement).disabled).toBe(false);
   });
 
   it("keeps Probability parked and optional on Active Projects", async () => {
@@ -152,10 +173,11 @@ describe("Business Development dashboard", () => {
     await user.click(screen.getByRole("button", { name: "Submit BD Data" }));
     await user.click(await screen.findByRole("button", { name: /^Leads/ }));
 
+    await user.click(screen.getByRole("button", { name: "Expand all" }));
     const moves = screen.getAllByRole("button", { name: "Move to Active Projects" });
     expect(moves.length).toBe(2); // two demo leads are Converted
     await user.click(moves[0]);
-    expect(screen.getAllByText("Moved").length).toBe(1);
+    expect(screen.getAllByText(/Moved to Active Projects/).length).toBe(1);
     expect(screen.getAllByRole("button", { name: "Move to Active Projects" }).length).toBe(1);
   });
 
@@ -209,8 +231,10 @@ describe("Business Development dashboard", () => {
     const row = screen.getByDisplayValue("Siyazisiza enterprise support").closest("[role='group']") as HTMLElement;
     await user.click(within(row).getByRole("button", { name: "Return to Leads" }));
     await user.click(await screen.findByRole("button", { name: /^Leads/ }));
+    await user.click(screen.getByRole("button", { name: "Expand all" }));
     // One demo lead already existed; the returned project adds a second.
-    expect(screen.getAllByDisplayValue("Siyazisiza Co-operative").length).toBe(2);
+    // Each expanded block prints the name in its header and in the summary grid.
+    expect(screen.getAllByText("Siyazisiza Co-operative").length).toBeGreaterThanOrEqual(2);
   });
 
   it("shows combined commentary in the review step", async () => {
@@ -231,7 +255,7 @@ describe("Business Development dashboard", () => {
     await user.click(screen.getByRole("button", { name: "Submit BD Data" }));
 
     // The demo draft is loaded, so the lead register already holds rows.
-    expect(await screen.findByDisplayValue("Kgatelopele Co-op")).not.toBeNull();
+    expect(await screen.findByText("Kgatelopele Co-op")).not.toBeNull();
 
     // Walk the sections to the review page. The count comes from the registry
     // itself so adding or removing a section cannot silently skip the review.

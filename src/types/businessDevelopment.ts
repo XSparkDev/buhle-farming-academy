@@ -54,6 +54,9 @@ export type PartnershipStatus = "Identified" | "Contacted" | "Discussion" | "Pro
 
 export interface Lead {
   id: string;
+  /** ISO timestamps. Set automatically on creation; never edited by hand. */
+  createdAt?: string;
+  updatedAt?: string;
   dateReceived: string;
   organisation: string;
   contact: string;
@@ -71,6 +74,8 @@ export interface Lead {
 
 export interface Opportunity {
   id: string;
+  createdAt?: string;
+  updatedAt?: string;
   opportunityName: string;
   client: string;
   contact?: string;
@@ -111,6 +116,8 @@ export interface Opportunity {
 
 export interface Proposal {
   id: string;
+  createdAt?: string;
+  updatedAt?: string;
   client: string;
   opportunityId?: string;
   dateSubmitted: string;
@@ -129,6 +136,8 @@ export interface Proposal {
 
 export interface NewBusiness {
   id: string;
+  createdAt?: string;
+  updatedAt?: string;
   client: string;
   opportunityId?: string;
   /** Set when this win was carried forward from a won proposal. */

@@ -1,4 +1,8 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type Dispatch, type ReactNode, type MutableRefObject, type SetStateAction } from "react";
+import { RecordBlock, ReadOnlyField, type SummaryColumn } from "../RecordBlock";
+import { RegisterFilterBar } from "../RegisterFilterBar";
+import { useRegisterFilter } from "../useRegisterFilter";
+import { StatusChip } from "../StatusChip";
 import {
   Checkbox,
   Fieldset,
@@ -42,6 +46,8 @@ import {
   blankOpportunity,
   blankProposal,
 } from "../../../data/businessDevelopmentSeed";
+import { validateBdReport } from "../../../data/businessDevelopmentValidation";
+import { formatTimestamp } from "../../../data/format";
 import {
   convertedByNextAction,
   deriveClientList,
@@ -187,6 +193,18 @@ function Preview({ items }: { items: { kpi: Kpi | undefined; value: number | nul
 // Section 1 - Leads
 // ---------------------------------------------------------------------------
 
+export interface LeadEditState {
+  id: string;
+  draft: Lead;
+  isNew: boolean;
+}
+
+export interface LeadSectionExtra {
+  edit: LeadEditState | null;
+  setEdit: Dispatch<SetStateAction<LeadEditState | null>>;
+  editRef?: MutableRefObject<{ save: () => boolean; discard: () => void } | null>;
+}
+
 export function LeadSection({
   report,
   data,
@@ -195,7 +213,12 @@ export function LeadSection({
   config,
   actor = "Unknown",
   onMoveToProject,
-}: SectionProps<BdLeadsData>) {
+  edit,
+  setEdit,
+  editRef,
+}: SectionProps<BdLeadsData> & LeadSectionExtra) {
+  const [expanded, setExpanded] = useState<string[]>([]);
+  const [errors, setErrors] = useState<string[]>([]);
   const summary = summariseLeads(report);
   const update = (id: string, patch: Partial<Lead>) =>
     onChange({
@@ -213,6 +236,58 @@ export function LeadSection({
       }),
     });
 
+  const owners = Array.from(new Set(data.leads.map((r) => r.owner).filter(Boolean)));
+  const filter = useRegisterFilter(data.leads, {
+    searchKeys: ["organisation", "contact"],
+    statusKey: "status",
+    ownerKey: "owner",
+    dateKey: "dateReceived",
+  });
+
+  function startEdit(row: Lead, isNew = false) {
+    setEdit({ id: row.id, draft: { ...row }, isNew });
+    setExpanded((prev) => (prev.includes(row.id) ? prev : [...prev, row.id]));
+    setErrors([]);
+  }
+
+  function patchDraft(patch: Partial<Lead>) {
+    setEdit((prev) => (prev ? { ...prev, draft: { ...prev.draft, ...patch } } : prev));
+  }
+
+  function saveEdit(): boolean {
+    if (!edit) return false;
+    const issues = validateBdReport({ ...report, leads: { ...data, leads: [edit.draft] } }, { config }).issues.filter(
+      (issue) => issue.section === "leads"
+    );
+    if (issues.length > 0) {
+      setErrors(issues.map((issue) => issue.message.replace(/^Lead 1 - /, "")));
+      return false;
+    }
+    update(edit.id, { ...edit.draft, updatedAt: new Date().toISOString() });
+    setEdit(null);
+    setErrors([]);
+    return true;
+  }
+
+  function discardEdit() {
+    if (edit?.isNew) onChange({ ...data, leads: data.leads.filter((r) => r.id !== edit.id) });
+    setEdit(null);
+    setErrors([]);
+  }
+
+  useEffect(() => {
+    if (editRef) editRef.current = { save: saveEdit, discard: discardEdit };
+  });
+
+  const summaryColumns: SummaryColumn<Lead>[] = [
+    { key: "organisation", label: "Organisation", render: (row) => row.organisation || "-" },
+    { key: "source", label: "Source", render: (row) => row.source || "-" },
+    { key: "nextAction", label: "Next action", render: (row) => row.nextAction || "-" },
+    { key: "estimatedValue", label: "Estimated value", render: (row) => money(row.estimatedValue) },
+    { key: "createdAt", label: "Created", render: (row) => formatTimestamp(row.createdAt) },
+    { key: "owner", label: "Owner", render: (row) => row.owner || "-" },
+  ];
+
   return (
     <SectionShell
       report={report}
@@ -222,172 +297,120 @@ export function LeadSection({
       purpose={BD_SECTION_PURPOSE.leads}
     >
       <Fieldset
-        title="Lead register (typed)"
-        description="One row per enquiry received. The status vocabulary - including Converted - is configured in Administration, and the conversion rate below is read from these statuses rather than typed."
+        title="Lead register"
+        description="One compact row per enquiry. Click a row to read it; use the pencil to edit one record at a time."
       >
-        <RecordTable<Lead>
-          rows={data.leads}
-          onUpdate={update}
-          onRemove={(id) => onChange({ ...data, leads: data.leads.filter((r) => r.id !== id) })}
-          onAdd={() => onChange({ ...data, leads: [...data.leads, { ...blankLead(), id: uid(), owner: actor }] })}
-          addLabel="Add lead"
-          emptyText="No leads recorded yet."
-          columns={[
-            {
-              key: "dateReceived",
-              label: "Date received",
-              required: true,
-              render: (row, patch) => (
-                <TextField
-                  label="Date received"
-                  type="date"
-                  value={row.dateReceived}
-                  required
-                  onChange={(v) => patch({ dateReceived: v } as never)}
-                />
-              ),
-            },
-            {
-              key: "organisation",
-              label: "Organisation",
-              required: true,
-              render: (row, patch) => (
-                <TextField
-                  label="Organisation"
-                  value={row.organisation}
-                  required
-                  onChange={(v) => patch({ organisation: v } as never)}
-                />
-              ),
-            },
-            {
-              key: "contact",
-              label: "Contact person",
-              render: (row, patch) => (
-                <TextField label="Contact person" value={row.contact} onChange={(v) => patch({ contact: v } as never)} />
-              ),
-            },
-            {
-              key: "source",
-              label: "Source",
-              required: true,
-              render: (row, patch) => (
-                <SelectField
-                  label="Source"
-                  value={row.source}
-                  options={config.leadSources as string[]}
-                  required
-                  onChange={(v) => patch({ source: v } as never)}
-                />
-              ),
-            },
-            {
-              key: "status",
-              label: "Status",
-              required: true,
-              render: (row, patch) => (
-                <SelectField
-                  label="Status"
-                  value={row.status}
-                  options={config.leadStatuses}
-                  required
-                  onChange={(v) => patch({ status: v } as never)}
-                />
-              ),
-            },
-            {
-              key: "attention",
-              label: "Attention",
-              render: (row) => {
-                const note = leadAttention(row);
-                return note ? (
-                  <div className="rounded-xl border border-butter-dark/50 bg-butter/20 px-2 py-1.5 text-[11px] font-medium text-ink">
-                    {note}
-                  </div>
-                ) : (
-                  <span className="text-[11px] text-ink-soft/40">Nothing flagged.</span>
-                );
-              },
-            },
-            {
-              key: "estimatedValue",
-              label: "Estimated value",
-              render: (row, patch) => (
-                <NumberField
-                  label="Estimated value"
-                  prefix="R"
-                  value={row.estimatedValue ?? null}
-                  onChange={(v) => patch({ estimatedValue: v } as never)}
-                />
-              ),
-            },
-            {
-              key: "moveToProject",
-              label: "Active Project",
-              render: (row) => {
-                const moved = report.opportunities.opportunities.some((o) => o.sourceLeadId === row.id);
-                return row.status === "Converted" ? (
-                  moved ? (
-                    <span className="text-[11px] font-semibold text-emerald-600">Moved</span>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => onMoveToProject?.(row)}
-                      className="rounded-full border border-ink/15 px-3 py-1 text-[11px] font-semibold text-ink hover:bg-ink/5"
-                    >
-                      Move to Active Projects
-                    </button>
-                  )
-                ) : (
-                  <span className="text-[11px] text-ink-soft/40">Only for Converted leads</span>
-                );
-              },
-            },
-            {
-              key: "owner",
-              label: "Owner",
-              render: (row, patch) => (
-                <OwnerField value={row.owner} suggestions={OWNER_SUGGESTIONS} onChange={(v) => patch({ owner: v } as never)} />
-              ),
-            },
-            {
-              key: "nextAction",
-              label: "Next action",
-              render: (row, patch) => (
-                <SelectField
-                  label="Next action"
-                  value={row.nextAction ?? ""}
-                  options={config.nextActions}
-                  onChange={(v) => patch({ nextAction: v } as never)}
-                />
-              ),
-            },
-            {
-              key: "nextActionDate",
-              label: "Next action date",
-              render: (row, patch) => (
-                <TextField
-                  label="Next action date"
-                  type="date"
-                  value={row.nextActionDate ?? ""}
-                  onChange={(v) => patch({ nextActionDate: v } as never)}
-                />
-              ),
-            },
-            {
-              key: "notes",
-              label: "Note",
-              render: (row, patch) => (
-                <TextArea
-                  label="Note"
-                  value={row.notes ?? ""}
-                  rows={1}
-                  onChange={(v) => patch({ notes: v } as never)}
-                />
-              ),
-            },
-          ]}
+        <RegisterFilterBar
+          filter={filter.filter}
+          setFilter={filter.setFilter}
+          onClear={filter.clear}
+          showing={filter.filtered.length}
+          total={data.leads.length}
+          statuses={config.leadStatuses as string[]}
+          owners={owners}
+          searchLabel="Search organisation or contact"
         />
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setExpanded(filter.filtered.map((r) => r.id))}
+            className="rounded-full border border-ink/10 px-3 py-1 text-[11px] font-semibold text-ink-soft/60 hover:bg-ink/5"
+          >
+            Expand all
+          </button>
+          <button
+            type="button"
+            onClick={() => setExpanded([])}
+            className="rounded-full border border-ink/10 px-3 py-1 text-[11px] font-semibold text-ink-soft/60 hover:bg-ink/5"
+          >
+            Collapse all
+          </button>
+          <button
+            type="button"
+            disabled={Boolean(edit)}
+            onClick={() => {
+              const row = { ...blankLead(), id: uid(), owner: actor };
+              onChange({ ...data, leads: [...data.leads, row] });
+              startEdit(row, true);
+            }}
+            className="rounded-full border border-ink/15 px-3 py-1 text-[11px] font-semibold text-ink hover:bg-ink/5 disabled:opacity-40"
+          >
+            + Add lead
+          </button>
+          {edit && <span className="text-[11px] text-ink-soft/50">Save or cancel the open record first</span>}
+        </div>
+        <div className="flex flex-col gap-2">
+          {filter.filtered.length === 0 ? (
+            <p className="rounded-xl bg-ink/[0.03] px-3 py-3 text-xs text-ink-soft/50">
+              No leads recorded yet. Adjust the filters or add a lead.
+            </p>
+          ) : (
+            filter.filtered.map((row, index) => {
+              const isEditing = edit?.id === row.id;
+              const source = isEditing ? edit.draft : row;
+              const note = leadAttention(row);
+              const moved = report.opportunities.opportunities.some((o) => o.sourceLeadId === row.id);
+              return (
+                <RecordBlock<Lead>
+                  key={row.id}
+                  row={source}
+                  index={index}
+                  summaryColumns={summaryColumns}
+                  status={row.status}
+                  expanded={expanded.includes(row.id) || isEditing}
+                  editing={isEditing}
+                  errors={isEditing ? errors : []}
+                  onToggle={() =>
+                    setExpanded((prev) => (prev.includes(row.id) ? prev.filter((id) => id !== row.id) : [...prev, row.id]))
+                  }
+                  onEdit={() => (isEditing ? discardEdit() : startEdit(row))}
+                  onSave={saveEdit}
+                  onCancel={discardEdit}
+                  createdAt={row.createdAt}
+                  updatedAt={row.updatedAt}
+                  editFields={
+                    <>
+                      <TextField label="Date received" type="date" value={source.dateReceived} required onChange={(v) => patchDraft({ dateReceived: v })} />
+                      <TextField label="Organisation" value={source.organisation} required onChange={(v) => patchDraft({ organisation: v })} />
+                      <TextField label="Contact person" value={source.contact} onChange={(v) => patchDraft({ contact: v })} />
+                      <SelectField label="Source" value={source.source} options={config.leadSources as string[]} required onChange={(v) => patchDraft({ source: v } as never)} />
+                      <SelectField label="Status" value={source.status} options={config.leadStatuses} required onChange={(v) => patchDraft({ status: v })} />
+                      <NumberField label="Estimated value" prefix="R" value={source.estimatedValue ?? null} onChange={(v) => patchDraft({ estimatedValue: v })} />
+                      <OwnerField value={source.owner} suggestions={OWNER_SUGGESTIONS} onChange={(v) => patchDraft({ owner: v })} />
+                      <SelectField label="Next action" value={source.nextAction ?? ""} options={config.nextActions} onChange={(v) => patchDraft({ nextAction: v })} />
+                      <TextField label="Next action date" type="date" value={source.nextActionDate ?? ""} onChange={(v) => patchDraft({ nextActionDate: v })} />
+                      <TextArea label="Note" value={source.notes ?? ""} rows={1} onChange={(v) => patchDraft({ notes: v })} />
+                    </>
+                  }
+                  readOnly={
+                    <>
+                      <ReadOnlyField label="Date received" value={row.dateReceived || "-"} />
+                      <ReadOnlyField label="Contact person" value={row.contact || "-"} />
+                      <ReadOnlyField label="Next action date" value={row.nextActionDate || "-"} />
+                      <ReadOnlyField label="Source" value={row.source || "-"} />
+                      <ReadOnlyField label="Status" value={<StatusChip status={row.status} compact />} />
+                      <ReadOnlyField label="Note" value={row.notes || "-"} />
+                      {note && <p className="sm:col-span-3 rounded-xl border border-butter-dark/50 bg-butter/20 px-2 py-1.5 text-[11px] font-medium text-ink">{note}</p>}
+                    </>
+                  }
+                  actions={
+                    row.status === "Converted" ? (
+                      moved ? (
+                        <span className="text-[11px] font-semibold text-emerald-600">Moved to Active Projects</span>
+                      ) : (
+                        <button type="button" onClick={() => onMoveToProject?.(row)} className="rounded-full border border-ink/15 px-3 py-1 text-[11px] font-semibold text-ink hover:bg-ink/5">
+                          Move to Active Projects
+                        </button>
+                      )
+                    ) : (
+                      <span className="text-[11px] text-ink-soft/40">Only for Converted leads</span>
+                    )
+                  }
+                />
+              );
+            })
+          )}
+        </div>
       </Fieldset>
 
       <SectionCommentary

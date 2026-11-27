@@ -105,6 +105,8 @@ const rid = (prefix: string) => `bd-${prefix}-${Date.now().toString(36)}-${Math.
 
 export const blankLead = (): Lead => ({
   id: rid("lead"),
+  createdAt: new Date().toISOString(),
+  updatedAt: undefined,
   dateReceived: "",
   organisation: "",
   contact: "",
@@ -120,6 +122,7 @@ export const blankLead = (): Lead => ({
 
 export const blankOpportunity = (): Opportunity => ({
   id: rid("opp"),
+  createdAt: new Date().toISOString(),
   opportunityName: "",
   client: "",
   contact: "",
@@ -142,6 +145,7 @@ export const blankOpportunity = (): Opportunity => ({
 
 export const blankProposal = (): Proposal => ({
   id: rid("prop"),
+  createdAt: new Date().toISOString(),
   client: "",
   opportunityId: "",
   dateSubmitted: "",
@@ -157,6 +161,7 @@ export const blankProposal = (): Proposal => ({
 
 export const blankNewBusiness = (): NewBusiness => ({
   id: rid("win"),
+  createdAt: new Date().toISOString(),
   client: "",
   opportunityId: "",
   businessService: "",
@@ -420,6 +425,7 @@ const lead = (
   owner = "Zamo Shongwe"
 ): Lead => ({
   id: did("lead"),
+  createdAt: `${dateReceived}T08:00:00.000Z`,
   dateReceived,
   organisation,
   contact,
@@ -444,6 +450,7 @@ const opportunity = (
   extra: Partial<Opportunity> = {}
 ): Opportunity => ({
   id: did("opp"),
+  createdAt: `${dateCreated}T08:00:00.000Z`,
   opportunityName,
   client,
   dateCreated,
@@ -474,6 +481,7 @@ const proposal = (
   extra: Partial<Proposal> = {}
 ): Proposal => ({
   id: did("prop"),
+  createdAt: `${dateSubmitted}T08:00:00.000Z`,
   client,
   dateSubmitted,
   proposalValue,
@@ -488,6 +496,7 @@ const proposal = (
 
 const win = (client: string, businessService: string, awardDate: string, wonValue: number, category: string): NewBusiness => ({
   id: did("win"),
+  createdAt: `${awardDate}T08:00:00.000Z`,
   client,
   businessService,
   awardDate,

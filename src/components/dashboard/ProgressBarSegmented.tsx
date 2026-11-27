@@ -40,7 +40,19 @@ export function ProgressBarSegmented({
             />
           ))}
       </div>
-      <span className="text-[11px] text-ink-soft/60">{text}</span>
+      {compact ? (
+        // In a narrow record column the sentence wraps, one clause per line,
+        // so an overdue count is never cut off.
+        <span className="flex flex-col whitespace-normal text-[11px] leading-snug text-ink-soft/60">
+          {text.split(", ").map((clause) => (
+            <span key={clause} className={clause.includes("overdue") ? "font-semibold text-rose-600" : ""}>
+              {clause.replace(" reports submitted", " submitted")}
+            </span>
+          ))}
+        </span>
+      ) : (
+        <span className="text-[11px] text-ink-soft/60">{text}</span>
+      )}
     </div>
   );
 }

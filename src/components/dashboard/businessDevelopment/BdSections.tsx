@@ -58,7 +58,6 @@ import {
 import { validateBdReport } from "../../../data/businessDevelopmentValidation";
 import {
   contactsThisQuarter,
-  convertedByNextAction,
   deriveClientList,
   generateBdSectionCommentary,
   leadAttention,
@@ -358,15 +357,6 @@ export function LeadSection({
         <Readout label="Converted" value={num(summary?.converted)} hint="Status = Converted" />
         <Readout label="Conversion rate" value={pct(summary?.convertedPct)} />
         <Readout label="Estimated value" value={money(summary?.estimatedValue)} />
-      </div>
-<div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2">
-        <Readout
-          label="Converted leads by stage reached"
-          value={Object.entries(convertedByNextAction(data.leads))
-            .map(([stage, count]) => `${stage}: ${count}`)
-            .join(" · ")}
-          hint="Meeting 1 / Meeting 2 / Meeting 3 / Proposal"
-        />
       </div>
 </>}
 />
@@ -732,7 +722,7 @@ export function OpportunitySection({
                   index={index}
                   summaryColumns={summaryColumns}
                   status={row.stage}
-                  badge={row.projectStatus ? <StatusChip status={row.projectStatus} compact /> : undefined}
+                  badge={row.projectStatus ? <StatusChip status={row.projectStatus} compact /> : null}
                   highlight={highlightId === row.id || editor.highlightId === row.id}
                   expanded={editor.expanded.includes(row.id) || isEditing}
                   editing={isEditing}
@@ -1444,7 +1434,7 @@ export function NewBusinessSection({
                   index={index}
                   highlight={editor.highlightId === row.id}
                   summaryColumns={summaryColumns}
-                  status={row.businessCategory || undefined}
+                  status={row.businessCategory ?? ""}
                   statusTone="neutral"
                   expanded={editor.expanded.includes(row.id) || isEditing}
                   editing={isEditing}

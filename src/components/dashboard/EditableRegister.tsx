@@ -128,7 +128,7 @@ export function EditableRegister<T extends { id: string; createdAt?: string; upd
                 row={source}
                 index={index}
                 summaryColumns={columns}
-                status={status || undefined}
+                status={status}
                 highlight={editor.highlightId === row.id}
                 expanded={editor.expanded.includes(row.id) || isEditing}
                 editing={isEditing}

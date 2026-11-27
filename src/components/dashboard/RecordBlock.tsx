@@ -130,8 +130,14 @@ export function RecordBlock<T extends { id: string }>({
             </span>
           ))}
         </button>
-        {badge}
-        {status && <StatusChip status={status} tone={statusTone} compact />}
+        {/* Fixed-width slots: chips differ in length, and without these the
+            columns before them would start at a different place on every row. */}
+        {badge !== undefined && <span className="flex w-24 shrink-0 justify-start overflow-hidden">{badge}</span>}
+        {status !== undefined && (
+          <span className="flex w-28 shrink-0 justify-start overflow-hidden sm:w-40" title={status || undefined}>
+            {status && <StatusChip status={status} tone={statusTone} compact />}
+          </span>
+        )}
         <button
           type="button"
           aria-label={`Edit record ${index + 1}`}

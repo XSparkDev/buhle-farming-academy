@@ -15,6 +15,12 @@ import { DataFreshnessTag } from "../common/DataFreshnessTag";
 import { AccordionGroup } from "../common/Accordion";
 import { ReadoutStrip } from "./ReadoutStrip";
 import { BarList, ProgressBar } from "../kpi/Infographics";
+
+/** Health summaries become one-open accordions: the headline summary stays
+ *  readable when closed and the full table/detail opens underneath it. */
+function HealthAccordion({ id, title, summary, children }: { id: string; title: string; summary: string; children: ReactNode }) {
+  return <AccordionGroup items={[{ id, title, summary, detail: children }]} defaultOpen={id} />;
+}
 import { formatTarget, formatValue, getStatus } from "../../data/kpiEngine";
 import { SubmitDataModal } from "./SubmitDataModal";
 import { HrSubmitDataModal } from "./HrSubmitDataModal";
@@ -485,40 +491,40 @@ export function DepartmentDashboard({
       {/* Sections 23 and 38: Finance states its own headline position and data
           quality, because the generic KPI grid below cannot distinguish a good
           result from a result nobody has reported yet. */}
-      {department === "Finance" && <FinanceHealthSummary />}
+      {department === "Finance" && <HealthAccordion id="finance-health" title="Finance health" summary="Derived figures and section coverage"><FinanceHealthSummary /></HealthAccordion>}
 
       {/* Operations states its own headline figures, the register each was
           derived from, and how many of the seven registers actually hold
           rows, because an empty section is not the same claim as a zero. */}
-      {department === "Operations" && <OperationsHealthSummary />}
+      {department === "Operations" && <HealthAccordion id="operations-health" title="Operations health" summary="Derived figures and section coverage"><OperationsHealthSummary /></HealthAccordion>}
 
       {/* Marketing states its own headline figures, the register each was
           derived from, and how many of the five registers hold rows. It also
           separates "the rate is 0%" from "no outcome was ever recorded", which
           the generic KPI grid cannot tell apart. */}
-      {department === "Marketing" && <MarketingHealthSummary />}
+      {department === "Marketing" && <HealthAccordion id="marketing-health" title="Marketing health" summary="Derived figures and section coverage"><MarketingHealthSummary /></HealthAccordion>}
 
       {/* Commercial Farming states its own headline figures, the register each
           was derived from, and how many of the seven registers hold rows. It
           also separates "the rate is 0%" from "no rows were recorded", and says
           which of the eight KPIs carry an approved threshold, because exactly
           one of them does. */}
-      {department === "Commercial Farming" && <FarmingHealthSummary />}
+      {department === "Commercial Farming" && <HealthAccordion id="farming-health" title="Farmer Support health" summary="Derived figures and section coverage"><FarmingHealthSummary /></HealthAccordion>}
 
       {/* A tracer study has to lead with the sample, because every figure in it
           is a rate over the graduates who answered. The cohort block therefore
           sits above the rates here, and the block reports how many of the seven
           registers hold rows so a thin study cannot read as a finished one. */}
-      {department === "Alumni" && <AlumniHealthSummary />}
+      {department === "Alumni" && <HealthAccordion id="alumni-health" title="Alumni health" summary="Derived figures and section coverage"><AlumniHealthSummary /></HealthAccordion>}
 
       {/* Academy states its headline academic figures, the register each came
           from, and how many of its four registers hold rows. */}
-      {department === "Academy" && <AcademyHealthSummary />}
+      {department === "Academy" && <HealthAccordion id="academy-health" title="Academy health" summary="Derived figures and section coverage"><AcademyHealthSummary /></HealthAccordion>}
 
       {/* Business Development leads with its pipeline position - the number
           that is most often quoted without saying how it was calculated - and
           the register each figure came from. */}
-      {department === "Business Development" && <BdHealthSummary />}
+      {department === "Business Development" && <HealthAccordion id="bd-health" title="Business Development health" summary="Derived figures and section coverage"><BdHealthSummary /></HealthAccordion>}
 
       <section>
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-ink-soft/50">Key Performance Indicators</h2>

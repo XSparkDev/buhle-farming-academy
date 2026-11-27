@@ -82,7 +82,7 @@ describe("Business Development dashboard", () => {
   it("shows the BD KPIs and the health block, not an empty page", () => {
     renderPage();
     expect(screen.getByRole("heading", { level: 1, name: "Business Development" })).not.toBeNull();
-    expect(screen.getByText("Business Development health")).not.toBeNull();
+    expect(screen.getAllByText("Business Development health").length).toBeGreaterThan(0);
     expect(screen.getByTestId("bd-section-coverage")).not.toBeNull();
     expect(screen.getByText("Active project value")).not.toBeNull();
     expect(screen.getByRole("button", { name: "Submit BD Data" })).not.toBeNull();

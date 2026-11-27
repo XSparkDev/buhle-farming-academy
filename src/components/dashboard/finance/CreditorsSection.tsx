@@ -2,13 +2,13 @@ import {
   FinEmptyRow,
   FinFieldset,
   FinNumberField,
-  FinRecordCard,
-  FinRecordList,
-  FinRecordScroll,
   FinSelectField,
   FinTextArea,
   FinTextField,
 } from "./FinanceFields";
+import { EditableRegister } from "./EditableRegister";
+import { ReadOnlyField, type SummaryColumn } from "../RecordBlock";
+import { formatTimestamp } from "../../../data/format";
 import {
   FinanceNotApplicableToggle,
   FinanceSourceTag,
@@ -24,10 +24,8 @@ import { RECEIVABLE_STATUSES, blankCreditorRecord } from "../../../data/financeS
 /**
  * Section 18 - Creditors.
  *
- * Section 20 is explicit that owing money is not itself a problem: a creditor
- * can be healthy, overdue and being chased, or simply due next month. So this
- * section presents the same ageing facts as Debtors and leaves every judgement
- * to the KPI thresholds in Administration.
+ * The mirror of Debtors: one row per supplier invoice, with the outstanding
+ * balance and ageing derived rather than typed.
  */
 export function CreditorsSection({
   report,
@@ -45,11 +43,25 @@ export function CreditorsSection({
   departmentOptions: readonly Department[];
 }) {
   const summary = calculateCreditors(data, config.ageingBuckets);
-
-  const update = (id: string, patch: Partial<CreditorRecord>) =>
-    onChange({ ...data, records: data.records.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
-
   const kpi = (id: string) => kpis.find((k) => k.id === id);
+
+  const columns: SummaryColumn<CreditorRecord>[] = [
+    { key: "supplier", label: "Supplier", render: (row) => row.supplier || row.invoiceNumber || "New creditor" },
+    { key: "invoiceNumber", label: "Invoice", render: (row) => row.invoiceNumber || "-" },
+    { key: "dueDate", label: "Due", render: (row) => row.dueDate || "-" },
+    {
+      key: "invoiceAmount",
+      label: "Invoice amount",
+      render: (row) => (row.invoiceAmount === null ? "-" : formatCurrency(row.invoiceAmount, config.currencySymbol)),
+    },
+    {
+      key: "outstanding",
+      label: "Outstanding",
+      render: (row) =>
+        row.invoiceAmount === null ? "-" : formatCurrency(row.invoiceAmount - (row.amountPaid ?? 0), config.currencySymbol),
+    },
+    { key: "createdAt", label: "Created", render: (row) => formatTimestamp(row.createdAt) },
+  ];
 
   return (
     <div className="flex flex-col gap-4">
@@ -67,75 +79,105 @@ export function CreditorsSection({
         <>
           <AgeingPanel summary={summary} config={config} audience="Creditors" obligationLabel="money Buhle owes" />
 
-          <FinRecordList
+          <EditableRegister<CreditorRecord>
             title="Supplier invoices"
-            description="Every unpaid supplier invoice at period end."
+            description="Every unpaid or part-paid supplier invoice at period end."
             addLabel="Add creditor"
-            onAdd={() => onChange({ ...data, records: [...data.records, blankCreditorRecord()] })}
-          >
-            
-            {data.records.length === 0 ? (
-              <FinEmptyRow text="No creditor records yet. Add one, or import the creditors sheet from the Budget Monitor workbook." />
-            ) : (
-              <FinRecordScroll>
-                {data.records.map((record) => {
-                  const outstanding =
-                    record.invoiceAmount === null ? null : record.invoiceAmount - (record.amountPaid ?? 0);
-                  const days = daysOverdue(record.dueDate);
-                  return (
-                    <FinRecordCard
-                      key={record.id}
-                      title={record.supplier || record.invoiceNumber || "New creditor"}
-                      onRemove={() => onChange({ ...data, records: data.records.filter((r) => r.id !== record.id) })}
-                      removeLabel={`Remove creditor ${record.supplier || ""}`}
-                    >
-                      <FinTextField label="Supplier" value={record.supplier} onChange={(supplier) => update(record.id, { supplier })} required />
-                      <FinTextField label="Invoice number" value={record.invoiceNumber} onChange={(invoiceNumber) => update(record.id, { invoiceNumber })} required />
-                      <FinSelectField
-                        label="Department"
-                        value={record.department}
-                        options={departmentOptions}
-                        onChange={(department) => update(record.id, { department })}
-                      />
-                      <FinTextField label="Cost centre" value={record.costCentre} onChange={(costCentre) => update(record.id, { costCentre })} />
-                      <FinTextField label="Project" value={record.project} onChange={(project) => update(record.id, { project })} />
-                      <FinTextField label="Invoice date" type="date" value={record.invoiceDate} onChange={(invoiceDate) => update(record.id, { invoiceDate })} required />
-                      <FinTextField label="Due date" type="date" value={record.dueDate} onChange={(dueDate) => update(record.id, { dueDate })} required />
-                      <FinNumberField label="Invoice amount" value={record.invoiceAmount} onChange={(invoiceAmount) => update(record.id, { invoiceAmount })} prefix={config.currencySymbol} required />
-                      <FinNumberField label="Amount paid" value={record.amountPaid} onChange={(amountPaid) => update(record.id, { amountPaid })} prefix={config.currencySymbol} hint="0 if unpaid." />
-                      <FinNumberField
-                        label="Previous period outstanding"
-                        value={record.previousPeriodOutstanding}
-                        onChange={(previousPeriodOutstanding) => update(record.id, { previousPeriodOutstanding })}
-                        prefix={config.currencySymbol}
-                        hint="Needed to detect a growing balance."
-                      />
-                      <FinTextField label="Payment date" type="date" value={record.paymentDate} onChange={(paymentDate) => update(record.id, { paymentDate })} hint="Optional." />
-                      <FinSelectField
-                        label="Status"
-                        value={record.status}
-                        options={RECEIVABLE_STATUSES.map((s) => ({ value: s, label: s }))}
-                        onChange={(status) => update(record.id, { status })}
-                        placeholder="Not stated"
-                      />
-                      <FinTextField label="Responsible owner" value={record.responsibleOwner} onChange={(responsibleOwner) => update(record.id, { responsibleOwner })} />
-                      <FinTextField label="Notes" value={record.notes} onChange={(notes) => update(record.id, { notes })} />
-                      <div className="sm:col-span-2 lg:col-span-4">
-                        <LineReadout
-                          label="Derived"
-                          text={
-                            outstanding === null
-                              ? "An invoice amount is needed to derive the outstanding balance."
-                              : `Outstanding ${formatCurrency(outstanding, config.currencySymbol)}, ${days === null ? "cannot be aged without a due date" : days <= 0 ? "not yet due" : `${days} days overdue`}${record.paymentDate ? ", payment recorded" : ""}.`
-                          }
-                        />
-                      </div>
-                    </FinRecordCard>
-                  );
-                })}
-              </FinRecordScroll>
+            rows={data.records}
+            onChange={(records) => onChange({ ...data, records })}
+            blank={() => blankCreditorRecord()}
+            columns={columns}
+            nameFor={(row) => `creditor "${row.supplier || row.invoiceNumber || "untitled"}"`}
+            searchKeys={["supplier", "invoiceNumber", "department", "project", "responsibleOwner", "notes"]}
+            searchLabel="Search supplier or invoice"
+            statusKey="status"
+            statuses={RECEIVABLE_STATUSES}
+            ownerKey="responsibleOwner"
+            owners={[...new Set(data.records.map((r) => r.responsibleOwner).filter(Boolean))]}
+            dateKey="dueDate"
+            extraFields={[{ key: "department", label: "Department", options: departmentOptions }]}
+            validate={(draft, others) => {
+              const issues: string[] = [];
+              const blank = (value: string | null | undefined) => value === null || value === undefined || String(value).trim() === "";
+              if (blank(draft.supplier)) issues.push("Supplier is required.");
+              if (blank(draft.invoiceNumber)) issues.push("Invoice number is required.");
+              if (blank(draft.dueDate)) issues.push("Due date is required.");
+              if (draft.invoiceAmount === null) issues.push("Invoice amount is required.");
+              if (!blank(draft.invoiceNumber) && others.some((r) => r.invoiceNumber.trim().toLowerCase() === draft.invoiceNumber.trim().toLowerCase())) {
+                issues.push(`Duplicate invoice "${draft.invoiceNumber}".`);
+              }
+              if (!blank(draft.invoiceDate) && !blank(draft.dueDate) && new Date(draft.dueDate).getTime() < new Date(draft.invoiceDate).getTime()) {
+                issues.push("Due date cannot be before the invoice date.");
+              }
+              if (draft.invoiceAmount !== null && draft.amountPaid !== null && draft.amountPaid > draft.invoiceAmount) {
+                issues.push(`Amount paid (${draft.amountPaid}) exceeds the invoice amount (${draft.invoiceAmount}).`);
+              }
+              if (draft.status === "Paid" && draft.invoiceAmount !== null && draft.amountPaid !== null && draft.invoiceAmount - draft.amountPaid > 1) {
+                issues.push(`Marked Paid but ${Math.round(draft.invoiceAmount - draft.amountPaid)} is still outstanding.`);
+              }
+              return issues;
+            }}
+            editFields={(source, patch) => (
+              <>
+                <div className="sm:col-span-3 flex flex-col gap-2">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">Invoice</p>
+                  <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+                    <FinTextField label="Supplier" value={source.supplier} onChange={(supplier) => patch({ supplier })} required />
+                    <FinTextField label="Invoice number" value={source.invoiceNumber} onChange={(invoiceNumber) => patch({ invoiceNumber })} required />
+                    <FinTextField label="Invoice date" type="date" value={source.invoiceDate} onChange={(invoiceDate) => patch({ invoiceDate })} />
+                    <FinTextField label="Due date" type="date" value={source.dueDate} onChange={(dueDate) => patch({ dueDate })} required />
+                    <FinSelectField label="Department" value={source.department} options={departmentOptions} onChange={(department) => patch({ department })} />
+                    <FinTextField label="Cost centre" value={source.costCentre} onChange={(costCentre) => patch({ costCentre })} />
+                    <FinTextField label="Project" value={source.project} onChange={(project) => patch({ project })} />
+                  </div>
+                </div>
+                <div className="sm:col-span-3 flex flex-col gap-2">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">Amounts and payment</p>
+                  <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+                    <FinNumberField label="Invoice amount" value={source.invoiceAmount} onChange={(invoiceAmount) => patch({ invoiceAmount })} prefix={config.currencySymbol} required />
+                    <FinNumberField label="Amount paid" value={source.amountPaid} onChange={(amountPaid) => patch({ amountPaid })} prefix={config.currencySymbol} hint="0 if nothing paid." />
+                    <FinNumberField label="Previous period outstanding" value={source.previousPeriodOutstanding} onChange={(previousPeriodOutstanding) => patch({ previousPeriodOutstanding })} prefix={config.currencySymbol} />
+                    <FinSelectField label="Status" value={source.status} options={RECEIVABLE_STATUSES.map((s) => ({ value: s, label: s }))} onChange={(status) => patch({ status })} placeholder="Not stated" />
+                    <FinTextField label="Payment date" type="date" value={source.paymentDate} onChange={(paymentDate) => patch({ paymentDate })} />
+                    <FinTextField label="Responsible owner" value={source.responsibleOwner} onChange={(responsibleOwner) => patch({ responsibleOwner })} />
+                    <FinTextField label="Notes" value={source.notes} onChange={(notes) => patch({ notes })} />
+                  </div>
+                </div>
+              </>
             )}
-          </FinRecordList>
+            readOnly={(source) => (
+              <>
+                <ReadOnlyField label="Invoice number" value={source.invoiceNumber || "-"} />
+                <ReadOnlyField label="Invoice date" value={source.invoiceDate || "-"} />
+                <ReadOnlyField label="Due date" value={source.dueDate || "-"} />
+                <ReadOnlyField label="Department" value={source.department || "-"} />
+                <ReadOnlyField label="Cost centre" value={source.costCentre || "-"} />
+                <ReadOnlyField label="Project" value={source.project || "-"} />
+                <ReadOnlyField label="Invoice amount" value={source.invoiceAmount === null ? "-" : formatCurrency(source.invoiceAmount, config.currencySymbol)} />
+                <ReadOnlyField label="Amount paid" value={source.amountPaid === null ? "-" : formatCurrency(source.amountPaid, config.currencySymbol)} />
+                <ReadOnlyField label="Previous period outstanding" value={source.previousPeriodOutstanding === null ? "-" : formatCurrency(source.previousPeriodOutstanding, config.currencySymbol)} />
+                <ReadOnlyField label="Payment date" value={source.paymentDate || "-"} />
+                <ReadOnlyField label="Responsible owner" value={source.responsibleOwner || "-"} />
+                <ReadOnlyField label="Notes" value={source.notes || "-"} />
+              </>
+            )}
+            derived={(source) => {
+              const outstanding = source.invoiceAmount === null ? null : source.invoiceAmount - (source.amountPaid ?? 0);
+              const days = daysOverdue(source.dueDate);
+              return (
+                <div className="sm:col-span-3">
+                  <LineReadout
+                    label="Derived"
+                    text={
+                      outstanding === null
+                        ? "An invoice amount is needed to derive the outstanding balance."
+                        : `Outstanding ${formatCurrency(outstanding, config.currencySymbol)}, ${days === null ? "cannot be aged without a due date" : days <= 0 ? "not yet due" : `${days} days overdue`}.`
+                    }
+                  />
+                </div>
+              );
+            }}
+          />
 
           <FinFieldset title="Section commentary">
             <div className="col-span-full">
@@ -144,7 +186,7 @@ export function CreditorsSection({
                 rows={3}
                 value={data.commentary}
                 onChange={(commentary) => onChange({ ...data, commentary })}
-                placeholder="Payment arrangements, disputes, suppliers on stop-supply, anything affecting due dates."
+                placeholder="Disputes, payment plans, early settlement discounts and any expected late payments."
               />
             </div>
           </FinFieldset>

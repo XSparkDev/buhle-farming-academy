@@ -126,6 +126,7 @@ export interface RevenueLine {
   id: string;
   /** ISO timestamp set when the row is first created. */
   createdAt?: string;
+  updatedAt?: string;
   categoryId: string;
   description: string;
   /** Customer, funder or partner the income relates to. */
@@ -239,6 +240,7 @@ export interface BudgetLine {
   id: string;
   /** ISO timestamp set when the row is first created. */
   createdAt?: string;
+  updatedAt?: string;
   budgetId: string;
   /** The financial year the line belongs to, e.g. "2026/27". A Budget Monitor
    *  export routinely spans two years, and merging them silently would report one
@@ -305,6 +307,7 @@ export interface DebtorRecord {
   id: string;
   /** ISO timestamp set when the row is first created. */
   createdAt?: string;
+  updatedAt?: string;
   customer: string;
   invoiceNumber: string;
   invoiceDate: string;
@@ -338,6 +341,7 @@ export interface CreditorRecord {
   id: string;
   /** ISO timestamp set when the row is first created. */
   createdAt?: string;
+  updatedAt?: string;
   supplier: string;
   invoiceNumber: string;
   invoiceDate: string;
@@ -392,6 +396,7 @@ export interface ExpenseLine {
   id: string;
   /** ISO timestamp set when the row is first created. */
   createdAt?: string;
+  updatedAt?: string;
   categoryId: string;
   /** Feeds gross profit; see CostType. Blank means unclassified (overhead). */
   costType: CostType;

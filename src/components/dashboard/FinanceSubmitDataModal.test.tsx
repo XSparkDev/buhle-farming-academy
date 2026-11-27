@@ -60,18 +60,25 @@ async function goToSection(name: RegExp) {
   await user.click(await screen.findByRole("button", { name }));
 }
 
+/** Fields live inside the one open block; form-only sections such as Cash Flow
+ *  use the page itself. Scoping avoids confusing a field label with a filter. */
+function fieldScope(): HTMLElement {
+  const save = screen.queryAllByRole("button", { name: "Save" }).at(-1);
+  return save ? (save.closest("article") as HTMLElement) : document.body;
+}
+
 /**
  * Field lookups are prefix regexes: a required field renders with a trailing "*"
  * marker, so an exact string match would never resolve.
  */
 async function setNumber(label: RegExp, value: number) {
-  const field = screen.getByLabelText(label);
+  const field = within(fieldScope()).getByLabelText(label);
   await user.clear(field);
   await user.type(field, String(value));
 }
 
 async function setText(label: RegExp, value: string) {
-  const field = screen.getByLabelText(label);
+  const field = within(fieldScope()).getByLabelText(label);
   await user.clear(field);
   await user.type(field, value);
 }
@@ -79,9 +86,15 @@ async function setText(label: RegExp, value: string) {
 /** Date inputs need the ISO value set directly; typing into their segments is
  *  unreliable in jsdom and reads ambiguously in the test. */
 async function setDate(label: RegExp, value: string) {
-  const field = screen.getByLabelText(label);
+  const field = within(fieldScope()).getByLabelText(label);
   await user.clear(field);
   await user.type(field, value);
+}
+
+/** A block only writes its draft to the report on Save. */
+async function saveOpenRecord() {
+  const save = (await screen.findAllByRole("button", { name: "Save" })).at(-1) as HTMLElement;
+  await user.click(save);
 }
 
 type Overrides = {
@@ -128,6 +141,7 @@ async function fillMinimumValidReport(overrides: Partial<Overrides> = {}) {
   await setText(/^Description/, "Short courses");
   await setNumber(/^Budget/, 400000);
   await setNumber(/^Actual/, v.revenueActual);
+  await saveOpenRecord();
 
   await goToSection(/^Cash Flow/);
   await setNumber(/^Opening bank balance/, v.openingBank);
@@ -140,6 +154,7 @@ async function fillMinimumValidReport(overrides: Partial<Overrides> = {}) {
   await setText(/^Budget line/, "Marketing");
   await setNumber(/^Approved budget/, v.budgetApproved);
   await setNumber(/^Actual expenditure/, v.budgetActual);
+  await saveOpenRecord();
 
   await goToSection(/^Debtors/);
   await user.click(await screen.findByRole("button", { name: /Add debtor/ }));
@@ -148,6 +163,7 @@ async function fillMinimumValidReport(overrides: Partial<Overrides> = {}) {
   await setDate(/^Due date/, v.debtorDue);
   await setNumber(/^Invoice amount/, v.debtorInvoice);
   await setNumber(/^Amount received/, v.debtorReceived);
+  await saveOpenRecord();
 
   await goToSection(/^Creditors/);
   await user.click(await screen.findByRole("button", { name: /Add creditor/ }));
@@ -155,12 +171,14 @@ async function fillMinimumValidReport(overrides: Partial<Overrides> = {}) {
   await setText(/^Invoice number/, "BILL-1");
   await setDate(/^Due date/, v.creditorDue);
   await setNumber(/^Invoice amount/, v.creditorInvoice);
+  await saveOpenRecord();
 
   await goToSection(/^Profitability/);
   await user.click(await screen.findByRole("button", { name: /Add expense line/ }));
-  await user.selectOptions(screen.getByLabelText(/^Category/), "Payroll");
+  await user.selectOptions(within(fieldScope()).getByLabelText(/^Category/), "Payroll");
   await setText(/^Description/, "Salaries");
   await setNumber(/^Actual/, v.expenseActual);
+  await saveOpenRecord();
 }
 
 async function goToReview() {
@@ -446,6 +464,7 @@ describe("Finance Data Submission", () => {
     await goToSection(/^Revenue/);
     await user.click(await screen.findByRole("button", { name: /Add revenue line/ }));
     await setNumber(/^Actual/, 450000);
+    await saveOpenRecord();
     await user.click(await screen.findByRole("button", { name: /Save Draft/ }));
 
     await waitFor(() => expect(currentStore.financeReports).toHaveLength(1));

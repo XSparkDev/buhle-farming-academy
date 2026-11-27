@@ -2,13 +2,13 @@ import {
   FinEmptyRow,
   FinFieldset,
   FinNumberField,
-  FinRecordCard,
-  FinRecordList,
-  FinRecordScroll,
   FinSelectField,
   FinTextArea,
   FinTextField,
 } from "./FinanceFields";
+import { EditableRegister } from "./EditableRegister";
+import { ReadOnlyField, type SummaryColumn } from "../RecordBlock";
+import { formatTimestamp } from "../../../data/format";
 import {
   FinanceDataQualityNote,
   FinanceNotApplicableToggle,
@@ -50,10 +50,19 @@ export function BudgetsSection({
 }) {
   const summary = calculateBudgets(data);
 
-  const update = (id: string, patch: Partial<BudgetLine>) =>
-    onChange({ ...data, lines: data.lines.map((l) => (l.id === id ? { ...l, ...patch } : l)) });
-
   const kpi = (id: string) => kpis.find((k) => k.id === id);
+
+  const money = (value: number | null) => (value === null ? "-" : formatCurrency(value, config.currencySymbol));
+
+  const columns: SummaryColumn<BudgetLine>[] = [
+    { key: "budgetId", label: "Budget ID", render: (row) => row.budgetId || "-" },
+    { key: "budgetLine", label: "Budget line", render: (row) => row.budgetLine || row.category || "-" },
+    { key: "department", label: "Department", render: (row) => row.department || "-" },
+    { key: "status", label: "Status", render: (row) => row.status || "-" },
+    { key: "approvedBudget", label: "Approved", render: (row) => money(row.approvedBudget) },
+    { key: "actualExpenditure", label: "Actual", render: (row) => money(row.actualExpenditure) },
+    { key: "createdAt", label: "Created", render: (row) => formatTimestamp(row.createdAt) },
+  ];
 
   return (
     <div className="flex flex-col gap-4">
@@ -123,79 +132,105 @@ export function BudgetsSection({
             />
           )}
 
-          <FinRecordList
+          <EditableRegister<BudgetLine>
             title="Budget lines"
             description="One row per budget line, as structured in the Budget Monitor workbook."
             addLabel="Add budget line"
-            onAdd={() => onChange({ ...data, lines: [...data.lines, blankBudgetLine()] })}
-          >
-            
-            {data.lines.length === 0 ? (
-              <FinEmptyRow text="No budget lines yet. Add one, or import the budget sheet from the Budget Monitor workbook." />
-            ) : (
-              <FinRecordScroll>
-                {data.lines.map((line, index) => {
-                  const derived = summary?.lines[index];
-                  return (
-                    <FinRecordCard
-                      key={line.id}
-                      title={line.budgetLine || line.category || "New budget line"}
-                      onRemove={() => onChange({ ...data, lines: data.lines.filter((l) => l.id !== line.id) })}
-                      removeLabel={`Remove budget line ${line.budgetLine || ""}`}
-                    >
-                      <FinTextField label="Budget ID" value={line.budgetId} onChange={(budgetId) => update(line.id, { budgetId })} required />
-                      <FinTextField
-                        label="Financial year"
-                        value={line.financialYear}
-                        onChange={(financialYear) => update(line.id, { financialYear })}
-                        hint="e.g. 2026/27. Keeps two years in one export apart."
-                      />
-                      <FinTextField
-                        label="Period"
-                        value={line.period}
-                        onChange={(period) => update(line.id, { period })}
-                        hint="Blank means the reporting period of this submission."
-                      />
-                      <FinTextField label="Budget line" value={line.budgetLine} onChange={(budgetLine) => update(line.id, { budgetLine })} required />
-                      <FinTextField label="Category" value={line.category} onChange={(category) => update(line.id, { category })} />
-                      <FinSelectField
-                        label="Department"
-                        value={line.department}
-                        options={departmentOptions}
-                        onChange={(department) => update(line.id, { department })}
-                      />
-                      <FinTextField label="Cost centre" value={line.costCentre} onChange={(costCentre) => update(line.id, { costCentre })} />
-                      <FinTextField label="Project" value={line.project} onChange={(project) => update(line.id, { project })} />
-                      <FinTextField label="Funder" value={line.funder} onChange={(funder) => update(line.id, { funder })} />
-                      <FinSelectField
-                        label="Status"
-                        value={line.status}
-                        options={STATUSES}
-                        onChange={(status) => update(line.id, { status })}
-                        placeholder="Not stated"
-                      />
-                      <FinNumberField label="Approved budget" value={line.approvedBudget} onChange={(approvedBudget) => update(line.id, { approvedBudget })} prefix={config.currencySymbol} required />
-                      <FinNumberField label="Revised budget" value={line.revisedBudget} onChange={(revisedBudget) => update(line.id, { revisedBudget })} prefix={config.currencySymbol} hint="Takes precedence over the approved figure." />
-                      <FinNumberField label="Actual expenditure" value={line.actualExpenditure} onChange={(actualExpenditure) => update(line.id, { actualExpenditure })} prefix={config.currencySymbol} required />
-                      <FinNumberField label="Committed expenditure" value={line.committedExpenditure} onChange={(committedExpenditure) => update(line.id, { committedExpenditure })} prefix={config.currencySymbol} hint="Purchase orders and contracts signed but not yet invoiced." />
-                      <FinNumberField label="Forecast expenditure" value={line.forecastExpenditure} onChange={(forecastExpenditure) => update(line.id, { forecastExpenditure })} prefix={config.currencySymbol} />
-                      <FinTextField label="Notes" value={line.notes} onChange={(notes) => update(line.id, { notes })} />
-                      <div className="sm:col-span-2 lg:col-span-4">
-                        <LineReadout
-                          label="Derived"
-                          text={
-                            derived?.remaining === null || derived === undefined
-                              ? "Budget and actual are both needed to derive remaining budget."
-                              : `Remaining ${formatCurrency(derived.remaining, config.currencySymbol)}, utilisation ${derived.utilisationPct === null ? "not derivable" : `${derived.utilisationPct.toFixed(1)}%`}, variance ${formatCurrency(derived.variance, config.currencySymbol)}${derived.overspent ? " - OVERSPENT" : ""}.`
-                          }
-                        />
-                      </div>
-                    </FinRecordCard>
-                  );
-                })}
-              </FinRecordScroll>
+            rows={data.lines}
+            onChange={(lines) => onChange({ ...data, lines })}
+            blank={() => blankBudgetLine()}
+            columns={columns}
+            nameFor={(row) => `budget line "${row.budgetLine || row.budgetId || "untitled"}"`}
+            searchKeys={["budgetId", "budgetLine", "category", "project", "funder", "notes"]}
+            searchLabel="Search budget lines"
+            statusKey="status"
+            statuses={STATUSES}
+            ownerKey="department"
+            owners={departmentOptions}
+            dateKey="period"
+            extraFields={[{ key: "department", label: "Department", options: departmentOptions }]}
+            validate={(draft, others) => {
+              const issues: string[] = [];
+              const blank = (value: string | null | undefined) => value === null || value === undefined || String(value).trim() === "";
+              if (blank(draft.budgetId)) issues.push("Budget ID is required.");
+              if (blank(draft.budgetLine) && blank(draft.category) && blank(draft.costCentre)) {
+                issues.push("Budget line description is required.");
+              }
+              if (draft.approvedBudget === null && draft.revisedBudget === null) {
+                issues.push("Approved or revised budget is required.");
+              }
+              if (draft.actualExpenditure === null) issues.push("Actual expenditure is required.");
+              if (!blank(draft.budgetId) && others.some((r) => r.budgetId.trim().toLowerCase() === draft.budgetId.trim().toLowerCase())) {
+                issues.push(`Duplicate budget ID "${draft.budgetId}".`);
+              }
+              if (draft.approvedBudget !== null && draft.actualExpenditure !== null && draft.approvedBudget >= 0 && draft.actualExpenditure > draft.approvedBudget) {
+                issues.push("Actual expenditure is above the approved budget - record a revised budget if this was authorised.");
+              }
+              return issues;
+            }}
+            editFields={(source, patch) => (
+              <>
+                <div className="sm:col-span-3 flex flex-col gap-2">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">Budget identity</p>
+                  <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+                    <FinTextField label="Budget ID" value={source.budgetId} onChange={(budgetId) => patch({ budgetId })} required />
+                    <FinTextField label="Financial year" value={source.financialYear} onChange={(financialYear) => patch({ financialYear })} hint="e.g. 2026/27. Keeps two years in one export apart." />
+                    <FinTextField label="Period" value={source.period} onChange={(period) => patch({ period })} hint="Blank means the reporting period of this submission." />
+                    <FinTextField label="Budget line" value={source.budgetLine} onChange={(budgetLine) => patch({ budgetLine })} required />
+                    <FinTextField label="Category" value={source.category} onChange={(category) => patch({ category })} />
+                    <FinSelectField label="Department" value={source.department} options={departmentOptions} onChange={(department) => patch({ department })} />
+                    <FinTextField label="Cost centre" value={source.costCentre} onChange={(costCentre) => patch({ costCentre })} />
+                    <FinTextField label="Project" value={source.project} onChange={(project) => patch({ project })} />
+                    <FinTextField label="Funder" value={source.funder} onChange={(funder) => patch({ funder })} />
+                    <FinSelectField label="Status" value={source.status} options={STATUSES} onChange={(status) => patch({ status })} placeholder="Not stated" />
+                  </div>
+                </div>
+                <div className="sm:col-span-3 flex flex-col gap-2">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">Figures</p>
+                  <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+                    <FinNumberField label="Approved budget" value={source.approvedBudget} onChange={(approvedBudget) => patch({ approvedBudget })} prefix={config.currencySymbol} />
+                    <FinNumberField label="Revised budget" value={source.revisedBudget} onChange={(revisedBudget) => patch({ revisedBudget })} prefix={config.currencySymbol} hint="Takes precedence over the approved figure." />
+                    <FinNumberField label="Actual expenditure" value={source.actualExpenditure} onChange={(actualExpenditure) => patch({ actualExpenditure })} prefix={config.currencySymbol} required />
+                    <FinNumberField label="Committed expenditure" value={source.committedExpenditure} onChange={(committedExpenditure) => patch({ committedExpenditure })} prefix={config.currencySymbol} hint="Purchase orders and contracts signed but not yet invoiced." />
+                    <FinNumberField label="Forecast expenditure" value={source.forecastExpenditure} onChange={(forecastExpenditure) => patch({ forecastExpenditure })} prefix={config.currencySymbol} />
+                    <FinTextField label="Notes" value={source.notes} onChange={(notes) => patch({ notes })} />
+                  </div>
+                </div>
+              </>
             )}
-          </FinRecordList>
+            readOnly={(source) => (
+              <>
+                <ReadOnlyField label="Financial year" value={source.financialYear || "-" } />
+                <ReadOnlyField label="Period" value={source.period || "-" } />
+                <ReadOnlyField label="Category" value={source.category || "-" } />
+                <ReadOnlyField label="Department" value={source.department || "-" } />
+                <ReadOnlyField label="Cost centre" value={source.costCentre || "-" } />
+                <ReadOnlyField label="Project" value={source.project || "-" } />
+                <ReadOnlyField label="Funder" value={source.funder || "-" } />
+                <ReadOnlyField label="Approved budget" value={money(source.approvedBudget)} />
+                <ReadOnlyField label="Revised budget" value={money(source.revisedBudget)} />
+                <ReadOnlyField label="Actual expenditure" value={money(source.actualExpenditure)} />
+                <ReadOnlyField label="Committed expenditure" value={money(source.committedExpenditure)} />
+                <ReadOnlyField label="Forecast expenditure" value={money(source.forecastExpenditure)} />
+                <ReadOnlyField label="Notes" value={source.notes || "-"} />
+              </>
+            )}
+            derived={(source) => {
+              const derived = calculateBudgets({ ...data, lines: [source] })?.lines[0];
+              return (
+                <div className="sm:col-span-3">
+                  <LineReadout
+                    label="Derived"
+                    text={
+                      !derived || derived.remaining === null
+                        ? "Budget and actual are both needed to derive remaining budget."
+                        : `Remaining ${money(derived.remaining)}, utilisation ${derived.utilisationPct === null ? "not derivable" : `${derived.utilisationPct.toFixed(1)}%`}, variance ${money(derived.variance)}${derived.overspent ? " - OVERSPENT" : ""}.`
+                    }
+                  />
+                </div>
+              );
+            }}
+          />
 
           <FinFieldset title="Section commentary">
             <div className="col-span-full">

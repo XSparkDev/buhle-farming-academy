@@ -212,6 +212,11 @@ export interface CampaignRecord {
   spend: number | null;
   /** People reached. Not convertible with clicks; recorded as reported. */
   reach: number | null;
+  reachTarget?: number | null;
+  impressions?: number | null;
+  clicks?: number | null;
+  videoViews?: number | null;
+  followersGained?: number | null;
   /** Engagement figures as reported by the platform. Null means not known. */
   likes?: number | null;
   comments?: number | null;

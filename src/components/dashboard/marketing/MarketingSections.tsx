@@ -43,6 +43,8 @@ import {
   summariseWebsite,
 } from "../../../data/marketingEngine";
 import { mockAnalyticsSnapshot } from "../../../data/marketingAnalytics";
+import { ProgressBar } from "../../kpi/Infographics";
+import { ReadoutStrip } from "../ReadoutStrip";
 
 /**
  * The five Marketing registers.
@@ -515,6 +517,20 @@ export function CampaignSection({
     <div className="flex flex-col gap-4">
       <MarketingSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
       <DataSourceHint />
+      <ReadoutStrip
+        chips={[
+          { label: "Campaigns", value: data.records.length },
+          { label: "Total reach", value: data.records.reduce((s, r) => s + (r.reach ?? 0), 0) },
+          { label: "Reach target", value: data.records.reduce((s, r) => s + (r.reachTarget ?? 0), 0) },
+        ]}
+        details={
+          <ProgressBar
+            label="Reach against target"
+            value={data.records.reduce((s, r) => s + (r.reach ?? 0), 0)}
+            target={data.records.reduce((s, r) => s + (r.reachTarget ?? 0), 0)}
+          />
+        }
+      />
       <NotApplicable
         checked={data.notApplicable}
         onChange={(notApplicable) => onChange({ ...data, notApplicable })}
@@ -639,6 +655,41 @@ export function CampaignSection({
                   label: "Reach",
                   render: (row, patch) => (
                     <NumberField label="Reach" value={row.reach} onChange={(v) => patch({ reach: v } as never)} />
+                  ),
+                },
+                {
+                  key: "reachTarget",
+                  label: "Reach target",
+                  render: (row, patch) => (
+                    <NumberField label="Reach target" value={row.reachTarget ?? null} onChange={(v) => patch({ reachTarget: v } as never)} />
+                  ),
+                },
+                {
+                  key: "impressions",
+                  label: "Impressions",
+                  render: (row, patch) => (
+                    <NumberField label="Impressions" value={row.impressions ?? null} onChange={(v) => patch({ impressions: v } as never)} />
+                  ),
+                },
+                {
+                  key: "clicks",
+                  label: "Clicks",
+                  render: (row, patch) => (
+                    <NumberField label="Clicks" value={row.clicks ?? null} onChange={(v) => patch({ clicks: v } as never)} />
+                  ),
+                },
+                {
+                  key: "videoViews",
+                  label: "Video views",
+                  render: (row, patch) => (
+                    <NumberField label="Video views" value={row.videoViews ?? null} onChange={(v) => patch({ videoViews: v } as never)} />
+                  ),
+                },
+                {
+                  key: "followersGained",
+                  label: "Followers gained",
+                  render: (row, patch) => (
+                    <NumberField label="Followers gained" value={row.followersGained ?? null} onChange={(v) => patch({ followersGained: v } as never)} />
                   ),
                 },
                 {

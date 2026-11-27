@@ -8,6 +8,7 @@ import { StatusBadge } from "../components/kpi/StatusBadge";
 import { departmentDisplayName } from "../data/masterData";
 import { projectTrackerFlag } from "../data/projectTracker";
 import { projectReportRows } from "../data/businessDevelopmentEngine";
+import { downloadCsv, toCsv } from "../data/csv";
 import type { ActionStatus } from "../types";
 
 const TABS = [
@@ -21,20 +22,6 @@ const TABS = [
 type TabKey = (typeof TABS)[number]["key"];
 
 const actionStatuses: ActionStatus[] = ["Open", "In Progress", "Completed", "Overdue", "Cancelled"];
-
-function toCsv(rows: (string | number)[][]): string {
-  return rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
-}
-
-function download(filename: string, content: string) {
-  const blob = new Blob([content], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(url);
-}
 
 function Panel({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -83,7 +70,7 @@ export function Reports() {
 
   function runExport(label: string, filename: string, rows: (string | number)[][]) {
     try {
-      download(filename, toCsv(rows));
+      downloadCsv(filename, toCsv(rows));
       toast.success(`${label} exported successfully`);
     } catch {
       toast.error(`Unable to export ${label.toLowerCase()}`);

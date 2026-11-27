@@ -2,6 +2,7 @@ import { useEffect, useState, type Dispatch, type ReactNode, type MutableRefObje
 import { RecordBlock, ReadOnlyField, type SummaryColumn } from "../RecordBlock";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { RegisterFilterBar } from "../RegisterFilterBar";
+import { ReadoutStrip } from "../ReadoutStrip";
 import { useRegisterFilter } from "../useRegisterFilter";
 import { useRegisterEditor, type RecordEditState, type RegisterEditHandle } from "../useRegisterEditor";
 import { ProgressBarSegmented } from "../ProgressBarSegmented";
@@ -135,6 +136,12 @@ function SectionShell({
         kind={report.dataSource?.kind === "Manual Entry" ? "Manual entry" : "Not submitted"}
         period={report.reportingPeriod}
         footnote="Typed by the Business Development office from the pipeline record"
+      />
+      <ReadoutStrip
+        chips={[
+          { label: "Source", value: report.dataSource?.kind === "Manual Entry" ? "Manual entry" : "Not submitted" },
+          { label: "Period", value: report.reportingPeriod || "-" },
+        ]}
       />
       <p className="text-[11px] text-ink-soft/50">
         Data source shows how this section's figures got here: Manual entry = typed in by a person; Analytics Import =

@@ -1,9 +1,11 @@
+import { BlockRecordTable } from "../BlockRecordTable";
+import { draftIssues } from "../blockRecordValidation";
+import { validateFarmingReport } from "../../../data/farmingValidation";
 import {
   Checkbox,
   Fieldset,
   NumberField,
   Readout,
-  RecordTable,
   SelectField,
   TextArea,
   TextField,
@@ -184,8 +186,6 @@ export function ProductionSection({
   config: FarmingConfig;
 }) {
   const summary = summariseProduction(report);
-  const update = (id: string, patch: Partial<ProductionRecord>) =>
-    onChange({ ...data, records: data.records.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
 
   return (
     <div className="flex flex-col gap-4">
@@ -207,11 +207,18 @@ export function ProductionSection({
             title="Crop register (typed)"
             description="One row per planting. A yield needs its unit, and losses are recorded apart from yield so a good harvest that spoiled is not read as a bad harvest."
           >
-            <RecordTable<ProductionRecord>
+            <BlockRecordTable<ProductionRecord>
+              onChange={(records) => onChange({ ...data, records })}
+              blank={() => ({ ...blankProductionRecord(), id: uid() })}
+              summary={["crop", "plot", "plantingDate", "areaHa", "yieldQuantity"]}
+              dateKey="plantingDate"
+              filterKeys={["crop", "plot"]}
+              validate={(draft, others) =>
+                draftIssues("production", draft, others, (records) =>
+                  validateFarmingReport({ ...report, production: { ...data, notApplicable: false, records } }, { config }).issues
+                )
+              }
               rows={data.records}
-              onUpdate={update}
-              onRemove={(id) => onChange({ ...data, records: data.records.filter((r) => r.id !== id) })}
-              onAdd={() => onChange({ ...data, records: [...data.records, { ...blankProductionRecord(), id: uid() }] })}
               addLabel="Add crop record"
               emptyText="No crops recorded. Harvest volume and area under production come from this table."
               columns={[
@@ -423,8 +430,6 @@ export function LivestockSection({
   config: FarmingConfig;
 }) {
   const summary = summariseLivestock(report);
-  const update = (id: string, patch: Partial<LivestockRecord>) =>
-    onChange({ ...data, records: data.records.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
 
   return (
     <div className="flex flex-col gap-4">
@@ -446,11 +451,18 @@ export function LivestockSection({
             title="Livestock register (typed)"
             description="A count date is required on every row: this register is the denominator of both the mortality rate and the disease incidence rate, and a stock figure without a date cannot be used as one."
           >
-            <RecordTable<LivestockRecord>
+            <BlockRecordTable<LivestockRecord>
+              onChange={(records) => onChange({ ...data, records })}
+              blank={() => ({ ...blankLivestockRecord(), id: uid() })}
+              summary={["category", "breed", "countDate", "headCount", "location"]}
+              dateKey="countDate"
+              filterKeys={["category", "location"]}
+              validate={(draft, others) =>
+                draftIssues("livestock", draft, others, (records) =>
+                  validateFarmingReport({ ...report, livestock: { ...data, notApplicable: false, records } }, { config }).issues
+                )
+              }
               rows={data.records}
-              onUpdate={update}
-              onRemove={(id) => onChange({ ...data, records: data.records.filter((r) => r.id !== id) })}
-              onAdd={() => onChange({ ...data, records: [...data.records, { ...blankLivestockRecord(), id: uid() }] })}
               addLabel="Add livestock count"
               emptyText="No livestock recorded. Mortality rate and disease incidence both need this table before they can be calculated at all."
               columns={[
@@ -625,8 +637,6 @@ export function MortalitySection({
   config: FarmingConfig;
 }) {
   const summary = summariseMortality(report, config);
-  const update = (id: string, patch: Partial<MortalityRecord>) =>
-    onChange({ ...data, records: data.records.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
 
   return (
     <div className="flex flex-col gap-4">
@@ -648,11 +658,20 @@ export function MortalitySection({
             title="Mortality register (typed)"
             description="The rate is derived from these deaths and the Livestock register, never typed. Unconfirmed deaths can be recorded but left out of the rate."
           >
-            <RecordTable<MortalityRecord>
+            <BlockRecordTable<MortalityRecord>
+              onChange={(records) => onChange({ ...data, records })}
+              blank={() => ({ ...blankMortalityRecord(), id: uid() })}
+              summary={["category", "date", "headCount", "reportedBy"]}
+              statusKey="cause"
+              ownerKey="reportedBy"
+              dateKey="date"
+              filterKeys={["category"]}
+              validate={(draft, others) =>
+                draftIssues("mortality", draft, others, (records) =>
+                  validateFarmingReport({ ...report, mortality: { ...data, notApplicable: false, records } }, { config }).issues
+                )
+              }
               rows={data.records}
-              onUpdate={update}
-              onRemove={(id) => onChange({ ...data, records: data.records.filter((r) => r.id !== id) })}
-              onAdd={() => onChange({ ...data, records: [...data.records, { ...blankMortalityRecord(), id: uid() }] })}
               addLabel="Add mortality record"
               emptyText="No deaths recorded. That is a good season, not missing data - but say so here rather than leaving the section empty."
               columns={[
@@ -846,8 +865,6 @@ export function DiseaseSection({
   config: FarmingConfig;
 }) {
   const summary = summariseDisease(report);
-  const update = (id: string, patch: Partial<DiseaseRecord>) =>
-    onChange({ ...data, records: data.records.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
 
   return (
     <div className="flex flex-col gap-4">
@@ -869,11 +886,19 @@ export function DiseaseSection({
             title="Disease register (typed)"
             description="A confirmed diagnosis and an unconfirmed suspicion are recorded differently, because they are different claims. Incidence is derived from these cases against the Livestock register."
           >
-            <RecordTable<DiseaseRecord>
+            <BlockRecordTable<DiseaseRecord>
+              onChange={(records) => onChange({ ...data, records })}
+              blank={() => ({ ...blankDiseaseRecord(), id: uid() })}
+              summary={["disease", "category", "onsetDate", "headCount"]}
+              statusKey="outcome"
+              dateKey="onsetDate"
+              filterKeys={["category", "disease"]}
+              validate={(draft, others) =>
+                draftIssues("disease", draft, others, (records) =>
+                  validateFarmingReport({ ...report, disease: { ...data, notApplicable: false, records } }, { config }).issues
+                )
+              }
               rows={data.records}
-              onUpdate={update}
-              onRemove={(id) => onChange({ ...data, records: data.records.filter((r) => r.id !== id) })}
-              onAdd={() => onChange({ ...data, records: [...data.records, { ...blankDiseaseRecord(), id: uid() }] })}
               addLabel="Add disease case"
               emptyText="No disease cases recorded. No outbreaks this season is worth stating here."
               columns={[
@@ -1074,8 +1099,6 @@ export function WaterSection({
   config: FarmingConfig;
 }) {
   const summary = summariseWater(report);
-  const update = (id: string, patch: Partial<WaterRecord>) =>
-    onChange({ ...data, records: data.records.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
 
   return (
     <div className="flex flex-col gap-4">
@@ -1097,11 +1120,18 @@ export function WaterSection({
             title="Water register (typed)"
             description="Meter readings, abstracted volumes and licence references. Licence expiry is captured because an expired abstraction permit is a compliance finding, not a filing detail."
           >
-            <RecordTable<WaterRecord>
+            <BlockRecordTable<WaterRecord>
+              onChange={(records) => onChange({ ...data, records })}
+              blank={() => ({ ...blankWaterRecord(), id: uid() })}
+              summary={["source", "readingDate", "volumeUsed", "volumeUnit", "meterPoint"]}
+              dateKey="readingDate"
+              filterKeys={["source", "use"]}
+              validate={(draft, others) =>
+                draftIssues("water", draft, others, (records) =>
+                  validateFarmingReport({ ...report, water: { ...data, notApplicable: false, records } }, { config }).issues
+                )
+              }
               rows={data.records}
-              onUpdate={update}
-              onRemove={(id) => onChange({ ...data, records: data.records.filter((r) => r.id !== id) })}
-              onAdd={() => onChange({ ...data, records: [...data.records, { ...blankWaterRecord(), id: uid() }] })}
               addLabel="Add water reading"
               emptyText="No water readings recorded. Abstraction volume comes from this table."
               columns={[
@@ -1290,8 +1320,6 @@ export function SalesSection({
   config: FarmingConfig;
 }) {
   const summary = summariseSales(report);
-  const update = (id: string, patch: Partial<SalesRecord>) =>
-    onChange({ ...data, records: data.records.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
 
   return (
     <div className="flex flex-col gap-4">
@@ -1313,11 +1341,20 @@ export function SalesSection({
             title="Sales register (typed)"
             description="Quantity and unit price only. Revenue is quantity times price, calculated by the engine. A line with no price is a real sale of unknown value, so it is recorded and left out of the total rather than valued at zero."
           >
-            <RecordTable<SalesRecord>
+            <BlockRecordTable<SalesRecord>
+              onChange={(records) => onChange({ ...data, records })}
+              blank={() => ({ ...blankSalesRecord(), id: uid() })}
+              summary={["product", "saleDate", "channel", "quantity", "buyer"]}
+              statusKey="paymentStatus"
+              dateKey="saleDate"
+              filterKeys={["channel", "product"]}
+              money={["unitPrice"]}
+              validate={(draft, others) =>
+                draftIssues("sales", draft, others, (records) =>
+                  validateFarmingReport({ ...report, sales: { ...data, notApplicable: false, records } }, { config }).issues
+                )
+              }
               rows={data.records}
-              onUpdate={update}
-              onRemove={(id) => onChange({ ...data, records: data.records.filter((r) => r.id !== id) })}
-              onAdd={() => onChange({ ...data, records: [...data.records, { ...blankSalesRecord(), id: uid() }] })}
               addLabel="Add sale"
               emptyText="No sales recorded. Farm revenue comes from this table."
               columns={[
@@ -1503,8 +1540,6 @@ export function CostsSection({
   config: FarmingConfig;
 }) {
   const summary = summariseCosts(report);
-  const update = (id: string, patch: Partial<CostRecord>) =>
-    onChange({ ...data, records: data.records.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
 
   return (
     <div className="flex flex-col gap-4">
@@ -1526,11 +1561,19 @@ export function CostsSection({
             title="Cost register (typed)"
             description="One row per cost. The amount is required: a cost line with no amount makes the season total understate cost, which flatters the margin sitting beside it."
           >
-            <RecordTable<CostRecord>
+            <BlockRecordTable<CostRecord>
+              onChange={(records) => onChange({ ...data, records })}
+              blank={() => ({ ...blankCostRecord(), id: uid() })}
+              summary={["category", "date", "costCentre", "amount", "supplier"]}
+              dateKey="date"
+              filterKeys={["category", "costCentre"]}
+              money={["amount"]}
+              validate={(draft, others) =>
+                draftIssues("costs", draft, others, (records) =>
+                  validateFarmingReport({ ...report, costs: { ...data, notApplicable: false, records } }, { config }).issues
+                )
+              }
               rows={data.records}
-              onUpdate={update}
-              onRemove={(id) => onChange({ ...data, records: data.records.filter((r) => r.id !== id) })}
-              onAdd={() => onChange({ ...data, records: [...data.records, { ...blankCostRecord(), id: uid() }] })}
               addLabel="Add cost"
               emptyText="No costs recorded. Total cost and feed ratio come from this table."
               columns={[

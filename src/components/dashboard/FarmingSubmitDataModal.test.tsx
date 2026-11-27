@@ -73,6 +73,15 @@ async function markNotApplicable(what: RegExp) {
   await user.click(screen.getByRole("checkbox", { name: what }));
 }
 
+/** The record that is currently open in edit mode. */
+function openBlock(): HTMLElement {
+  return screen.getByRole("button", { name: "Save" }).closest("article") as HTMLElement;
+}
+
+async function saveOpenBlock() {
+  await user.click(within(openBlock()).getByRole("button", { name: "Save" }));
+}
+
 async function reviewSubmission() {
   await goToSection(/^Costs/);
   await user.click(screen.getByRole("button", { name: /Review Submission/ }));
@@ -83,7 +92,7 @@ async function reviewSubmission() {
 async function addOneSale() {
   await goToSection(/^Sales/);
   await user.click(screen.getByRole("button", { name: /Add sale/ }));
-  const row = screen.getByRole("group", { name: /Row 1/ });
+  const row = openBlock();
   await user.type(within(row).getByLabelText(/^Sale date/), "2026-10-02");
   await user.type(within(row).getByLabelText(/^Product/), "Spinach");
   await user.selectOptions(within(row).getByLabelText(/^Channel/), DEFAULT_FARMING_CONFIG.salesChannels[0]);
@@ -91,17 +100,19 @@ async function addOneSale() {
   await user.type(within(row).getByLabelText(/^Unit/), "kg");
   await user.type(within(row).getByLabelText(/^Price per unit/), "12.50");
   await user.selectOptions(within(row).getByLabelText(/^Payment status/), "Paid");
+  await saveOpenBlock();
 }
 
 /** A cost line needs a date, category, centre, description and amount. */
 async function addOneFeedCost() {
   await goToSection(/^Costs/);
   await user.click(screen.getByRole("button", { name: /Add cost/ }));
-  const row = screen.getByRole("group", { name: /Row 1/ });
+  const row = openBlock();
   await user.type(within(row).getByLabelText(/^Date/), "2026-10-03");
   await user.selectOptions(within(row).getByLabelText(/^Category/), "Feed");
   await user.selectOptions(within(row).getByLabelText(/^Cost centre/), "Livestock");
   await user.type(within(row).getByLabelText(/^Amount/), "2000");
+  await saveOpenBlock();
 }
 
 /** Marks the six registers that are not part of the scenario Not Applicable,
@@ -212,11 +223,12 @@ describe("FarmingSubmitDataModal", () => {
 
     await goToSection(/^Mortality/);
     await user.click(screen.getByRole("button", { name: /Add mortality record/ }));
-    const row = screen.getByRole("group", { name: /Row 1/ });
+    const row = openBlock();
     await user.selectOptions(within(row).getByLabelText(/^Category/), "Cattle");
     await user.type(within(row).getByLabelText(/^Date/), "2026-09-04");
     await user.type(within(row).getByLabelText(/^Head lost/), "2");
     await user.selectOptions(within(row).getByLabelText(/^Cause \(required\)|^Cause$/), "Unknown");
+    await saveOpenBlock();
 
     await goToSection(/^Production/);
     await markNotApplicable(/Production reporting/);

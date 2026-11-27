@@ -15,8 +15,7 @@ import { HrSubmitDataModal } from "./HrSubmitDataModal";
 import { MarketingSubmitDataModal } from "./MarketingSubmitDataModal";
 import { OperationsSubmitDataModal } from "./OperationsSubmitDataModal";
 
-const PANEL_ROWS = [
-  "Section figures",
+const REMOVED_ROWS = [
   "KPI status",
   "Department Health",
   "Headline KPI",
@@ -51,27 +50,19 @@ const DEPARTMENTS: [string, ComponentType<{ open: boolean; onClose: () => void }
 ];
 
 describe("submission section panel", () => {
-  it.each(DEPARTMENTS)("sits at the top of the %s submission with all seven views", (_name, Modal) => {
-    renderModal(Modal);
-    const panel = screen.getByTestId("section-panel");
-    for (const row of PANEL_ROWS) {
-      expect(screen.getByRole("button", { name: new RegExp(`^(Expand|Collapse) ${row}$`) })).toBeTruthy();
-    }
-    // The first view is open by default and it is the only one.
-    expect(panel.querySelectorAll('[aria-expanded="true"]').length).toBe(1);
-    expect(screen.getByRole("button", { name: "Collapse Section figures" })).toBeTruthy();
-    cleanup();
-  });
-
-  it("opens one view at a time", async () => {
+  it.each(DEPARTMENTS)("shows Section figures only in the %s submission", async (name, Modal) => {
     const user = userEvent.setup();
-    renderModal(BdSubmitDataModal);
-
-    await user.click(screen.getByRole("button", { name: "Expand Department Health" }));
-
-    expect(screen.getByTestId("section-panel").querySelectorAll('[aria-expanded="true"]').length).toBe(1);
-    expect(screen.getByRole("button", { name: "Expand Section figures" })).toBeTruthy();
-    expect(screen.getByText(/Weighted 100 \/ 55 \/ 10/)).toBeTruthy();
+    renderModal(Modal);
+    // HR opens on Attendance, which derives no figures, so it has no panel.
+    if (name === "Human Resources") {
+      expect(screen.queryByTestId("section-panel")).toBeNull();
+      await user.click(screen.getByRole("button", { name: /^Leave/ }));
+    }
+    expect(screen.getByRole("button", { name: "Collapse Section figures" })).toBeTruthy();
+    for (const row of REMOVED_ROWS) {
+      expect(screen.queryByRole("button", { name: new RegExp(`^(Expand|Collapse) ${row}$`) })).toBeNull();
+    }
+    cleanup();
   });
 
   it("puts the panel first, the register next and the commentary last", () => {

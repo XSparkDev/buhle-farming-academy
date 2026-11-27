@@ -141,24 +141,12 @@ describe("Operations submission modal", () => {
     expect((screen.getByRole("button", { name: /Add registration/ }) as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it("states that a KPI with no approved threshold cannot be Green", async () => {
+  it("never claims a Green verdict for a KPI with no approved threshold", async () => {
     renderModal();
 
-    const openPreview = async () =>
-      user.click(await screen.findByRole("button", { name: "Expand Early Warning preview" }));
-    await goToSection(/^Enrolment/);
-    await openPreview();
-
-    // With an empty register there is nothing to give a verdict on at all, and
-    // the section must say that rather than reporting zero learners.
-    expect((await screen.findAllByText(/No registrations recorded/i)).length).toBeGreaterThan(0);
-
-    // Once a figure exists, the enrolment section previews its KPIs. No
-    // Operations threshold is approved, so the wording must be explicit rather
-    // than a reassuring colour.
+    // No Operations threshold is approved, so even once a figure exists nothing
+    // on the page may claim a Green verdict.
     await addOneValidEnrolment();
-    expect((await screen.findAllByText(/Threshold not configured/i)).length).toBeGreaterThan(0);
-    // And nothing on the page may claim a Green verdict.
     expect(screen.queryByText(/^Green$/)).toBeNull();
   });
 

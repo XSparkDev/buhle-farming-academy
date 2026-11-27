@@ -263,8 +263,11 @@ describe("Marketing submission modal", () => {
     await user.click(screen.getByRole("button", { name: /Validate rows/ }));
     await user.click(await screen.findByRole("button", { name: /Import 1 row/ }));
 
-    const row = await screen.findByRole("group", { name: /Row 1/ });
-    expect(within(row).getByDisplayValue("2026-09")).toBeTruthy();
+    const toggle = await screen.findByRole("button", { name: /Expand record 1/ });
+    await user.click(toggle);
+    const record = toggle.closest("article") as HTMLElement;
+    expect(within(record).getAllByText("2026-09").length).toBeGreaterThan(0);
+    expect(within(record).getByText("Created")).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: /Save Draft/ }));
     await waitFor(() => expect(currentStore.marketingReports.length).toBe(1));

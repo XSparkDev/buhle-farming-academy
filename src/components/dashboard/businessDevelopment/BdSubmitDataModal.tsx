@@ -444,6 +444,18 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
                   editRef={proposalEditRef}
                   onCarryForward={carryForwardProposal}
                   onAutoCarry={carryForwardProposal}
+                  onRemoveLinked={(proposal) =>
+                    update({
+                      newBusiness: {
+                        ...working.newBusiness,
+                        newBusiness: working.newBusiness.newBusiness.filter((n) => n.proposalId !== proposal.id),
+                      },
+                      opportunities: {
+                        ...working.opportunities,
+                        opportunities: working.opportunities.opportunities.filter((o) => o.proposalId !== proposal.id),
+                      },
+                    })
+                  }
                 />
               )}
               {step === "newBusiness" && (

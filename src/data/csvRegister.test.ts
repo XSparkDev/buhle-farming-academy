@@ -98,6 +98,44 @@ describe("Marketing register CSV", () => {
     const preview = buildCsvPreview(spec, headers, rows, suggestCsvMapping(headers, spec.fields));
     expect(preview.rejected[0].issues[0].message).toContain("cannot exceed sessions");
   });
+
+  it("gives imported rows an id, a createdAt and the default status", () => {
+    const spec = enquiryCsvSpec(DEFAULT_MARKETING_CONFIG);
+    const headers = ["First name", "Cell", "Channel", "Date received", "Programme interest"];
+    const rows = [["Thabo", "0821234567", "Website form", "2026-09-01", "Learnership"]];
+    const preview = buildCsvPreview(spec, headers, rows, suggestCsvMapping(headers, spec.fields), () => "generated-id");
+    expect(preview.accepted[0].id).toBe("generated-id");
+    expect(preview.accepted[0].createdAt).toBeTruthy();
+    expect(preview.accepted[0].status).toBe("New");
+  });
+
+  it("rejects a duplicate cell number, including against rows already in the register", () => {
+    const spec = enquiryCsvSpec(DEFAULT_MARKETING_CONFIG);
+    const headers = ["First name", "Cell", "Channel", "Date received", "Programme interest"];
+    const mapping = suggestCsvMapping(headers, spec.fields);
+    const existing = [
+      {
+        ...spec.parse(
+          {
+            firstName: "Existing",
+            cell: "0821234567",
+            channel: "Phone",
+            dateReceived: "2026-09-01",
+            programmeInterest: "Learnership",
+          },
+          () => "existing-id"
+        ).record!,
+      },
+    ];
+    const rows = [
+      ["Thabo", "082 123 4567", "Website form", "2026-09-02", "Learnership"],
+      ["Nomsa", "0831234567", "Website form", "2026-09-02", "Learnership"],
+    ];
+    const preview = buildCsvPreview(spec, headers, rows, mapping, undefined, existing);
+    expect(preview.accepted).toHaveLength(1);
+    expect(preview.accepted[0].cell).toBe("+27831234567");
+    expect(preview.rejected[0].issues[0].message).toBe("Duplicate cell number");
+  });
 });
 
 describe("Business Development register CSV", () => {

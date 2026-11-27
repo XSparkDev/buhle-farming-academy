@@ -160,6 +160,7 @@ export const DEFAULT_MARKETING_CONFIG: MarketingConfig = {
 export function blankEnquiryRecord() {
   return {
     id: "",
+    createdAt: new Date().toISOString(),
     firstName: "",
     surname: "",
     cell: "",
@@ -182,6 +183,7 @@ export function blankEnquiryRecord() {
 export function blankCampaignRecord() {
   return {
     id: "",
+    createdAt: new Date().toISOString(),
     name: "",
     channel: "" as CampaignChannel | "",
     status: "" as CampaignStatus | "",
@@ -205,6 +207,7 @@ export function blankCampaignRecord() {
 export function blankLeadSourceRecord() {
   return {
     id: "",
+    createdAt: new Date().toISOString(),
     source: "" as LeadSource | "",
     period: "",
     leadsGenerated: null,
@@ -218,6 +221,7 @@ export function blankLeadSourceRecord() {
 export function blankPartnershipRecord() {
   return {
     id: "",
+    createdAt: new Date().toISOString(),
     partner: "",
     type: "" as PartnershipType | "",
     status: "" as PartnershipStatus | "",
@@ -233,6 +237,7 @@ export function blankPartnershipRecord() {
 export function blankWebsiteActivityRecord() {
   return {
     id: "",
+    createdAt: new Date().toISOString(),
     period: "",
     startDate: "",
     endDate: "",

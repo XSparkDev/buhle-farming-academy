@@ -4,6 +4,7 @@ export interface ConfirmAction {
   label: string;
   onClick: () => void;
   tone?: "primary" | "danger" | "quiet";
+  disabled?: boolean;
 }
 
 /** Accessible confirmation dialog: labelled, modal, Escape closes, focus is
@@ -81,11 +82,12 @@ export function ConfirmDialog({
               key={action.label}
               ref={index === 0 ? firstRef : undefined}
               type="button"
+              disabled={action.disabled}
               onClick={() => {
                 action.onClick();
                 onClose();
               }}
-              className={`rounded-full px-4 py-2 text-sm font-semibold ${
+              className={`rounded-full px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40 ${
                 action.tone === "danger"
                   ? "bg-rose-600 text-white hover:bg-rose-700"
                   : action.tone === "quiet"

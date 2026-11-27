@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { act, useEffect } from "react";
 import { describe, expect, it } from "vitest";
 import { AuthProvider } from "../../../auth/AuthContext";
@@ -226,5 +227,17 @@ describe("Marketing health summary", () => {
 
     expect(within(quality()).getByText("Draft in progress")).toBeTruthy();
     expect(quality().textContent).toMatch(/has not been submitted/i);
+  });
+
+  it("opens the health summary as one Overview / Metrics / Notes accordion at a time", async () => {
+    renderSummary();
+
+    expect(screen.getByRole("button", { name: "Expand Overview" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Expand Notes" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Collapse Metrics" })).toBeTruthy();
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "Expand Overview" }));
+    expect(screen.getByRole("button", { name: "Collapse Overview" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Expand Metrics" })).toBeTruthy();
   });
 });

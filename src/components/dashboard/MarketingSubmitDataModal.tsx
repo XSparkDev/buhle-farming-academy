@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Modal } from "../common/Modal";
 import { HowItWorksPanel } from "../common/HowItWorksPanel";
 import { StatusBadge } from "../kpi/StatusBadge";
@@ -20,9 +20,13 @@ import {
 import {
   MARKETING_SECTION_KEYS,
   MARKETING_SECTION_LABELS,
+  type LeadSourceRecord,
   type MarketingReport,
   type MarketingSectionKey,
+  type PartnershipRecord,
+  type WebsiteActivityRecord,
 } from "../../types/marketing";
+import type { RecordEditState, RegisterEditHandle } from "./useRegisterEditor";
 import type { Kpi } from "../../types";
 import {
   CampaignSection,
@@ -111,6 +115,14 @@ export function MarketingSubmitDataModal({ open, onClose }: { open: boolean; onC
   const [issues, setIssues] = useState<MarketingValidationIssue[]>([]);
   const [nextDateOverride] = useState<string | null>(null);
   const [done, setDone] = useState<{ nextDueDate?: string; nextPeriod?: string; warnings: number } | null>(null);
+  // One open record per register, held here so a half-typed record survives a
+  // move to another step.
+  const [leadEdit, setLeadEdit] = useState<RecordEditState<LeadSourceRecord> | null>(null);
+  const [partnershipEdit, setPartnershipEdit] = useState<RecordEditState<PartnershipRecord> | null>(null);
+  const [websiteEdit, setWebsiteEdit] = useState<RecordEditState<WebsiteActivityRecord> | null>(null);
+  const leadEditRef = useRef<RegisterEditHandle | null>(null);
+  const partnershipEditRef = useRef<RegisterEditHandle | null>(null);
+  const websiteEditRef = useRef<RegisterEditHandle | null>(null);
 
   const working = useMemo(() => {
     if (!cycle) return null;
@@ -360,6 +372,9 @@ export function MarketingSubmitDataModal({ open, onClose }: { open: boolean; onC
                   onChange={(leads) => update({ leads })}
                   kpis={kpis}
                   config={marketingConfig}
+                  edit={leadEdit}
+                  setEdit={setLeadEdit}
+                  editRef={leadEditRef}
                 />
               )}
               {step === "partnerships" && (
@@ -369,6 +384,9 @@ export function MarketingSubmitDataModal({ open, onClose }: { open: boolean; onC
                   onChange={(partnerships) => update({ partnerships })}
                   kpis={kpis}
                   config={marketingConfig}
+                  edit={partnershipEdit}
+                  setEdit={setPartnershipEdit}
+                  editRef={partnershipEditRef}
                 />
               )}
               {step === "website" && (
@@ -378,6 +396,9 @@ export function MarketingSubmitDataModal({ open, onClose }: { open: boolean; onC
                   onChange={(website) => update({ website })}
                   kpis={kpis}
                   config={marketingConfig}
+                  edit={websiteEdit}
+                  setEdit={setWebsiteEdit}
+                  editRef={websiteEditRef}
                 />
               )}
             </div>

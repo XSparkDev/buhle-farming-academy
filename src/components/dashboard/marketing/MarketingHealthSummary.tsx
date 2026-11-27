@@ -4,6 +4,7 @@ import { getOpenMarketingCycle } from "../../../data/cycleEngine";
 import { previewMarketingStatus } from "../../../data/marketingEngine";
 import { formatValue as formatKpiValue } from "../../../data/kpiEngine";
 import { KpiFigure } from "../KpiFigure";
+import { AccordionGroup } from "../../common/Accordion";
 import { StatusBadge } from "../../kpi/StatusBadge";
 import type { Kpi } from "../../../types";
 import {
@@ -124,6 +125,26 @@ export function MarketingHealthSummary() {
         </p>
       </div>
 
+      <AccordionGroup
+        defaultOpen="metrics"
+        items={[
+          {
+            id: "overview",
+            title: "Overview",
+            summary: quality.label,
+            detail: (
+              <p className="text-xs leading-relaxed text-ink-soft/70">
+                {quality.detail} Every figure shown in Metrics is calculated from a Marketing register; nothing is
+                typed directly into a KPI.
+              </p>
+            ),
+          },
+          {
+            id: "metrics",
+            title: "Metrics",
+            summary: `${MARKETING_SECTION_KEYS.length} registers feed ${HEADLINE_ROWS.length} headline figures`,
+            detail: (
+              <>
       <div className="mt-4 overflow-x-auto">
         <table className="w-full min-w-[38rem] border-collapse text-sm">
           <thead>
@@ -173,12 +194,25 @@ export function MarketingHealthSummary() {
         </table>
       </div>
 
-      <p className="mt-3 text-[11px] text-ink-soft/40">
+
+              </>
+            ),
+          },
+          {
+            id: "notes",
+            title: "Notes",
+            summary: "Thresholds, no-data rows and how to read them",
+            detail: (
+              <p className="text-[11px] leading-relaxed text-ink-soft/50">
         Every figure above is calculated from a Marketing register by the Marketing engine. Rows marked No data are
         waiting on a submission, not reporting a result of zero. Six of the eight carry no approved threshold yet and
         are monitored without a Green/Amber/Red verdict; only Student (Training) Enquiries and Enquiry to Enrolment Conversion
         have approved limits.
       </p>
+            ),
+          },
+        ]}
+      />
     </section>
   );
 }

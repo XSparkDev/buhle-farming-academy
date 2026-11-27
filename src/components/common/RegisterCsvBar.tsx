@@ -62,6 +62,7 @@ export function RegisterCsvBar<T>({
           <CsvImportWizard
             spec={spec}
             existingCount={records.length}
+            existing={records}
             onCancel={() => setOpen(false)}
             onCommit={(imported, mode) => {
               onImport(imported, mode);

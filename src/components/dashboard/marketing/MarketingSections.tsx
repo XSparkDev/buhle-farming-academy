@@ -1,3 +1,4 @@
+import type { Dispatch, MutableRefObject, SetStateAction } from "react";
 import {
   Checkbox,
   Fieldset,
@@ -21,6 +22,7 @@ import type {
   MarketingLeadData,
   MarketingPartnershipData,
   MarketingReport,
+  MarketingSectionKey,
   MarketingWebsiteData,
   PartnershipRecord,
   WebsiteActivityRecord,
@@ -41,8 +43,14 @@ import {
   summarisePartnerships,
   summariseWebsite,
 } from "../../../data/marketingEngine";
-import { ProgressBar } from "../../kpi/Infographics";
+import { BarList, DonutChart, ProgressBar } from "../../kpi/Infographics";
 import { ReadoutStrip } from "../ReadoutStrip";
+import { RecordBlock, ReadOnlyField, type SummaryColumn } from "../RecordBlock";
+import { RegisterFilterBar } from "../RegisterFilterBar";
+import { StatusChip } from "../StatusChip";
+import { useRegisterFilter } from "../useRegisterFilter";
+import { useRegisterEditor, type RecordEditState, type RegisterEditHandle } from "../useRegisterEditor";
+import { validateMarketingReport } from "../../../data/marketingValidation";
 import { RegisterCsvBar } from "../../common/RegisterCsvBar";
 import {
   campaignCsvSpec,
@@ -164,6 +172,73 @@ function NotApplicable({
   what: string;
 }) {
   return <NotApplicableToggle checked={checked} onChange={onChange} what={what} />;
+}
+
+export interface MarketingRegisterEditProps<T> {
+  edit: RecordEditState<T> | null;
+  setEdit: Dispatch<SetStateAction<RecordEditState<T> | null>>;
+  editRef?: MutableRefObject<RegisterEditHandle | null>;
+}
+
+/** Expand all / Collapse all / + Add, with the one-open-record rule stated in
+ *  words next to the disabled button rather than only implied by it. */
+function RegisterControls({
+  onExpandAll,
+  onCollapseAll,
+  onAdd,
+  addLabel,
+  blocked,
+}: {
+  onExpandAll: () => void;
+  onCollapseAll: () => void;
+  onAdd: () => void;
+  addLabel: string;
+  blocked: boolean;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <button
+        type="button"
+        onClick={onExpandAll}
+        className="rounded-full border border-ink/10 px-3 py-1 text-[11px] font-semibold text-ink-soft/60 hover:bg-ink/5"
+      >
+        Expand all
+      </button>
+      <button
+        type="button"
+        onClick={onCollapseAll}
+        className="rounded-full border border-ink/10 px-3 py-1 text-[11px] font-semibold text-ink-soft/60 hover:bg-ink/5"
+      >
+        Collapse all
+      </button>
+      <button
+        type="button"
+        disabled={blocked}
+        onClick={onAdd}
+        className="rounded-full border border-ink/15 px-3 py-1 text-[11px] font-semibold text-ink hover:bg-ink/5 disabled:opacity-40"
+      >
+        + {addLabel}
+      </button>
+      {blocked && <span className="text-[11px] text-ink-soft/50">Save or cancel the open record first</span>}
+    </div>
+  );
+}
+
+/** Messages for the one record being edited. The validation engine labels
+ *  issues by section and row number; the row prefix is removed because the
+ *  record itself is already on screen. */
+function draftIssues<T>(
+  report: MarketingReport,
+  data: object,
+  rows: T[],
+  draft: T,
+  section: MarketingSectionKey,
+  config: MarketingConfig
+): string[] {
+  const candidate = { ...report, [section]: { ...data, records: [...rows, draft] } } as MarketingReport;
+  return validateMarketingReport(candidate, { config }).bySection[section].issues.map((issue) =>
+    issue.message.replace(/^(Enquiry|Campaign|Lead|Partnership|Website)[^:]*\d+\s*-\s*/i, "")
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -437,69 +512,84 @@ export function EnquirySection({
             />
           </Fieldset>
 
+          <ReadoutStrip
+            chips={[
+              { label: "Enquiries recorded", value: count(summary?.total) },
+              { label: "Converted", value: count(summary?.converted) },
+              {
+                label: "Conversion rate",
+                value: summary?.conversionRatePct === null || summary?.conversionRatePct === undefined ? "-" : pct(summary.conversionRatePct),
+                hint: summary?.conversionRatePct === null || summary?.conversionRatePct === undefined ? "Not derivable yet" : undefined,
+              },
+              { label: "Still deciding", value: count(summary?.open), hint: "Not a failure, just unresolved" },
+            ]}
+          />
+
+          <>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <Readout label="Enquiries recorded" value={count(summary?.total)} />
+                  <Readout label="Excluding duplicates" value={count(summary?.totalExcludingDuplicates)} />
+                  <Readout label="Converted" value={count(summary?.converted)} />
+                  <Readout label="Still deciding" value={count(summary?.open)} hint="Not a failure, just unresolved" />
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <Readout
+                    label="Average days to first contact"
+                    value={
+                      averageResponse === null
+                        ? "Not derivable yet"
+                        : `${averageResponse.toLocaleString("en-ZA", { maximumFractionDigits: 1 })} days`
+                    }
+                    hint="From New to first Contacted, from the status history on each enquiry"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <Readout
+                    label="Conversion rate"
+                    value={pct(summary?.conversionRatePct)}
+                    hint="Converted of all enquiries, excluding duplicates"
+                  />
+                  <Readout
+                    label="Reportable rate"
+                    value={pct(summary?.reportableConversionRatePct)}
+                    hint="Excludes unverified contacts entirely"
+                  />
+                  <Readout label="Unverifiable contacts" value={count(summary?.unverifiable)} />
+                  <Readout label="Duplicates excluded" value={count(summary?.duplicates)} />
+                </div>
+
+                {summary && summary.outcomesRecorded === 0 && (
+                  <NoDataNote
+                    what="Conversion rate"
+                    reason={`No outcome has been recorded for any of the ${summary.totalExcludingDuplicates} enquiries. Reporting 0% would say every enquiry failed, which is not what is known, so the KPI will be left uncalculated.`}
+                  />
+                )}
+
+                <MarketingWarningPreview
+                  config={config}
+                  items={[
+                    {
+                      kpi: enqKpi,
+                      value: summary?.total ?? null,
+                      emptyNote: "No enquiries recorded.",
+                      label: "Student (Training) Enquiries",
+                    },
+                    {
+                      kpi: convKpi,
+                      value: summary?.reportableConversionRatePct ?? null,
+                      emptyNote: "No outcomes recorded, so no rate to calculate.",
+                      label: "Enquiry to Enrolment Conversion",
+                    },
+                  ]}
+                />
+          </>
+
           <Commentary
             value={data.commentary}
             onChange={(v) => onChange({ ...data, commentary: v })}
             hint="What changed this month, and why"
-          />
-
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Readout label="Enquiries recorded" value={count(summary?.total)} />
-            <Readout label="Excluding duplicates" value={count(summary?.totalExcludingDuplicates)} />
-            <Readout label="Converted" value={count(summary?.converted)} />
-            <Readout label="Still deciding" value={count(summary?.open)} hint="Not a failure, just unresolved" />
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Readout
-              label="Average days to first contact"
-              value={
-                averageResponse === null
-                  ? "Not derivable yet"
-                  : `${averageResponse.toLocaleString("en-ZA", { maximumFractionDigits: 1 })} days`
-              }
-              hint="From New to first Contacted, from the status history on each enquiry"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Readout
-              label="Conversion rate"
-              value={pct(summary?.conversionRatePct)}
-              hint="Converted of all enquiries, excluding duplicates"
-            />
-            <Readout
-              label="Reportable rate"
-              value={pct(summary?.reportableConversionRatePct)}
-              hint="Excludes unverified contacts entirely"
-            />
-            <Readout label="Unverifiable contacts" value={count(summary?.unverifiable)} />
-            <Readout label="Duplicates excluded" value={count(summary?.duplicates)} />
-          </div>
-
-          {summary && summary.outcomesRecorded === 0 && (
-            <NoDataNote
-              what="Conversion rate"
-              reason={`No outcome has been recorded for any of the ${summary.totalExcludingDuplicates} enquiries. Reporting 0% would say every enquiry failed, which is not what is known, so the KPI will be left uncalculated.`}
-            />
-          )}
-
-          <MarketingWarningPreview
-            config={config}
-            items={[
-              {
-                kpi: enqKpi,
-                value: summary?.total ?? null,
-                emptyNote: "No enquiries recorded.",
-                label: "Student (Training) Enquiries",
-              },
-              {
-                kpi: convKpi,
-                value: summary?.reportableConversionRatePct ?? null,
-                emptyNote: "No outcomes recorded, so no rate to calculate.",
-                label: "Enquiry to Enrolment Conversion",
-              },
-            ]}
           />
         </>
       )}
@@ -528,6 +618,32 @@ export function CampaignSection({
   const update = (id: string, patch: Partial<CampaignRecord>) =>
     onChange({ ...data, records: data.records.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
 
+  // One view of the same records by channel: the donut counts campaigns, the
+  // bar list totals reach. Both are computed here and never typed.
+  const byChannel = new Map<string, { campaigns: number; reach: number }>();
+  for (const row of data.records) {
+    const channel = row.channel || "Unspecified";
+    const entry = byChannel.get(channel) ?? { campaigns: 0, reach: 0 };
+    entry.campaigns += 1;
+    entry.reach += row.reach ?? 0;
+    byChannel.set(channel, entry);
+  }
+  const channelSlices = [...byChannel.entries()].map(([channel, v]) => ({ label: channel, value: v.campaigns }));
+  const reachItems = [...byChannel.entries()].map(([channel, v]) => ({ label: channel, value: v.reach }));
+
+  /** The "Set a reach target" prompt focuses the target input in the register
+   *  rather than inventing a number on the operator's behalf. */
+  function focusReachTarget() {
+    const input = Array.from(document.querySelectorAll<HTMLInputElement>('input[type="number"]')).find((el) =>
+      el.closest("label")?.textContent?.includes("Reach target")
+    );
+    if (!input) return;
+    input.focus();
+    if (typeof input.scrollIntoView === "function") input.scrollIntoView({ block: "center" });
+  }
+
+  const today = new Date().getTime();
+
   return (
     <div className="flex flex-col gap-4">
       <MarketingSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
@@ -539,11 +655,18 @@ export function CampaignSection({
           { label: "Reach target", value: data.records.reduce((s, r) => s + (r.reachTarget ?? 0), 0) },
         ]}
         details={
-          <ProgressBar
-            label="Reach against target"
-            value={data.records.reduce((s, r) => s + (r.reach ?? 0), 0)}
-            target={data.records.reduce((s, r) => s + (r.reachTarget ?? 0), 0)}
-          />
+          <div className="flex flex-col gap-3">
+            <ProgressBar
+              label="Reach against target"
+              value={data.records.reduce((s, r) => s + (r.reach ?? 0), 0)}
+              target={data.records.reduce((s, r) => s + (r.reachTarget ?? 0), 0)}
+            />
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <Readout label="Campaigns" value={String(data.records.length)} />
+              <Readout label="Completed" value={count(summary?.completed)} />
+              <Readout label="Total spend" value={money(summary?.totalSpend, config.currencySymbol)} />
+            </div>
+          </div>
         }
       />
       <NotApplicable
@@ -737,8 +860,63 @@ export function CampaignSection({
                     <NumberField label="Retweets / shares (total)" value={row.shares ?? null} onChange={(v) => patch({ shares: v } as never)} />
                   ),
                 },
+                {
+                  key: "progress",
+                  label: "Reach, spend and time",
+                  wide: true,
+                  render: (row) => {
+                    const start = row.startDate ? new Date(row.startDate).getTime() : NaN;
+                    const end = row.endDate ? new Date(row.endDate).getTime() : NaN;
+                    const elapsed = Number.isFinite(start) && Number.isFinite(end) && end > start ? Math.min(1, Math.max(0, (today - start) / (end - start))) : null;
+                    return (
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        {row.reachTarget !== null && row.reachTarget !== undefined ? (
+                          <ProgressBar label="Reach vs target" value={row.reach ?? 0} target={row.reachTarget} />
+                        ) : (
+                          <div className="flex flex-col gap-1 rounded-xl border border-dashed border-butter-dark/60 bg-butter/10 px-2 py-1.5">
+                            <span className="text-[11px] font-semibold text-ink">Set a reach target</span>
+                            <button
+                              type="button"
+                              onClick={focusReachTarget}
+                              className="self-start rounded-full border border-ink/15 px-2 py-0.5 text-[10px] font-semibold text-ink hover:bg-white"
+                            >
+                              Go to Reach target
+                            </button>
+                          </div>
+                        )}
+                        {row.budget !== null && row.spend !== null ? (
+                          <ProgressBar label="Spend vs budget" value={row.spend} target={row.budget} />
+                        ) : (
+                          <span className="self-center text-[11px] text-ink-soft/50">
+                            Spend and budget are needed for a spend bar.
+                          </span>
+                        )}
+                        {elapsed !== null ? (
+                          <ProgressBar label="Time elapsed" value={Math.round(elapsed * 100)} target={100} />
+                        ) : (
+                          <span className="self-center text-[11px] text-ink-soft/50">
+                            Start and end dates are needed for a time bar.
+                          </span>
+                        )}
+                      </div>
+                    );
+                  },
+                },
               ]}
             />
+          </Fieldset>
+
+          <Fieldset title="Campaign mix" description="Counted from the campaign register. No figure here is typed.">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <p className="mb-2 text-xs font-semibold text-ink">Campaigns by channel group</p>
+                <DonutChart slices={channelSlices} title="Campaigns by channel group" />
+              </div>
+              <div>
+                <p className="mb-2 text-xs font-semibold text-ink">Reach by channel group</p>
+                <BarList items={reachItems} title="Reach by channel group" />
+              </div>
+            </div>
           </Fieldset>
 
           <Commentary
@@ -832,21 +1010,64 @@ export function LeadSection({
   onChange,
   kpis,
   config,
+  edit,
+  setEdit,
+  editRef,
 }: {
   report: MarketingReport;
   data: MarketingLeadData;
   onChange: (data: MarketingLeadData) => void;
   kpis: Kpi[];
   config: MarketingConfig;
-}) {
+} & MarketingRegisterEditProps<LeadSourceRecord>) {
   const summary = summariseLeads(report);
   const update = (id: string, patch: Partial<LeadSourceRecord>) =>
     onChange({ ...data, records: data.records.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
+
+  const filter = useRegisterFilter(data.records, {
+    searchKeys: ["source", "period", "notes"],
+    dateKey: "period",
+  });
+
+  const editor = useRegisterEditor<LeadSourceRecord>({
+    edit,
+    setEdit,
+    editRef,
+    validate: (draft) => draftIssues(report, data, data.records, draft, "leads", config),
+    commit: (id, draft) => update(id, draft),
+    dropRow: (id) => onChange({ ...data, records: data.records.filter((r) => r.id !== id) }),
+  });
+  const { patchDraft } = editor;
+
+  const summaryColumns: SummaryColumn<LeadSourceRecord>[] = [
+    { key: "source", label: "Source", render: (row) => row.source || "-" },
+    { key: "period", label: "Period", render: (row) => row.period || "-" },
+    { key: "generated", label: "Generated", render: (row) => count(row.leadsGenerated) },
+    { key: "qualified", label: "Qualified", render: (row) => count(row.leadsQualified) },
+    { key: "converted", label: "Converted", render: (row) => count(row.leadsConverted) },
+    { key: "spend", label: "Spend", render: (row) => money(row.spend, config.currencySymbol) },
+  ];
 
   return (
     <div className="flex flex-col gap-4">
       <MarketingSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
       <DataSourceHint />
+      <ReadoutStrip
+        chips={[
+          { label: "Leads generated", value: count(summary?.generated) },
+          { label: "Qualified", value: count(summary?.qualified) },
+          { label: "Converted", value: count(summary?.converted) },
+          { label: "Conversion rate", value: pct(summary?.conversionRatePct) },
+        ]}
+        details={
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <Readout label="Leads generated" value={count(summary?.generated)} />
+            <Readout label="Qualified" value={count(summary?.qualified)} />
+            <Readout label="Converted" value={count(summary?.converted)} />
+            <Readout label="Spend" value={money(summary?.totalSpend, config.currencySymbol)} />
+          </div>
+        }
+      />
       <NotApplicable
         checked={data.notApplicable}
         onChange={(notApplicable) => onChange({ ...data, notApplicable })}
@@ -861,8 +1082,8 @@ export function LeadSection({
       ) : (
         <>
           <Fieldset
-            title="Lead register (typed)"
-            description="One row per source per period, with the three counts that make a funnel: generated, qualified, converted. The rates are calculated from these, and the ordering is checked, because a funnel where more leads convert than were generated is a typing mistake rather than a result."
+            title="Lead register"
+            description="One compact row per source per period, with the three counts that make a funnel: generated, qualified, converted. The rates are calculated from these, and the ordering is checked, because a funnel where more leads convert than were generated is a typing mistake rather than a result."
             aside={
               <RegisterCsvBar
                 spec={leadGenerationCsvSpec(config)}
@@ -873,65 +1094,74 @@ export function LeadSection({
               />
             }
           >
-            <RecordTable<LeadSourceRecord>
-              rows={data.records}
-              onUpdate={update}
-              onRemove={(id) => onChange({ ...data, records: data.records.filter((r) => r.id !== id) })}
-              onAdd={() => onChange({ ...data, records: [...data.records, { ...blankLeadSourceRecord(), id: uid() }] })}
-              addLabel="Add lead source"
-              emptyText="No lead sources recorded yet."
-              columns={[
-                {
-                  key: "source",
-                  label: "Source",
-                  required: true,
-                  render: (row, patch) => (
-                    <SelectField
-                      label="Source"
-                      value={row.source}
-                      options={config.leadSources}
-                      required
-                      onChange={(v) => patch({ source: v } as never)}
-                    />
-                  ),
-                },
-                {
-                  key: "period",
-                  label: "Period",
-                  required: true,
-                  render: (row, patch) => <TextField label="Period" value={row.period} required onChange={(v) => patch({ period: v } as never)} />,
-                },
-                {
-                  key: "leadsGenerated",
-                  label: "Leads generated",
-                  required: true,
-                  render: (row, patch) => (
-                    <NumberField label="Leads generated" value={row.leadsGenerated} required onChange={(v) => patch({ leadsGenerated: v } as never)} />
-                  ),
-                },
-                {
-                  key: "leadsQualified",
-                  label: "Leads qualified",
-                  render: (row, patch) => (
-                    <NumberField label="Leads qualified" value={row.leadsQualified} onChange={(v) => patch({ leadsQualified: v } as never)} />
-                  ),
-                },
-                {
-                  key: "leadsConverted",
-                  label: "Leads converted",
-                  render: (row, patch) => (
-                    <NumberField label="Leads converted" value={row.leadsConverted} onChange={(v) => patch({ leadsConverted: v } as never)} />
-                  ),
-                },
-                {
-                  key: "spend",
-                  label: "Spend",
-                  render: (row, patch) => (
-                    <NumberField label="Spend" value={row.spend} suffix={config.currencySymbol} onChange={(v) => patch({ spend: v } as never)} />
-                  ),
-                },
-              ]}
+            <RegisterFilterBar
+              filter={filter.filter}
+              setFilter={filter.setFilter}
+              onClear={filter.clear}
+              showing={filter.filtered.length}
+              total={data.records.length}
+              searchLabel="Search source or period"
             />
+            <RegisterControls
+              onExpandAll={() => editor.expandAll(filter.filtered.map((r) => r.id))}
+              onCollapseAll={editor.collapseAll}
+              blocked={Boolean(edit)}
+              addLabel="Add lead source"
+              onAdd={() => {
+                const row = { ...blankLeadSourceRecord(), id: uid() };
+                onChange({ ...data, records: [...data.records, row] });
+                editor.startEdit(row, true);
+              }}
+            />
+            <div className="flex flex-col gap-2">
+              {filter.filtered.length === 0 ? (
+                <p className="rounded-xl bg-ink/[0.03] px-3 py-3 text-xs text-ink-soft/50">
+                  No lead sources recorded yet. Adjust the filters or add a lead source.
+                </p>
+              ) : (
+                filter.filtered.map((row, index) => {
+                  const isEditing = edit?.id === row.id;
+                  const source = isEditing ? edit.draft : row;
+                  return (
+                    <RecordBlock<LeadSourceRecord>
+                      key={row.id}
+                      row={source}
+                      index={index}
+                      summaryColumns={summaryColumns}
+                      expanded={editor.expanded.includes(row.id) || isEditing}
+                      editing={isEditing}
+                      errors={isEditing ? editor.errors : []}
+                      onToggle={() => editor.toggle(row.id)}
+                      onEdit={() => (isEditing ? editor.discardEdit() : editor.startEdit(row))}
+                      onSave={editor.saveEdit}
+                      onCancel={editor.discardEdit}
+                      createdAt={row.createdAt}
+                      editFields={
+                        <>
+                          <SelectField label="Source" value={source.source} options={config.leadSources} required onChange={(v) => patchDraft({ source: v } as never)} />
+                          <TextField label="Period" value={source.period} required onChange={(v) => patchDraft({ period: v })} placeholder="2026-09" />
+                          <NumberField label="Leads generated" value={source.leadsGenerated} required onChange={(v) => patchDraft({ leadsGenerated: v })} />
+                          <NumberField label="Leads qualified" value={source.leadsQualified} onChange={(v) => patchDraft({ leadsQualified: v })} />
+                          <NumberField label="Leads converted" value={source.leadsConverted} onChange={(v) => patchDraft({ leadsConverted: v })} />
+                          <NumberField label="Spend" value={source.spend} suffix={config.currencySymbol} onChange={(v) => patchDraft({ spend: v })} />
+                          <TextArea label="Notes" value={source.notes} rows={1} onChange={(v) => patchDraft({ notes: v })} />
+                        </>
+                      }
+                      readOnly={
+                        <>
+                          <ReadOnlyField label="Period" value={row.period || "-"} />
+                          <ReadOnlyField label="Leads generated" value={count(row.leadsGenerated)} />
+                          <ReadOnlyField label="Leads qualified" value={count(row.leadsQualified)} />
+                          <ReadOnlyField label="Leads converted" value={count(row.leadsConverted)} />
+                          <ReadOnlyField label="Spend" value={money(row.spend, config.currencySymbol)} />
+                          <ReadOnlyField label="Notes" value={row.notes || "-"} />
+                        </>
+                      }
+                    />
+                  );
+                })
+              )}
+            </div>
           </Fieldset>
 
           <Commentary
@@ -1028,6 +1258,9 @@ export function PartnershipSection({
   kpis,
   config,
   today = new Date(),
+  edit,
+  setEdit,
+  editRef,
 }: {
   report: MarketingReport;
   data: MarketingPartnershipData;
@@ -1035,15 +1268,71 @@ export function PartnershipSection({
   kpis: Kpi[];
   config: MarketingConfig;
   today?: Date;
-}) {
+} & MarketingRegisterEditProps<PartnershipRecord>) {
   const summary = summarisePartnerships(report, today);
   const update = (id: string, patch: Partial<PartnershipRecord>) =>
     onChange({ ...data, records: data.records.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
+
+  const filter = useRegisterFilter(data.records, {
+    searchKeys: ["partner", "contactPerson", "notes"],
+    statusKey: "status",
+    dateKey: "startDate",
+  });
+
+  const editor = useRegisterEditor<PartnershipRecord>({
+    edit,
+    setEdit,
+    editRef,
+    validate: (draft) => draftIssues(report, data, data.records, draft, "partnerships", config),
+    commit: (id, draft) => update(id, draft),
+    dropRow: (id) => onChange({ ...data, records: data.records.filter((r) => r.id !== id) }),
+  });
+  const { patchDraft } = editor;
+
+  const summaryColumns: SummaryColumn<PartnershipRecord>[] = [
+    {
+      key: "partner",
+      label: "Partner",
+      render: (row) => (
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate">{row.partner || "-"}</span>
+          {row.contactPerson && <span className="truncate text-[10px] font-normal text-ink-soft/50">{row.contactPerson}</span>}
+        </span>
+      ),
+    },
+    { key: "type", label: "Type", render: (row) => row.type || "-" },
+    { key: "startDate", label: "Started", render: (row) => row.startDate || "-" },
+    { key: "value", label: "Value", render: (row) => money(row.value, config.currencySymbol) },
+    { key: "contribution", label: "Contribution", render: (row) => row.contribution || "-" },
+  ];
 
   return (
     <div className="flex flex-col gap-4">
       <MarketingSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
       <DataSourceHint />
+      <ReadoutStrip
+        chips={[
+          { label: "Active", value: count(summary?.active), tone: "good" },
+          { label: "Prospects", value: count(summary?.prospects) },
+          { label: "Ended", value: count(summary?.ended) },
+          { label: "Partnership value", value: money(summary?.totalValue, config.currencySymbol) },
+        ]}
+        details={
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <Readout label="Partnerships on record" value={count(summary?.total)} />
+            <Readout
+              label="Partnership value"
+              value={money(summary?.totalValue, config.currencySymbol)}
+              hint="Cash and in-kind combined"
+            />
+            <Readout
+              label="Contributing nothing"
+              value={count(summary?.inactiveActive?.length)}
+              hint="Active but recorded no value"
+            />
+          </div>
+        }
+      />
       <NotApplicable
         checked={data.notApplicable}
         onChange={(notApplicable) => onChange({ ...data, notApplicable })}
@@ -1058,8 +1347,8 @@ export function PartnershipSection({
       ) : (
         <>
           <Fieldset
-            title="Partnership register (typed)"
-            description="One row per partner relationship. Lapsed partnerships stay in the register rather than being deleted, because one that ended is a fact worth reporting. A partnership running since January belongs in this month, not in January."
+            title="Partnership register"
+            description="One compact row per partner relationship. Lapsed partnerships stay in the register rather than being deleted, because one that ended is a fact worth reporting. A partnership running since January belongs in this month, not in January."
             aside={
               <RegisterCsvBar
                 spec={partnershipCsvSpec(config)}
@@ -1070,103 +1359,80 @@ export function PartnershipSection({
               />
             }
           >
-            <RecordTable<PartnershipRecord>
-              rows={data.records}
-              onUpdate={update}
-              onRemove={(id) => onChange({ ...data, records: data.records.filter((r) => r.id !== id) })}
-              onAdd={() => onChange({ ...data, records: [...data.records, { ...blankPartnershipRecord(), id: uid() }] })}
-              addLabel="Add partnership"
-              emptyText="No partnerships recorded yet."
-              columns={[
-                {
-                  key: "partner",
-                  label: "Partner",
-                  required: true,
-                  render: (row, patch) => <TextField label="Partner" value={row.partner} required onChange={(v) => patch({ partner: v } as never)} />,
-                },
-                {
-                  key: "type",
-                  label: "Type",
-                  required: true,
-                  render: (row, patch) => (
-                    <SelectField
-                      label="Type"
-                      value={row.type}
-                      options={config.partnershipTypes}
-                      required
-                      onChange={(v) => patch({ type: v } as never)}
-                    />
-                  ),
-                },
-                {
-                  key: "status",
-                  label: "Status",
-                  required: true,
-                  render: (row, patch) => (
-                    <SelectField
-                      label="Status"
-                      value={row.status}
-                      options={config.partnershipStatuses}
-                      required
-                      onChange={(v) => patch({ status: v } as never)}
-                    />
-                  ),
-                },
-                {
-                  key: "startDate",
-                  label: "Start date",
-                  required: true,
-                  render: (row, patch) => (
-                    <TextField label="Start date" type="date" value={row.startDate} required onChange={(v) => patch({ startDate: v } as never)} />
-                  ),
-                },
-                {
-                  key: "endDate",
-                  label: "End date",
-                  render: (row, patch) => (
-                    <TextField
-                      label="End date"
-                      type="date"
-                      value={row.endDate}
-                      onChange={(v) => patch({ endDate: v } as never)}
-                      hint="Required if the agreement has a fixed term."
-                    />
-                  ),
-                },
-                {
-                  key: "contribution",
-                  label: "Contribution",
-                  render: (row, patch) => (
-                    <SelectField
-                      label="Contribution"
-                      value={row.contribution}
-                      options={config.partnershipContributions}
-                      onChange={(v) => patch({ contribution: v } as never)}
-                    />
-                  ),
-                },
-                {
-                  key: "value",
-                  label: "Value",
-                  render: (row, patch) => (
-                    <NumberField
-                      label="Value"
-                      value={row.value}
-                      suffix={config.currencySymbol}
-                      onChange={(v) => patch({ value: v } as never)}
-                      hint="Required for cash contributions."
-                    />
-                  ),
-                },
-                {
-                  key: "contactPerson",
-                  label: "Contact",
-                  render: (row, patch) => (
-                    <TextField label="Contact person" value={row.contactPerson} onChange={(v) => patch({ contactPerson: v } as never)} />
-                  ),
-                },
-              ]}
+            <RegisterFilterBar
+              filter={filter.filter}
+              setFilter={filter.setFilter}
+              onClear={filter.clear}
+              showing={filter.filtered.length}
+              total={data.records.length}
+              statuses={config.partnershipStatuses}
+              searchLabel="Search partner or contact"
             />
+            <RegisterControls
+              onExpandAll={() => editor.expandAll(filter.filtered.map((r) => r.id))}
+              onCollapseAll={editor.collapseAll}
+              blocked={Boolean(edit)}
+              addLabel="Add partnership"
+              onAdd={() => {
+                const row = { ...blankPartnershipRecord(), id: uid() };
+                onChange({ ...data, records: [...data.records, row] });
+                editor.startEdit(row, true);
+              }}
+            />
+            <div className="flex flex-col gap-2">
+              {filter.filtered.length === 0 ? (
+                <p className="rounded-xl bg-ink/[0.03] px-3 py-3 text-xs text-ink-soft/50">
+                  No partnerships recorded yet. Adjust the filters or add a partnership.
+                </p>
+              ) : (
+                filter.filtered.map((row, index) => {
+                  const isEditing = edit?.id === row.id;
+                  const source = isEditing ? edit.draft : row;
+                  return (
+                    <RecordBlock<PartnershipRecord>
+                      key={row.id}
+                      row={source}
+                      index={index}
+                      summaryColumns={summaryColumns}
+                      status={row.status}
+                      expanded={editor.expanded.includes(row.id) || isEditing}
+                      editing={isEditing}
+                      errors={isEditing ? editor.errors : []}
+                      onToggle={() => editor.toggle(row.id)}
+                      onEdit={() => (isEditing ? editor.discardEdit() : editor.startEdit(row))}
+                      onSave={editor.saveEdit}
+                      onCancel={editor.discardEdit}
+                      createdAt={row.createdAt}
+                      editFields={
+                        <>
+                          <TextField label="Partner" value={source.partner} required onChange={(v) => patchDraft({ partner: v })} />
+                          <SelectField label="Type" value={source.type} options={config.partnershipTypes} required onChange={(v) => patchDraft({ type: v } as never)} />
+                          <SelectField label="Status" value={source.status} options={config.partnershipStatuses} required onChange={(v) => patchDraft({ status: v } as never)} />
+                          <TextField label="Start date" type="date" value={source.startDate} required onChange={(v) => patchDraft({ startDate: v })} />
+                          <TextField label="End date" type="date" value={source.endDate} onChange={(v) => patchDraft({ endDate: v })} />
+                          <SelectField label="Contribution" value={source.contribution} options={config.partnershipContributions} onChange={(v) => patchDraft({ contribution: v } as never)} />
+                          <NumberField label="Value" value={source.value} suffix={config.currencySymbol} onChange={(v) => patchDraft({ value: v })} />
+                          <TextField label="Contact person" value={source.contactPerson} onChange={(v) => patchDraft({ contactPerson: v })} />
+                          <TextArea label="Notes" value={source.notes} rows={1} onChange={(v) => patchDraft({ notes: v })} />
+                        </>
+                      }
+                      readOnly={
+                        <>
+                          <ReadOnlyField label="Type" value={row.type || "-"} />
+                          <ReadOnlyField label="Status" value={<StatusChip status={row.status} compact />} />
+                          <ReadOnlyField label="Start date" value={row.startDate || "-"} />
+                          <ReadOnlyField label="End date" value={row.endDate || "-"} />
+                          <ReadOnlyField label="Contribution" value={row.contribution || "-"} />
+                          <ReadOnlyField label="Value" value={money(row.value, config.currencySymbol)} />
+                          <ReadOnlyField label="Contact person" value={row.contactPerson || "-"} />
+                          <ReadOnlyField label="Notes" value={row.notes || "-"} />
+                        </>
+                      }
+                    />
+                  );
+                })
+              )}
+            </div>
           </Fieldset>
 
           <Commentary
@@ -1236,21 +1502,74 @@ export function WebsiteSection({
   onChange,
   kpis,
   config,
+  edit,
+  setEdit,
+  editRef,
 }: {
   report: MarketingReport;
   data: MarketingWebsiteData;
   onChange: (data: MarketingWebsiteData) => void;
   kpis: Kpi[];
   config: MarketingConfig;
-}) {
+} & MarketingRegisterEditProps<WebsiteActivityRecord>) {
   const summary = summariseWebsite(report);
   const update = (id: string, patch: Partial<WebsiteActivityRecord>) =>
     onChange({ ...data, records: data.records.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
+
+  const filter = useRegisterFilter(data.records, {
+    searchKeys: ["period", "topLandingPage", "notes"],
+    dateKey: "startDate",
+  });
+
+  const editor = useRegisterEditor<WebsiteActivityRecord>({
+    edit,
+    setEdit,
+    editRef,
+    validate: (draft) => draftIssues(report, data, data.records, draft, "website", config),
+    commit: (id, draft) => update(id, draft),
+    dropRow: (id) => onChange({ ...data, records: data.records.filter((r) => r.id !== id) }),
+  });
+  const { patchDraft } = editor;
+
+  const summaryColumns: SummaryColumn<WebsiteActivityRecord>[] = [
+    { key: "period", label: "Period", render: (row) => row.period || "-" },
+    { key: "sessions", label: "Sessions", render: (row) => count(row.sessions) },
+    { key: "uniqueVisitors", label: "Unique visitors", render: (row) => count(row.uniqueVisitors) },
+    { key: "enquiries", label: "Enquiries from site", render: (row) => count(row.enquiriesFromSite) },
+    { key: "conversions", label: "Conversions", render: (row) => count(row.conversions) },
+  ];
 
   return (
     <div className="flex flex-col gap-4">
       <MarketingSourceTag source={report.dataSource} reportingPeriod={report.reportingPeriod} />
       <DataSourceHint />
+      <ReadoutStrip
+        chips={[
+          { label: "Sessions", value: count(summary?.sessions) },
+          { label: "Unique visitors", value: count(summary?.uniqueVisitors) },
+          { label: "Enquiries from site", value: count(summary?.enquiriesFromSite) },
+          { label: "Site enquiry rate", value: pct(summary?.enquiryRatePct) },
+        ]}
+        details={
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <Readout
+              label="Returning visitor share"
+              value={pct(summary?.returningSharePct)}
+            />
+            <Readout
+              label="Site vs enquiry register"
+              value={
+                !summary
+                  ? "Not derivable yet"
+                  : summary.unmatchedSiteEnquiries
+                    ? `${summary.unmatchedSiteEnquiries} missing`
+                    : "Reconciles"
+              }
+              hint="Site-raised enquiries the enquiry register does not hold"
+            />
+          </div>
+        }
+      />
       <NotApplicable
         checked={data.notApplicable}
         onChange={(notApplicable) => onChange({ ...data, notApplicable })}
@@ -1279,7 +1598,7 @@ export function WebsiteSection({
         <>
           <Fieldset
             title="Website register (imported from analytics)"
-            description="One row per analytics period. The site enquiry figure is checked against the enquiry register, because the two describe the same month and if they disagree neither can be reported yet."
+            description="One compact row per analytics period. The site enquiry figure is checked against the enquiry register, because the two describe the same month and if they disagree neither can be reported yet."
             aside={
               <RegisterCsvBar
                 spec={websiteCsvSpec()}
@@ -1290,89 +1609,86 @@ export function WebsiteSection({
               />
             }
           >
-            <RecordTable<WebsiteActivityRecord>
-              rows={data.records}
-              onUpdate={update}
-              onRemove={(id) => onChange({ ...data, records: data.records.filter((r) => r.id !== id) })}
-              onAdd={() =>
-                onChange({ ...data, records: [...data.records, { ...blankWebsiteActivityRecord(), id: uid() }] })
-              }
-              addLabel="Add analytics period"
-              emptyText="No website activity recorded yet."
-              columns={[
-                {
-                  key: "period",
-                  label: "Period",
-                  required: true,
-                  render: (row, patch) => (
-                    <TextField
-                      label="Period"
-                      value={row.period}
-                      required
-                      onChange={(v) => patch({ period: v } as never)}
-                      placeholder="2026-09"
-                    />
-                  ),
-                },
-                {
-                  key: "startDate",
-                  label: "Start date",
-                  required: true,
-                  render: (row, patch) => (
-                    <TextField label="Start date" type="date" value={row.startDate} required onChange={(v) => patch({ startDate: v } as never)} />
-                  ),
-                },
-                {
-                  key: "endDate",
-                  label: "End date",
-                  required: true,
-                  render: (row, patch) => (
-                    <TextField label="End date" type="date" value={row.endDate} required onChange={(v) => patch({ endDate: v } as never)} />
-                  ),
-                },
-                {
-                  key: "sessions",
-                  label: "Sessions",
-                  required: true,
-                  render: (row, patch) => (
-                    <NumberField label="Sessions" value={row.sessions} required onChange={(v) => patch({ sessions: v } as never)} />
-                  ),
-                },
-                {
-                  key: "uniqueVisitors",
-                  label: "Unique visitors",
-                  render: (row, patch) => (
-                    <NumberField label="Unique visitors" value={row.uniqueVisitors} onChange={(v) => patch({ uniqueVisitors: v } as never)} />
-                  ),
-                },
-                {
-                  key: "enquiriesFromSite",
-                  label: "Enquiries from site",
-                  render: (row, patch) => (
-                    <NumberField
-                      label="Enquiries from site"
-                      value={row.enquiriesFromSite}
-                      onChange={(v) => patch({ enquiriesFromSite: v } as never)}
-                      hint="Must be at least the site-raised enquiries on the enquiry register."
-                    />
-                  ),
-                },
-                {
-                  key: "conversions",
-                  label: "Conversions",
-                  render: (row, patch) => (
-                    <NumberField label="Conversions" value={row.conversions} onChange={(v) => patch({ conversions: v } as never)} />
-                  ),
-                },
-                {
-                  key: "topLandingPage",
-                  label: "Top landing page",
-                  render: (row, patch) => (
-                    <TextField label="Top landing page" value={row.topLandingPage} onChange={(v) => patch({ topLandingPage: v } as never)} />
-                  ),
-                },
-              ]}
+            <RegisterFilterBar
+              filter={filter.filter}
+              setFilter={filter.setFilter}
+              onClear={filter.clear}
+              showing={filter.filtered.length}
+              total={data.records.length}
+              searchLabel="Search period or landing page"
             />
+            <RegisterControls
+              onExpandAll={() => editor.expandAll(filter.filtered.map((r) => r.id))}
+              onCollapseAll={editor.collapseAll}
+              blocked={Boolean(edit)}
+              addLabel="Add analytics period"
+              onAdd={() => {
+                const row = { ...blankWebsiteActivityRecord(), id: uid() };
+                onChange({ ...data, records: [...data.records, row] });
+                editor.startEdit(row, true);
+              }}
+            />
+            <div className="flex flex-col gap-2">
+              {filter.filtered.length === 0 ? (
+                <p className="rounded-xl bg-ink/[0.03] px-3 py-3 text-xs text-ink-soft/50">
+                  No website activity recorded yet. Adjust the filters, add a period, or import a CSV export.
+                </p>
+              ) : (
+                filter.filtered.map((row, index) => {
+                  const isEditing = edit?.id === row.id;
+                  const source = isEditing ? edit.draft : row;
+                  return (
+                    <RecordBlock<WebsiteActivityRecord>
+                      key={row.id}
+                      row={source}
+                      index={index}
+                      summaryColumns={summaryColumns}
+                      badge={
+                        <span className="hidden text-[10px] text-ink-soft/50 sm:inline">
+                          {row.startDate} to {row.endDate}
+                        </span>
+                      }
+                      expanded={editor.expanded.includes(row.id) || isEditing}
+                      editing={isEditing}
+                      errors={isEditing ? editor.errors : []}
+                      onToggle={() => editor.toggle(row.id)}
+                      onEdit={() => (isEditing ? editor.discardEdit() : editor.startEdit(row))}
+                      onSave={editor.saveEdit}
+                      onCancel={editor.discardEdit}
+                      createdAt={row.createdAt}
+                      editFields={
+                        <>
+                          <TextField label="Period" value={source.period} required onChange={(v) => patchDraft({ period: v })} placeholder="2026-09" />
+                          <TextField label="Start date" type="date" value={source.startDate} required onChange={(v) => patchDraft({ startDate: v })} />
+                          <TextField label="End date" type="date" value={source.endDate} required onChange={(v) => patchDraft({ endDate: v })} />
+                          <NumberField label="Sessions" value={source.sessions} required onChange={(v) => patchDraft({ sessions: v })} />
+                          <NumberField label="Unique visitors" value={source.uniqueVisitors} onChange={(v) => patchDraft({ uniqueVisitors: v })} />
+                          <NumberField
+                            label="Enquiries from site"
+                            value={source.enquiriesFromSite}
+                            onChange={(v) => patchDraft({ enquiriesFromSite: v })}
+                          />
+                          <NumberField label="Conversions" value={source.conversions} onChange={(v) => patchDraft({ conversions: v })} />
+                          <TextField label="Top landing page" value={source.topLandingPage} onChange={(v) => patchDraft({ topLandingPage: v })} />
+                          <TextArea label="Notes" value={source.notes} rows={1} onChange={(v) => patchDraft({ notes: v })} />
+                        </>
+                      }
+                      readOnly={
+                        <>
+                          <ReadOnlyField label="Period" value={row.period || "-"} />
+                          <ReadOnlyField label="Sessions" value={count(row.sessions)} />
+                          <ReadOnlyField label="Unique visitors" value={count(row.uniqueVisitors)} />
+                          <ReadOnlyField label="Enquiries from site" value={count(row.enquiriesFromSite)} />
+                          <ReadOnlyField label="Conversions" value={count(row.conversions)} />
+                          <ReadOnlyField label="Top landing page" value={row.topLandingPage || "-"} />
+                          <ReadOnlyField label="Notes" value={row.notes || "-"} />
+                        </>
+                      }
+                    />
+                  );
+                })
+              )}
+            </div>
           </Fieldset>
 
           <Commentary

@@ -35,11 +35,13 @@ async function readFile(file: File): Promise<string> {
 export function CsvImportWizard<T>({
   spec,
   existingCount,
+  existing = [],
   onCommit,
   onCancel,
 }: {
   spec: CsvRegisterSpec<T>;
   existingCount: number;
+  existing?: T[];
   onCommit: (records: T[], mode: "replace" | "append") => void;
   onCancel: () => void;
 }) {
@@ -87,7 +89,7 @@ export function CsvImportWizard<T>({
   }
 
   function validate() {
-    const built = buildCsvPreview(spec, headers, rows, mapping, () => newCsvId(spec.id));
+    const built = buildCsvPreview(spec, headers, rows, mapping, () => newCsvId(spec.id), existing);
     setPreview(built);
     if (built.accepted.length === 0) {
       toast.error("No rows could be imported with the current mapping.");

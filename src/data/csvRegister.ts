@@ -42,6 +42,10 @@ export interface CsvRegisterSpec<T> {
   parse: (values: Record<string, string>, makeId: () => string) => { record?: T; issues?: CsvIssue[] };
   /** One record -> column values, keyed by field key. */
   serialise: (record: T) => Record<string, string | number | boolean | null | undefined>;
+  /** A normalised value that must be unique, such as a cell number. */
+  duplicateKey?: (record: T) => string;
+  duplicateField?: string;
+  duplicateMessage?: string;
 }
 
 export interface CsvRejectedRow {
@@ -183,10 +187,18 @@ export function buildCsvPreview<T>(
   headers: string[],
   rows: string[][],
   mapping: Record<string, string>,
-  makeId: () => string = () => newCsvId(spec.id)
+  makeId: () => string = () => newCsvId(spec.id),
+  existing: T[] = []
 ): CsvPreview<T> {
   const accepted: T[] = [];
   const rejected: CsvRejectedRow[] = [];
+  const seen = new Set<string>();
+  if (spec.duplicateKey) {
+    for (const record of existing) {
+      const key = spec.duplicateKey(record);
+      if (key) seen.add(key);
+    }
+  }
 
   rows.forEach((row, index) => {
     const values: Record<string, string> = {};
@@ -196,8 +208,20 @@ export function buildCsvPreview<T>(
       values[field.key] = column >= 0 ? (row[column] ?? "") : "";
     }
     const parsed = spec.parse(values, makeId);
-    if (parsed.record) accepted.push(parsed.record);
-    else rejected.push({ rowNumber: index + 2, issues: parsed.issues ?? [] });
+    if (!parsed.record) {
+      rejected.push({ rowNumber: index + 2, issues: parsed.issues ?? [] });
+      return;
+    }
+    const key = spec.duplicateKey?.(parsed.record) ?? "";
+    if (key && seen.has(key)) {
+      rejected.push({
+        rowNumber: index + 2,
+        issues: [{ field: spec.duplicateField ?? spec.fields[0]?.label ?? "Row", message: spec.duplicateMessage ?? "Duplicate record" }],
+      });
+      return;
+    }
+    if (key) seen.add(key);
+    accepted.push(parsed.record);
   });
 
   return {

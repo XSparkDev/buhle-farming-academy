@@ -36,7 +36,7 @@ export function enquiryCsvSpec(config: MarketingConfig): CsvRegisterSpec<Enquiry
     { key: "courseOfInterest", label: "Course of interest", aliases: ["Course"] },
     { key: "province", label: "Province", aliases: ["Region"], values: config.provinces, example: config.provinces[0] ?? "Gauteng" },
     { key: "contactVerified", label: "Contact verified", aliases: ["Verified"], type: "boolean" as const, example: "Yes" },
-    { key: "status", label: "Status", required: true, values: config.enquiryStatuses, example: config.enquiryStatuses[0] ?? "New" },
+    { key: "status", label: "Status", values: config.enquiryStatuses, example: config.enquiryStatuses[0] ?? "New" },
     { key: "outcome", label: "Outcome", values: config.enquiryOutcomes },
     { key: "outcomeDate", label: "Outcome date", type: "date" as const },
     { key: "handledBy", label: "Handled by", aliases: ["Owner"] },
@@ -68,6 +68,7 @@ export function enquiryCsvSpec(config: MarketingConfig): CsvRegisterSpec<Enquiry
       return {
         record: {
           id: makeId(),
+          createdAt: new Date().toISOString(),
           firstName: String(data.firstName ?? ""),
           surname: String(data.surname ?? ""),
           cell: cell ? normaliseCell(cell) : "",
@@ -78,7 +79,7 @@ export function enquiryCsvSpec(config: MarketingConfig): CsvRegisterSpec<Enquiry
           courseOfInterest: String(data.courseOfInterest ?? ""),
           province: String(data.province ?? ""),
           contactVerified: data.contactVerified === true,
-          status: (data.status ?? "") as EnquiryRecord["status"],
+          status: ((data.status || config.enquiryStatuses[0] || "New") as EnquiryRecord["status"]),
           statusChanges: [],
           outcome: (data.outcome ?? "") as EnquiryRecord["outcome"],
           outcomeDate: String(data.outcomeDate ?? ""),
@@ -87,6 +88,9 @@ export function enquiryCsvSpec(config: MarketingConfig): CsvRegisterSpec<Enquiry
         },
       };
     },
+    duplicateKey: (record) => (record.cell ? normaliseCell(record.cell) : ""),
+    duplicateField: "Cell",
+    duplicateMessage: "Duplicate cell number",
     serialise(record) {
       return {
         firstName: record.firstName ?? "",
@@ -113,7 +117,7 @@ export function campaignCsvSpec(config: MarketingConfig): CsvRegisterSpec<Campai
   const fields = [
     { key: "name", label: "Campaign name", aliases: ["Name", "Campaign"], required: true, example: "Spring open day" },
     { key: "channel", label: "Channel", required: true, values: config.campaignChannels, example: config.campaignChannels[0] ?? "Digital" },
-    { key: "status", label: "Status", required: true, values: config.campaignStatuses, example: config.campaignStatuses[0] ?? "Planned" },
+    { key: "status", label: "Status", values: config.campaignStatuses, example: config.campaignStatuses[0] ?? "Planned" },
     { key: "startDate", label: "Start date", required: true, type: "date" as const, example: "2026-09-01" },
     { key: "endDate", label: "End date", type: "date" as const },
     { key: "budget", label: "Budget", type: "number" as const, example: "5000" },
@@ -157,9 +161,10 @@ export function campaignCsvSpec(config: MarketingConfig): CsvRegisterSpec<Campai
       return {
         record: {
           id: makeId(),
+          createdAt: new Date().toISOString(),
           name: String(data.name ?? ""),
           channel: (data.channel ?? "") as CampaignRecord["channel"],
-          status: (data.status ?? "") as CampaignRecord["status"],
+          status: ((data.status || config.campaignStatuses[0] || "Planned") as CampaignRecord["status"]),
           startDate: String(data.startDate ?? ""),
           endDate: String(data.endDate ?? ""),
           budget: (data.budget as number | null) ?? null,
@@ -232,6 +237,7 @@ export function websiteCsvSpec(): CsvRegisterSpec<WebsiteActivityRecord> {
       return {
         record: {
           id: makeId(),
+          createdAt: new Date().toISOString(),
           period: String(data.period ?? ""),
           startDate: String(data.startDate ?? ""),
           endDate: String(data.endDate ?? ""),
@@ -297,6 +303,7 @@ export function leadGenerationCsvSpec(config: MarketingConfig): CsvRegisterSpec<
       return {
         record: {
           id: makeId(),
+          createdAt: new Date().toISOString(),
           source: (data.source ?? "") as LeadSourceRecord["source"],
           period: String(data.period ?? ""),
           leadsGenerated: (data.leadsGenerated as number | null) ?? null,
@@ -347,6 +354,7 @@ export function partnershipCsvSpec(config: MarketingConfig): CsvRegisterSpec<Par
       return {
         record: {
           id: makeId(),
+          createdAt: new Date().toISOString(),
           partner: String(data.partner ?? ""),
           type: (data.type ?? "") as PartnershipRecord["type"],
           status: (data.status ?? "") as PartnershipRecord["status"],

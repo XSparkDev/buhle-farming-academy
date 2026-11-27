@@ -28,7 +28,7 @@ export function leadCsvSpec(config: BdConfig): CsvRegisterSpec<Lead> {
     { key: "source", label: "Source", required: true, values: config.leadSources, example: config.leadSources[0] ?? "Direct enquiry" },
     { key: "estimatedValue", label: "Estimated value", aliases: ["Value"], type: "number" as const, example: "50000" },
     { key: "owner", label: "Owner", example: "Zamo Shongwe" },
-    { key: "status", label: "Status", required: true, values: config.leadStatuses, example: config.leadStatuses[0] ?? "New" },
+    { key: "status", label: "Status", values: config.leadStatuses, example: config.leadStatuses[0] ?? "New" },
     { key: "nextAction", label: "Next action", values: config.nextActions },
     { key: "nextActionDate", label: "Next action date", type: "date" as const },
     { key: "notes", label: "Notes" },
@@ -54,7 +54,7 @@ export function leadCsvSpec(config: BdConfig): CsvRegisterSpec<Lead> {
           source: (data.source ?? "") as Lead["source"],
           estimatedValue: (data.estimatedValue as number | null) ?? null,
           owner: String(data.owner ?? ""),
-          status: String(data.status ?? ""),
+          status: String(data.status || config.leadStatuses[0] || "New"),
           statusChanges: [],
           nextAction: String(data.nextAction ?? ""),
           nextActionDate: String(data.nextActionDate ?? ""),
@@ -164,7 +164,7 @@ export function proposalCsvSpec(config: BdConfig): CsvRegisterSpec<Proposal> {
     { key: "proposalValue", label: "Proposal value", aliases: ["Value"], type: "number" as const, example: "150000" },
     { key: "expectedDecisionDate", label: "Expected decision date", type: "date" as const },
     { key: "owner", label: "Owner" },
-    { key: "status", label: "Status", required: true, values: config.proposalStatuses, example: config.proposalStatuses[0] ?? "Draft" },
+    { key: "status", label: "Status", values: config.proposalStatuses, example: config.proposalStatuses[0] ?? "Draft" },
     { key: "whatWasWon", label: "What was won" },
     { key: "lostReason", label: "Lost reason" },
     { key: "notes", label: "Notes" },
@@ -177,7 +177,7 @@ export function proposalCsvSpec(config: BdConfig): CsvRegisterSpec<Proposal> {
       const { data, issues } = coerceCsvRow(fields, values);
       if (negative(data.proposalValue)) issues.push({ field: "Proposal value", message: "Cannot be negative" });
       if (issues.length > 0) return rejected(issues);
-      const status = (data.status ?? "Draft") as Proposal["status"];
+      const status = (data.status || config.proposalStatuses[0] || "Draft") as Proposal["status"];
       return {
         record: {
           id: makeId(),

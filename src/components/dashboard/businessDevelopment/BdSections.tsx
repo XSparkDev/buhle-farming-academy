@@ -118,6 +118,8 @@ interface SectionProps<T> {
   onJumpToProject?: (projectId: string) => void;
   /** Fired when a proposal becomes Won with What was won filled in. */
   onAutoCarry?: (proposal: Proposal) => void;
+  /** Removes New Business and Active Projects rows carried from a proposal. */
+  onRemoveLinked?: (proposal: Proposal) => void;
   /** Returns an over-funding project to Leads. */
   onReturnToLeads?: (project: Opportunity) => void;
 }
@@ -1022,6 +1024,7 @@ export function ProposalSection({
   actor = "Unknown",
   onCarryForward,
   onAutoCarry,
+  onRemoveLinked,
   edit,
   setEdit,
   editRef,
@@ -1072,6 +1075,12 @@ export function ProposalSection({
   const carriedForward = (row: Proposal) =>
     report.newBusiness.newBusiness.some((n) => n.proposalId === row.id) ||
     report.opportunities.opportunities.some((o) => o.proposalId === row.id);
+
+  const linkedLabels = [
+    report.newBusiness.newBusiness.some((n) => n.proposalId === removing?.id) && "New Business",
+    report.opportunities.opportunities.some((o) => o.proposalId === removing?.id) && "Active Projects",
+  ].filter((label): label is string => Boolean(label));
+  const linkedCount = linkedLabels.length;
 
   // Status is the chip in the header; Created and Updated come from RecordBlock.
   const summaryColumns: SummaryColumn<Proposal>[] = [
@@ -1254,14 +1263,11 @@ export function ProposalSection({
 
       <ConfirmDialog
         open={Boolean(removing)}
-        title="Remove this record?"
+        title="Remove this proposal?"
         message={
-          [
-            report.newBusiness.newBusiness.some((n) => n.proposalId === removing?.id) && "New Business",
-            report.opportunities.opportunities.some((o) => o.proposalId === removing?.id) && "Active Projects",
-          ].filter(Boolean).length > 0
-            ? `The proposal for "${removing?.client}" was carried forward into linked New Business and/or Active Projects rows. Choose whether to remove only the proposal or the linked rows as well.`
-            : `The proposal for "${removing?.client || "this client"}" will be taken out of the Proposal register for this submission.`
+          linkedCount > 0
+            ? `The proposal for "${removing?.client}" was carried forward into ${linkedLabels.join(" and ")}. Choose whether to remove only the proposal, or the proposal together with those linked rows.`
+            : `The proposal for "${removing?.client || "this client"}" will be taken out of the Proposal register for this submission. No linked rows were carried forward.`
         }
         onClose={() => setRemoving(null)}
         actions={[
@@ -1270,6 +1276,16 @@ export function ProposalSection({
             tone: "danger",
             onClick: () => {
               if (removing) onChange({ ...data, proposals: data.proposals.filter((r) => r.id !== removing.id) });
+            },
+          },
+          {
+            label: "Remove proposal and linked rows",
+            tone: "danger",
+            disabled: linkedCount === 0,
+            onClick: () => {
+              if (!removing) return;
+              onChange({ ...data, proposals: data.proposals.filter((r) => r.id !== removing.id) });
+              onRemoveLinked?.(removing);
             },
           },
           { label: "Cancel", tone: "quiet", onClick: () => setRemoving(null) },

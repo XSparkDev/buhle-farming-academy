@@ -97,11 +97,11 @@ function AppRoutes() {
 export default function App() {
   return (
     <ToastProvider>
-      <AuthProvider>
-        <DataStoreProvider>
+      <DataStoreProvider>
+        <AuthProvider>
           <AppRoutes />
-        </DataStoreProvider>
-      </AuthProvider>
+        </AuthProvider>
+      </DataStoreProvider>
     </ToastProvider>
   );
 }

@@ -17,7 +17,6 @@ export const DEMO_USERS: AppUser[] = [
     name: "Zamo Shongwe",
     email: "zamo.shongwe@buhle.demo",
     role: "business_development_marketing",
-    subtitle: "Business Development & Marketing",
     access: [
       "/business-development",
       "/marketing",

@@ -1,5 +1,4 @@
 import { useRef, useState } from "react";
-import { DEMO_USERS } from "../data/demoData";
 import { NAV_ITEMS, ROLE_LABELS } from "../auth/permissions";
 import { useDataStore } from "../data/DataStoreContext";
 import {
@@ -213,9 +212,11 @@ export function Administration() {
     updateBdConfig,
     auditLog,
     addAudit,
+    users,
+    addUser,
+    updateUser,
   } =
     useDataStore();
-  const [users, setUsers] = useState(() => DEMO_USERS.map((u) => ({ ...u, access: u.access ? [...u.access] : undefined })));
   const [kpiDeptFilter, setKpiDeptFilter] = useState<Department | "all">("all");
   const toast = useToast();
 
@@ -1463,8 +1464,8 @@ export function Administration() {
           Users &amp; Access <span className="normal-case text-ink-soft/40">- per-user page permissions</span>
         </h2>
         <p className="mb-3 text-xs text-ink-soft/40">
-          Changes are in-memory for this demo session. Admin always has every page. An empty selection falls back to the
-          role default.
+          One user list drives the login screen, navigation and route guards. Changes take effect immediately for this
+          demo session. Administrators always have every page; a user needs at least one page.
         </p>
         <div className="card-surface overflow-x-auto rounded-3xl border border-ink/10 p-4 shadow-sm">
           <table className="w-full min-w-[60rem] text-left text-xs">
@@ -1479,66 +1480,89 @@ export function Administration() {
               </tr>
             </thead>
             <tbody>
-              {users.map((user) => (
-                <tr key={user.id} className="border-b border-ink/5 last:border-0">
-                  <td className="py-2 pr-3 font-medium text-ink">{user.name}</td>
-                  <td className="py-2 pr-3 text-ink-soft/60">{ROLE_LABELS[user.role]}</td>
-                  {NAV_ITEMS.map((item) => {
-                    const allowed = user.role === "admin" ? true : (user.access ?? item.roles).includes(item.path);
-                    const selfAdmin = user.role === "admin" && item.path === "/admin";
-                    return (
-                      <td key={item.path} className="py-2 pr-2">
-                        <input
-                          type="checkbox"
-                          aria-label={`${user.name} ${item.label}`}
-                          checked={allowed}
-                          disabled={selfAdmin}
-                          onChange={(e) => {
-                            if (selfAdmin) {
-                              toast.error("Administrators cannot remove their own Administration access.");
-                              return;
-                            }
-                            const next = (user.access ?? NAV_ITEMS.filter((n) => n.roles.includes(user.role)).map((n) => n.path))
-                              .filter((path) => path !== item.path);
-                            if (e.target.checked) next.push(item.path);
-                            setUsers((prev) => prev.map((u) => (u.id === user.id ? { ...u, access: next } : u)));
-                            addAudit("System Admin", "user_access_updated", `${user.name}: ${item.label} ${e.target.checked ? "granted" : "revoked"}`);
-                          }}
-                        />
-                      </td>
-                    );
-                  })}
-                  <td className="py-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setUsers((prev) => prev.map((u) => (u.id === user.id ? { ...u, access: undefined } : u)));
-                        addAudit("System Admin", "user_access_updated", `${user.name}: access reset to role default`);
-                      }}
-                      className="rounded-full border border-ink/10 px-2 py-1 text-[11px] font-semibold text-ink-soft/70 hover:bg-ink/5"
-                    >
-                      Reset
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setUsers((prev) => prev.map((u) => (u.id === user.id ? { ...u, active: false } : u)));
-                        addAudit("System Admin", "user_access_updated", `${user.name}: deactivated`);
-                      }}
-                      className="ml-1 rounded-full px-2 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-50"
-                    >
-                      Deactivate
-                    </button>
-                  </td>
-                </tr>
-              ))}
+              {users.map((user) => {
+                const activeAdmins = users.filter((u) => u.role === "admin" && u.active !== false);
+                const lastAdmin = user.role === "admin" && activeAdmins.length <= 1;
+                const isAdmin = user.role === "admin";
+                const currentAccess =
+                  user.access ?? NAV_ITEMS.filter((n) => n.roles.includes(user.role)).map((n) => n.path);
+                return (
+                  <tr key={user.id} className={`border-b border-ink/5 last:border-0 ${user.active === false ? "opacity-50" : ""}`}>
+                    <td className="py-2 pr-3 font-medium text-ink">
+                      {user.name}
+                      {user.active === false && <span className="ml-2 text-[10px] uppercase text-rose-500">Inactive</span>}
+                    </td>
+                    <td className="py-2 pr-3 text-ink-soft/60">{ROLE_LABELS[user.role]}</td>
+                    {NAV_ITEMS.map((item) => {
+                      const allowed = isAdmin ? true : currentAccess.includes(item.path);
+                      return (
+                        <td key={item.path} className="py-2 pr-2">
+                          <input
+                            type="checkbox"
+                            aria-label={`${user.name} ${item.label}`}
+                            checked={allowed}
+                            disabled={isAdmin}
+                            onChange={(e) => {
+                              const next = currentAccess.filter((path) => path !== item.path);
+                              if (e.target.checked) next.push(item.path);
+                              if (next.length === 0) {
+                                toast.error("A user needs at least one page of access.");
+                                return;
+                              }
+                              updateUser(user.id, { access: next });
+                              addAudit(
+                                "System Admin",
+                                "user_access_updated",
+                                `${user.name}: ${item.label} ${e.target.checked ? "granted" : "revoked"}`
+                              );
+                            }}
+                          />
+                        </td>
+                      );
+                    })}
+                    <td className="py-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          updateUser(user.id, { access: undefined });
+                          addAudit("System Admin", "user_access_updated", `${user.name}: access reset to role default`);
+                        }}
+                        className="rounded-full border border-ink/10 px-2 py-1 text-[11px] font-semibold text-ink-soft/70 hover:bg-ink/5"
+                      >
+                        Reset
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (lastAdmin) {
+                            toast.error("The last active administrator cannot be deactivated.");
+                            return;
+                          }
+                          updateUser(user.id, { active: false });
+                          addAudit("System Admin", "user_access_updated", `${user.name}: deactivated`);
+                        }}
+                        className="ml-1 rounded-full px-2 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-50"
+                      >
+                        Deactivate
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
           <button
             type="button"
             onClick={() => {
               const id = `u-${Date.now().toString(36)}`;
-              setUsers((prev) => [...prev, { id, name: "New user", email: `new-${id}@buhle.demo`, role: "marketing", access: ["/marketing"], active: true }]);
+              addUser({
+                id,
+                name: "New user",
+                email: `new-${id}@buhle.demo`,
+                role: "marketing",
+                access: ["/marketing"],
+                active: true,
+              });
               addAudit("System Admin", "user_access_updated", `${id}: user added with Marketing access`);
             }}
             className="mt-3 self-start rounded-full bg-ink px-4 py-1.5 text-xs font-semibold text-butter"
@@ -1600,7 +1624,7 @@ export function Administration() {
               </tr>
             </thead>
             <tbody>
-              {DEMO_USERS.map((u) => (
+              {users.map((u) => (
                 <tr key={u.id} className="border-b border-ink/5 last:border-0">
                   <td className="px-4 py-2 text-ink">{u.name}</td>
                   <td className="px-4 py-2 text-ink-soft/50">{u.email}</td>

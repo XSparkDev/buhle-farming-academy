@@ -92,16 +92,63 @@ export function userHomePath(user: AppUser | null | undefined): string {
   return getHomePath(user.role);
 }
 
-/** Display label derived from granted pages rather than a hard-coded phrase. */
+/** Department pages, used only to turn an access list into a readable subtitle.
+ *  Shared pages (Risk Centre, Actions, Reports, Data) are deliberately absent:
+ *  they are not a department. */
+const DEPARTMENT_PATHS: Record<string, string> = {
+  "/": "Executive",
+  "/finance": "Finance",
+  "/operations": "Operations",
+  "/farming": "Farmer Support",
+  "/hr": "Human Resources",
+  "/marketing": "Marketing",
+  "/alumni": "Training & Alumni",
+  "/business-development": "Business Development",
+  "/admin": "Administration",
+};
+
+const ROLE_DEPARTMENTS: Record<Role, string[]> = {
+  executive: ["Executive"],
+  department_manager: [],
+  finance: ["Finance"],
+  operations: ["Operations"],
+  farm: ["Farmer Support"],
+  hr: ["Human Resources"],
+  marketing: ["Marketing"],
+  alumni: ["Training & Alumni"],
+  business_development: ["Business Development"],
+  business_development_marketing: ["Business Development", "Marketing"],
+  admin: ["Administration"],
+};
+
+/** Display label derived from granted pages rather than a hard-coded phrase.
+ *
+ *  One or two department pages are named; three or more are summarised as
+ *  "Multiple departments". A user whose role owns two departments keeps that
+ *  pair even when a shared page such as Farmer Support is also visible - the
+ *  login card is describing the job, not every page the person may open. */
 export function accessSubtitle(user: AppUser): string {
   if (user.subtitle) return user.subtitle;
+
   if (user.access) {
-    const short = user.access
-      .map((path) => NAV_ITEMS.find((n) => n.path === path)?.shortLabel)
-      .filter((label): label is string => Boolean(label));
-    if (short.length > 0) return short.join(" & ");
+    const departments = [
+      ...new Set(
+        user.access
+          .map((path) => DEPARTMENT_PATHS[path])
+          .filter((label): label is string => Boolean(label))
+      ),
+    ];
+    if (departments.length >= 3) {
+      const owned = ROLE_DEPARTMENTS[user.role].filter((d) => departments.includes(d));
+      if (owned.length === 2) return owned.join(" & ");
+      return "Multiple departments";
+    }
+    if (departments.length > 0) return departments.join(" & ");
   }
-  return user.department ?? "Cross-functional";
+
+  if (user.role === "admin") return "Administration";
+  const owned = ROLE_DEPARTMENTS[user.role];
+  return owned.length > 0 ? owned.join(" & ") : (user.department ?? "User");
 }
 
 // Where to land a role right after login - normally the first NAV_ITEMS

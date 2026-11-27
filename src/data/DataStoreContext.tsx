@@ -1,7 +1,7 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
-import type { Kpi, DataCollectionCycle, Risk, CorrectiveAction, ActionStatus, CorrectiveActionDraft } from "../types";
+import type { Kpi, DataCollectionCycle, Risk, CorrectiveAction, ActionStatus, CorrectiveActionDraft, AppUser } from "../types";
 import type { AuditAction, AuditEntry, Employee, HrConfig, HrReport } from "../types/hr";
-import { DEMO_KPIS, DEMO_RISKS, DEMO_ACTIONS } from "./demoData";
+import { DEMO_KPIS, DEMO_RISKS, DEMO_ACTIONS, DEMO_USERS } from "./demoData";
 import { DEMO_CYCLES } from "./cyclesData";
 import { DEFAULT_TRACKED_PROJECTS, type TrackedProject } from "./projectTracker";
 import { computeNextDueDate, deriveNextReportingPeriod } from "./cycleEngine";
@@ -134,6 +134,11 @@ export interface DataStoreValue {
   bdReports: BdReport[];
   /** Employee registry - the single source for employee identity (Section 26). */
   employees: Employee[];
+  /** Application users. Login, navigation, route guards and Administration all
+   *  read this one list; adding or deactivating a user takes effect immediately. */
+  users: AppUser[];
+  addUser: (user: AppUser) => void;
+  updateUser: (id: string, patch: Partial<AppUser>) => void;
   /** Append-only record of every consequential change (Section 19, step 12). */
   auditLog: AuditEntry[];
   addAudit: (actor: string, action: AuditAction, summary: string) => void;
@@ -587,6 +592,9 @@ export function DataStoreProvider({ children }: { children: ReactNode }) {
   const [bdReports, setBdReports] = useState<BdReport[]>(() => [createDemoBdDraft()]);
   const [bdConfig, setBdConfig] = useState<BdConfig>(DEFAULT_BD_CONFIG);
   const [employees, setEmployees] = useState<Employee[]>([]);
+  const [users, setUsers] = useState<AppUser[]>(() =>
+    DEMO_USERS.map((u) => ({ ...u, access: u.access ? [...u.access] : undefined }))
+  );
   const [auditLog, setAuditLog] = useState<AuditEntry[]>([]);
 
   /**
@@ -768,6 +776,10 @@ export function DataStoreProvider({ children }: { children: ReactNode }) {
       academyReports,
       bdReports,
       employees,
+      users,
+      addUser: (user) => setUsers((prev) => [...prev, user]),
+      updateUser: (id, patch) =>
+        setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, ...patch } : u))),
       auditLog,
       addAudit: (actor, action, summary) =>
         setAuditLog((prev) => [...prev, auditEntry(actor, action, "Executive", summary)]),
@@ -1997,6 +2009,7 @@ export function DataStoreProvider({ children }: { children: ReactNode }) {
       financeReports,
       operationsReports,
       employees,
+      users,
       auditLog,
       hrConfig,
       financeConfig,
@@ -2022,4 +2035,10 @@ export function useDataStore() {
   const ctx = useContext(DataStoreContext);
   if (!ctx) throw new Error("useDataStore must be used within DataStoreProvider");
   return ctx;
+}
+
+/** For providers that may sit above the store in older test harnesses. In the
+ *  application the store is the outer provider, so auth always reads it. */
+export function useOptionalDataStore() {
+  return useContext(DataStoreContext);
 }

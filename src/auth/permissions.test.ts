@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NAV_ITEMS, ROLE_LABELS, canAccess, getHomePath, userCanAccess, userHomePath, accessSubtitle } from "./permissions";
+import { NAV_ITEMS, ROLE_LABELS, canAccess, getHomePath, userCanAccess, userHomePath, accessSubtitle, navItemsFor } from "./permissions";
 import { DEMO_USERS } from "../data/demoData";
 import type { Role } from "../types";
 
@@ -68,6 +68,28 @@ describe("post-login landing page", () => {
     expect(userCanAccess({ ...marketingUser, access: ["/marketing", "/business-development"] }, "/business-development")).toBe(true);
     expect(userCanAccess({ ...marketingUser, active: false }, "/marketing")).toBe(false);
     expect(userCanAccess(null, "/marketing")).toBe(false);
+  });
+
+  it("removes a revoked page from navigation and the route guard", () => {
+    const user = { id: "x", name: "Test", email: "t@buhle.demo", role: "marketing" as const, access: ["/marketing"] };
+    expect(navItemsFor(user).map((n) => n.path)).toEqual(["/marketing"]);
+    expect(userCanAccess(user, "/business-development")).toBe(false);
+    expect(userCanAccess({ ...user, access: ["/marketing", "/business-development"] }, "/business-development")).toBe(true);
+  });
+
+  it("summarises three or more departments and never says Cross-functional", () => {
+    const multi = {
+      id: "x",
+      name: "Test",
+      email: "t@buhle.demo",
+      role: "marketing" as const,
+      access: ["/marketing", "/finance", "/operations"],
+    };
+    expect(accessSubtitle(multi)).toBe("Multiple departments");
+    expect(accessSubtitle({ ...multi, access: ["/marketing", "/finance"] })).toBe("Marketing & Finance");
+    expect(accessSubtitle({ ...multi, access: undefined })).toBe("Marketing");
+    expect(accessSubtitle({ ...multi, role: "admin", access: undefined })).toBe("Administration");
+    expect(accessSubtitle({ ...multi, access: [] })).toBe("Marketing");
   });
 
   it("gives every role a readable label, including the combined role", () => {

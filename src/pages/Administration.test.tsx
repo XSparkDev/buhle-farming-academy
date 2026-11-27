@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useEffect } from "react";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -95,5 +95,54 @@ describe("Marketing vocabulary administration", () => {
     await user.click(within(section).getByRole("button", { name: /Add/ }));
     expect(currentStore.marketingConfig.courses).toEqual(["New course"]);
     expect(within(section).getByDisplayValue("New course")).toBeTruthy();
+  });
+});
+
+describe("Users and access", () => {
+  function accessSection(): HTMLElement {
+    return screen.getByText(/Users & Access/).closest("section") as HTMLElement;
+  }
+
+  it("refuses to deactivate the last active administrator", async () => {
+    const user = userEvent.setup();
+    renderAdmin();
+    const row = within(accessSection()).getByText("System Admin").closest("tr") as HTMLElement;
+    await user.click(within(row).getByRole("button", { name: "Deactivate" }));
+
+    expect(await screen.findByText(/last active administrator cannot be deactivated/i)).toBeTruthy();
+    expect(currentStore.users.find((u) => u.id === "u9")?.active).not.toBe(false);
+  });
+
+  it("refuses to leave a user with no pages at all", async () => {
+    const user = userEvent.setup();
+    renderAdmin();
+    act(() =>
+      currentStore.addUser({
+        id: "u-test",
+        name: "Test User",
+        email: "test@buhle.demo",
+        role: "marketing",
+        access: ["/marketing"],
+        active: true,
+      })
+    );
+
+    const row = within(accessSection()).getByText("Test User").closest("tr") as HTMLElement;
+    await user.click(within(row).getByRole("checkbox", { name: "Test User Marketing" }));
+
+    expect(await screen.findByText(/needs at least one page of access/i)).toBeTruthy();
+    expect(currentStore.users.find((u) => u.id === "u-test")?.access).toEqual(["/marketing"]);
+  });
+
+  it("writes an audit entry when a user is deactivated", async () => {
+    const user = userEvent.setup();
+    renderAdmin();
+    const row = within(accessSection()).getByText("Lindiwe Dlamini").closest("tr") as HTMLElement;
+    await user.click(within(row).getByRole("button", { name: "Deactivate" }));
+
+    await waitFor(() =>
+      expect(currentStore.auditLog.some((entry) => entry.summary.includes("Lindiwe Dlamini: deactivated"))).toBe(true)
+    );
+    expect(currentStore.users.find((u) => u.id === "u2")?.active).toBe(false);
   });
 });

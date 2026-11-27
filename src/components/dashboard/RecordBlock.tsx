@@ -1,5 +1,6 @@
-import { createContext, useContext, useEffect, useId, type ReactNode } from "react";
+import { createContext, useContext, useId, type ReactNode } from "react";
 import { StatusChip, type ChipTone } from "./StatusChip";
+import { useEscape } from "../common/useEscape";
 import { formatTimestamp } from "../../data/format";
 
 /** Labels the expanded view has already printed, so no field appears twice. */
@@ -84,17 +85,7 @@ export function RecordBlock<T extends { id: string }>({
 }) {
   const bodyId = useId();
 
-  useEffect(() => {
-    if (!editing) return;
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        onCancel();
-      }
-    }
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [editing, onCancel]);
+  useEscape(editing, onCancel);
 
   return (
     <article

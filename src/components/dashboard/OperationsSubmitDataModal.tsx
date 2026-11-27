@@ -1,3 +1,4 @@
+import { useCloseKeepingDraft } from "./useCloseKeepingDraft";
 import { useMemo, useState } from "react";
 import { SubmissionModal } from "./SubmissionModal";
 import { StatusBadge } from "../kpi/StatusBadge";
@@ -105,7 +106,7 @@ export function OperationsSubmitDataModal({ open, onClose }: { open: boolean; on
     operationsConfig,
     operationsReports,
     recordOperationsImport,
-    submitOperationsReport,
+    submitOperationsReport, saveOperationsDraft
   } = useDataStore();
   const { user } = useAuth();
   const toast = useToast();
@@ -114,6 +115,7 @@ export function OperationsSubmitDataModal({ open, onClose }: { open: boolean; on
   // Overriding the next due date rewrites a schedule, so it is restricted to
   // the same roles Finance allows (Section 4).
   const [report, setReport] = useState<OperationsReport | null>(null);
+  const requestClose = useCloseKeepingDraft(report, (draft) => saveOperationsDraft(draft, user?.name ?? "Unknown"), handleClose);
   const [step, setStep] = useState<Step>("enrolment");
   const [showReview, setShowReview] = useState(false);
   const [issues, setIssues] = useState<OperationsValidationIssue[]>([]);
@@ -255,7 +257,7 @@ export function OperationsSubmitDataModal({ open, onClose }: { open: boolean; on
     return (
       <SubmissionModal
         open={open}
-        onClose={handleClose}
+        onClose={requestClose}
         title="Submit Operations Data"
         subtitle="No open Operations reporting cycle."
       >
@@ -272,7 +274,7 @@ export function OperationsSubmitDataModal({ open, onClose }: { open: boolean; on
   return (
     <SubmissionModal
       open={open}
-      onClose={handleClose}
+      onClose={requestClose}
       size="xl"
       title="Operations Data Submission"
       subtitle={`Reporting period: ${working.reportingPeriod} - demo only`}
@@ -281,7 +283,7 @@ export function OperationsSubmitDataModal({ open, onClose }: { open: boolean; on
         <SuccessPanel
           done={done}
           period={working.reportingPeriod}
-          onClose={handleClose}
+          onClose={requestClose}
         />
       ) : (
         <div className="flex flex-col gap-5">

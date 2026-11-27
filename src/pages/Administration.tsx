@@ -1,5 +1,5 @@
 import { FilteredTable } from "../components/dashboard/FilteredTable";
-import { ConfirmRemoveButton } from "../components/dashboard/ConfirmDialog";
+import { ConfirmDialog, ConfirmRemoveButton } from "../components/dashboard/ConfirmDialog";
 import { useRef, useState } from "react";
 import { NAV_ITEMS, ROLE_LABELS } from "../auth/permissions";
 import { useDataStore } from "../data/DataStoreContext";
@@ -194,6 +194,13 @@ function CategoryList({
 }
 
 export function Administration() {
+  /** An access change waiting for confirmation. Taking access away always asks. */
+  const [pendingAccess, setPendingAccess] = useState<{
+    title: string;
+    message: string;
+    label: string;
+    apply: () => void;
+  } | null>(null);
   const {
     kpis,
     updateKpiThresholds,
@@ -1511,18 +1518,29 @@ export function Administration() {
                             checked={allowed}
                             disabled={isAdmin}
                             onChange={(e) => {
+                              const granted = e.target.checked;
                               const next = currentAccess.filter((path) => path !== item.path);
-                              if (e.target.checked) next.push(item.path);
+                              if (granted) next.push(item.path);
                               if (next.length === 0) {
                                 toast.error("A user needs at least one page of access.");
                                 return;
                               }
-                              updateUser(user.id, { access: next });
-                              addAudit(
-                                "System Admin",
-                                "user_access_updated",
-                                `${user.name}: ${item.label} ${e.target.checked ? "granted" : "revoked"}`
-                              );
+                              const apply = () => {
+                                updateUser(user.id, { access: next });
+                                addAudit(
+                                  "System Admin",
+                                  "user_access_updated",
+                                  `${user.name}: ${item.label} ${granted ? "granted" : "revoked"}`
+                                );
+                              };
+                              if (granted) apply();
+                              else
+                                setPendingAccess({
+                                  title: "Remove access?",
+                                  message: `${user.name} will no longer be able to open ${item.label}.`,
+                                  label: "Remove access",
+                                  apply,
+                                });
                             }}
                           />
                         </td>
@@ -1531,10 +1549,17 @@ export function Administration() {
                     <td className="py-2">
                       <button
                         type="button"
-                        onClick={() => {
-                          updateUser(user.id, { access: undefined });
-                          addAudit("System Admin", "user_access_updated", `${user.name}: access reset to role default`);
-                        }}
+                        onClick={() =>
+                          setPendingAccess({
+                            title: "Reset access?",
+                            message: `${user.name} will go back to the pages their role normally gets.`,
+                            label: "Reset access",
+                            apply: () => {
+                              updateUser(user.id, { access: undefined });
+                              addAudit("System Admin", "user_access_updated", `${user.name}: access reset to role default`);
+                            },
+                          })
+                        }
                         className="rounded-full border border-ink/10 px-2 py-1 text-[11px] font-semibold text-ink-soft/70 hover:bg-ink/5"
                       >
                         Reset
@@ -1546,8 +1571,15 @@ export function Administration() {
                             toast.error("The last active administrator cannot be deactivated.");
                             return;
                           }
-                          updateUser(user.id, { active: false });
-                          addAudit("System Admin", "user_access_updated", `${user.name}: deactivated`);
+                          setPendingAccess({
+                            title: "Deactivate user?",
+                            message: `${user.name} will be signed out and removed from the login list.`,
+                            label: "Deactivate user",
+                            apply: () => {
+                              updateUser(user.id, { active: false });
+                              addAudit("System Admin", "user_access_updated", `${user.name}: deactivated`);
+                            },
+                          });
                         }}
                         className="ml-1 rounded-full px-2 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-50"
                       >
@@ -1682,6 +1714,16 @@ export function Administration() {
           ))}
         </ul>
       </section>
+      <ConfirmDialog
+        open={Boolean(pendingAccess)}
+        title={pendingAccess?.title ?? ""}
+        message={pendingAccess?.message ?? ""}
+        onClose={() => setPendingAccess(null)}
+        actions={[
+          { label: "Cancel", tone: "quiet", onClick: () => {} },
+          { label: pendingAccess?.label ?? "Confirm", tone: "danger", onClick: () => pendingAccess?.apply() },
+        ]}
+      />
     </div>
   );
 }

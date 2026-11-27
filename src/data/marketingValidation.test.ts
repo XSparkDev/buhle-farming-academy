@@ -40,6 +40,9 @@ function validReport(): MarketingReport {
       records: [
         {
           id: "e1",
+          firstName: "Test",
+          surname: "E1",
+          cell: "0821110001",
           channel: "Website form",
           dateReceived: "2026-09-02",
           programmeInterest: "Learnership",
@@ -53,6 +56,9 @@ function validReport(): MarketingReport {
         },
         {
           id: "e2",
+          firstName: "Test",
+          surname: "E2",
+          cell: "0821110002",
           channel: "Phone",
           dateReceived: "2026-09-03",
           programmeInterest: "Student (Training)",

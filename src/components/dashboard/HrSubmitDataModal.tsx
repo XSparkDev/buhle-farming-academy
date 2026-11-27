@@ -1,3 +1,4 @@
+import { useCloseKeepingDraft } from "./useCloseKeepingDraft";
 import { useMemo, useState } from "react";
 import { SubmissionModal } from "./SubmissionModal";
 import { StatusBadge } from "../kpi/StatusBadge";
@@ -55,7 +56,7 @@ const stateLabel: Record<HrSectionState, string> = {
  * dashboards until Submit, which runs the full Section 19 chain in one step.
  */
 export function HrSubmitDataModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { kpis, cycles, hrReports, hrConfig, submitHrReport } = useDataStore();
+  const { kpis, cycles, hrReports, hrConfig, submitHrReport, saveHrDraft } = useDataStore();
   const { user } = useAuth();
 
   // The cycle this submission fulfils: the soonest-due HR cycle that has not
@@ -76,6 +77,7 @@ export function HrSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
   );
 
   const [report, setReport] = useState<HrReport | null>(null);
+  const requestClose = useCloseKeepingDraft(report, (draft) => saveHrDraft(draft, user?.name ?? "Unknown"), handleClose);
   const [step, setStep] = useState<Step>("attendance");
   const [showReview, setShowReview] = useState(false);
   const [issues, setIssues] = useState<ValidationIssue[]>([]);
@@ -207,7 +209,7 @@ export function HrSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
 
   if (!cycle || !working || !validation || !computation) {
     return (
-      <SubmissionModal open={open} onClose={handleClose} title="Submit HR Data" subtitle="No open HR reporting cycle.">
+      <SubmissionModal open={open} onClose={requestClose} title="Submit HR Data" subtitle="No open HR reporting cycle.">
         <p className="text-sm text-ink-soft/60">
           There is no open HR reporting cycle to submit against. An administrator can open one from Data /
           Submissions.
@@ -219,13 +221,13 @@ export function HrSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
   return (
     <SubmissionModal
       open={open}
-      onClose={handleClose}
+      onClose={requestClose}
       size="xl"
       title="HR Data Submission"
       subtitle={`Reporting period: ${working.reportingPeriod} - demo only`}
     >
       {done ? (
-        <SuccessPanel done={done} onClose={handleClose} />
+        <SuccessPanel done={done} onClose={requestClose} />
       ) : (
         <div className="flex flex-col gap-5">
           {/* Cycle header - what period, when due, when next (Sections 2, 21) */}

@@ -23,7 +23,11 @@ describe("CSV coercion", () => {
     expect(parseCsvDate("2026-09-01")).toBe("2026-09-01");
     expect(parseCsvDate("2026/09/01")).toBe("2026-09-01");
     expect(parseCsvDate("2026-02-30")).toBeNull();
-    expect(parseCsvDate("01/09/2026")).toBeNull();
+    expect(parseCsvDate("20260901")).toBe("2026-09-01");
+    expect(parseCsvDate("01/09/2026")).toBe("2026-09-01");
+    expect(parseCsvDate("31/02/2026")).toBeNull();
+    expect(parseCsvDate("20261301")).toBeNull();
+    expect(parseCsvDate("09/13/2026")).toBeNull();
   });
 
   it("reads South African money and plain numbers", () => {
@@ -32,6 +36,48 @@ describe("CSV coercion", () => {
     expect(parseCsvNumber("1,200.50")).toBe(1200.5);
     expect(parseCsvNumber("R1200")).toBe(1200);
     expect(parseCsvNumber("")).toBeNull();
+  });
+
+  it.each([
+    ["3,000", 3000],
+    ["12,500", 12500],
+    ["1 200,50", 1200.5],
+    ["1,200.50", 1200.5],
+    ["1200.5", 1200.5],
+    ["1.200,50", 1200.5],
+    ["1,234,567", 1234567],
+    ["12,5", 12.5],
+  ])("reads %s as %d", (text, expected) => {
+    expect(parseCsvNumber(text)).toBe(expected);
+  });
+
+  it("maps Google Analytics headings and derives the end date and period", () => {
+    const spec = websiteCsvSpec();
+    const headers = ["Date", "Sessions", "Total users", "Key events", "Landing page", "Enquiries"];
+    const mapping = suggestCsvMapping(headers, spec.fields);
+    expect(mapping).toMatchObject({
+      startDate: "Date",
+      uniqueVisitors: "Total users",
+      conversions: "Key events",
+      topLandingPage: "Landing page",
+    });
+    const preview = buildCsvPreview(spec, headers, [["20260115", "3,000", "2,500", "12", "/courses", "4"]], mapping);
+    expect(preview.rejected).toEqual([]);
+    expect(preview.accepted[0]).toMatchObject({
+      period: "2026-01",
+      startDate: "2026-01-15",
+      endDate: "2026-01-15",
+      sessions: 3000,
+      uniqueVisitors: 2500,
+    });
+  });
+
+  it("refuses an end date after today", () => {
+    const spec = websiteCsvSpec();
+    const headers = ["Date", "Sessions", "Users", "Conversions", "Enquiries"];
+    const preview = buildCsvPreview(spec, headers, [["2099-01-01", "10", "5", "1", "1"]], suggestCsvMapping(headers, spec.fields));
+    expect(preview.accepted).toEqual([]);
+    expect(preview.rejected[0].issues[0].message).toMatch(/future/i);
   });
 
   it("suggests a mapping from header aliases", () => {

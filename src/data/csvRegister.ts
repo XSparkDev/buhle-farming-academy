@@ -10,8 +10,8 @@
  *   spec.serialise- one record -> the same columns, for export
  *
  * A value is never guessed. An unknown channel, status, province, programme or
- * stage is rejected with the approved list in the message. A date must be a real
- * YYYY-MM-DD or YYYY/MM/DD. A number may arrive as "R 1 200,50" and is read the
+ * stage is rejected with the approved list in the message. A date must be real, in one of
+ * the formats parseCsvDate lists. A number may arrive as "R 1 200,50" and is read the
  * way a South African spreadsheet writes it.
  */
 
@@ -86,25 +86,31 @@ export function suggestCsvMapping(headers: string[], fields: CsvFieldSpec[]): Re
   return mapping;
 }
 
-/** Accepts YYYY-MM-DD and YYYY/MM/DD, and rejects impossible dates. */
+/** Accepts YYYY-MM-DD, YYYY/MM/DD, YYYYMMDD and DD/MM/YYYY, and rejects
+ *  impossible dates. */
 export function parseCsvDate(text: string): string | null {
-  const match = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/.exec(text.trim());
-  if (!match) return null;
-  const [, y, m, d] = match;
-  const year = Number(y);
-  const month = Number(m);
-  const day = Number(d);
+  const value = text.trim();
+  const yearFirst = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/.exec(value) ?? /^(\d{4})(\d{2})(\d{2})$/.exec(value);
+  const dayFirst = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(value);
+  const parts = yearFirst
+    ? [yearFirst[1], yearFirst[2], yearFirst[3]]
+    : dayFirst
+      ? [dayFirst[3], dayFirst[2], dayFirst[1]]
+      : null;
+  if (!parts) return null;
+  const [year, month, day] = parts.map(Number);
   const date = new Date(Date.UTC(year, month - 1, day));
   if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
     return null;
   }
-  return `${y}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
 /**
- * Reads "R 1 200,50", "1200.50", "1,200.50" and "R1200" as numbers.
- * A comma is the decimal mark unless both separators are present, in which
- * case the last one wins and the other is treated as a thousands separator.
+ * Reads "R 1 200,50", "1200.50", "1,200.50", "3,000" and "R1200" as numbers.
+ * With both separators the last one is the decimal mark. A comma on its own is
+ * a thousands separator only when the digits are grouped in threes; otherwise
+ * it is the decimal mark, as a South African spreadsheet writes it.
  */
 export function parseCsvNumber(text: string): number | null {
   let value = text
@@ -119,7 +125,7 @@ export function parseCsvNumber(text: string): number | null {
     if (lastComma > lastDot) value = value.replace(/\./g, "").replace(/,/g, ".");
     else value = value.replace(/,/g, "");
   } else if (lastComma >= 0) {
-    value = value.replace(/,/g, ".");
+    value = /^-?\d{1,3}(,\d{3})+$/.test(value) ? value.replace(/,/g, "") : value.replace(/,/g, ".");
   }
   const number = Number(value);
   return Number.isFinite(number) ? number : null;
@@ -152,7 +158,7 @@ export function coerceCsvField(field: CsvFieldSpec, raw: string): { value?: unkn
   switch (field.type) {
     case "date": {
       const date = parseCsvDate(text);
-      return date ? { value: date } : { issue: `${field.label} must be a date in YYYY-MM-DD or YYYY/MM/DD format` };
+      return date ? { value: date } : { issue: `${field.label} must be a date such as 2026-09-30, 20260930 or 30/09/2026` };
     }
     case "number": {
       const number = parseCsvNumber(text);

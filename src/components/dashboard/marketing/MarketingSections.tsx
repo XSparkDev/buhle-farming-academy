@@ -460,9 +460,9 @@ export function EnquirySection({
                           <div className="sm:col-span-3 flex flex-col gap-2">
                             <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">Person</p>
                             <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
-                              <TextField label="First name" value={source.firstName ?? ""} onChange={(v) => patchDraft({ firstName: v })} />
-                              <TextField label="Surname" value={source.surname ?? ""} onChange={(v) => patchDraft({ surname: v })} />
-                              <TextField label="Cell number" value={source.cell ?? ""} onChange={(v) => patchDraft({ cell: v })} hint="0XXXXXXXXX or +27XXXXXXXXX" />
+                              <TextField label="First name" value={source.firstName ?? ""} required onChange={(v) => patchDraft({ firstName: v })} />
+                              <TextField label="Surname" value={source.surname ?? ""} required onChange={(v) => patchDraft({ surname: v })} />
+                              <TextField label="Cell number" value={source.cell ?? ""} required onChange={(v) => patchDraft({ cell: v })} hint="0XXXXXXXXX or +27XXXXXXXXX" />
                               <TextField label="Email" value={source.email ?? ""} onChange={(v) => patchDraft({ email: v })} />
                               <SelectField label="Province" value={source.province} options={config.provinces} onChange={(v) => patchDraft({ province: v })} />
                             </div>
@@ -1099,6 +1099,13 @@ export function LeadSection({
                           <ReadOnlyField label="Notes" value={row.notes || "-"} />
                         </>
                       }
+                      actions={
+                        <ConfirmRemoveButton
+                          label="Remove"
+                          name={`lead source "${row.source || "untitled"}"`}
+                          onConfirm={() => onChange({ ...data, records: data.records.filter((r) => r.id !== row.id) })}
+                        />
+                      }
                     />
                   );
                 })
@@ -1319,6 +1326,13 @@ export function PartnershipSection({
                           <ReadOnlyField label="Notes" value={row.notes || "-"} />
                         </>
                       }
+                      actions={
+                        <ConfirmRemoveButton
+                          label="Remove"
+                          name={`partnership "${row.partner || "untitled"}"`}
+                          onConfirm={() => onChange({ ...data, records: data.records.filter((r) => r.id !== row.id) })}
+                        />
+                      }
                     />
                   );
                 })
@@ -1358,12 +1372,15 @@ export function WebsiteSection({
   report,
   data,
   onChange,
+  onImport,
   kpis,
   config,
 }: {
   report: MarketingReport;
   data: MarketingWebsiteData;
   onChange: (data: MarketingWebsiteData) => void;
+  /** Commits imported rows together with the "CSV import" source. */
+  onImport?: (data: MarketingWebsiteData) => void;
   kpis: Kpi[];
   config: MarketingConfig;
 }) {
@@ -1475,7 +1492,7 @@ export function WebsiteSection({
                 existing={data.records}
                 onCancel={() => setImportOpen(false)}
                 onCommit={(imported, mode) => {
-                  onChange({
+                  (onImport ?? onChange)({
                     ...data,
                     records: mode === "replace" ? imported : [...data.records, ...imported],
                   });

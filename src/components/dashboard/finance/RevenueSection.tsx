@@ -105,7 +105,7 @@ export function RevenueSection({
               <Readout label="Achievement" value={summary.achievementPct === null ? "Not derivable" : `${summary.achievementPct.toFixed(1)}%`} />
               <Readout label="Growth vs previous period" value={summary.growthPct === null ? "No prior period supplied" : `${summary.growthPct.toFixed(1)}%`} />
               <Readout label="Donor / funder income" value={formatCurrency(summary.donorFunding, config.currencySymbol)} />
-              <Readout label="Commercial farming income" value={formatCurrency(summary.farmingRevenue, config.currencySymbol)} />
+              <Readout label="Farmer Support income" value={formatCurrency(summary.farmingRevenue, config.currencySymbol)} />
               <Readout label="Internal transfers (excluded from surplus)" value={formatCurrency(summary.transferAmount, config.currencySymbol)} />
               <Readout label="Revenue lines counted" value={String(summary.lineCount)} />
             </FinFieldset>

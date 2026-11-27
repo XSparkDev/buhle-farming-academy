@@ -81,8 +81,13 @@ async function submit(fill: (report: MarketingReport) => void) {
 }
 
 function enquiry(over: Partial<EnquiryRecord> = {}): EnquiryRecord {
+  // Each record needs its own cell number, so it is derived from the id.
+  const digit = (over.id ?? "e1").charCodeAt(0) % 10;
   return {
     id: "e1",
+    firstName: "Test",
+    surname: "Person",
+    cell: `082123450${digit}`,
     channel: DEFAULT_MARKETING_CONFIG.enquiryChannels[0],
     dateReceived: "2026-09-02",
     programmeInterest: "Learnership",

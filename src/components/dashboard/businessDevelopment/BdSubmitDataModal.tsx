@@ -1,5 +1,6 @@
-import { useMemo, useRef, useState } from "react";
-import { ConfirmDialog } from "../ConfirmDialog";
+import { useCloseKeepingDraft } from "../useCloseKeepingDraft";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { SubmissionModal } from "../SubmissionModal";
 import { Modal } from "../../common/Modal";
 import { HowItWorksPanel } from "../../common/HowItWorksPanel";
 import { StatusBadge } from "../../kpi/StatusBadge";
@@ -75,12 +76,23 @@ const stateLabel: Record<string, string> = {
  * not the weighted pipeline, not the stall count - is typeable.
  */
 export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { cycles, kpis, bdConfig, bdReports, submitBdReport } = useDataStore();
+  const { cycles, kpis, bdConfig, bdReports, submitBdReport, saveBdDraft, recordBdStatusChanges } = useDataStore();
   const { user } = useAuth();
   const toast = useToast();
 
   const cycle = useMemo(() => getOpenBdCycle(cycles), [cycles]);
   const [report, setReport] = useState<BdReport | null>(null);
+  // A saved record is part of the working draft, so its status changes are
+  // audited now. Entries are keyed by change, so repeating this adds nothing.
+  const recordChanges = useRef(recordBdStatusChanges);
+  const actorName = user?.name ?? "Unknown";
+  useEffect(() => {
+    recordChanges.current = recordBdStatusChanges;
+  });
+  useEffect(() => {
+    if (report) recordChanges.current(report, actorName);
+  }, [report, actorName]);
+  const requestClose = useCloseKeepingDraft(report, (draft) => saveBdDraft(draft, user?.name ?? "Unknown"), handleClose);
   const [step, setStep] = useState<Step>("leads");
   const [showReview, setShowReview] = useState(false);
   const [issues, setIssues] = useState<BdValidationIssue[]>([]);
@@ -94,31 +106,10 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
   const [proposalEdit, setProposalEdit] = useState<ProposalEditState | null>(null);
   const [winEdit, setWinEdit] = useState<NewBusinessEditState | null>(null);
   const [highlightId, setHighlightId] = useState<string | null>(null);
-  const [confirmClose, setConfirmClose] = useState(false);
   const leadEditRef = useRef<RegisterEditHandle | null>(null);
   const projectEditRef = useRef<RegisterEditHandle | null>(null);
   const proposalEditRef = useRef<RegisterEditHandle | null>(null);
   const winEditRef = useRef<RegisterEditHandle | null>(null);
-
-  // Which registers currently hold an unsaved record. Labels only: the edit
-  // handles themselves are reached inside the dialog's handlers, never during
-  // render.
-  const openEditLabels = [
-    leadEdit ? BD_SECTION_LABELS.leads : null,
-    projectEdit ? BD_SECTION_LABELS.opportunities : null,
-    proposalEdit ? BD_SECTION_LABELS.proposals : null,
-    winEdit ? BD_SECTION_LABELS.newBusiness : null,
-  ].filter((label): label is string => label !== null);
-
-  /** Every open record's save/discard handle, read at the moment it is used. */
-  function openEditHandles(): (RegisterEditHandle | null)[] {
-    return [
-      leadEdit ? leadEditRef.current : null,
-      projectEdit ? projectEditRef.current : null,
-      proposalEdit ? proposalEditRef.current : null,
-      winEdit ? winEditRef.current : null,
-    ].filter((handle) => handle !== null);
-  }
 
   const working = useMemo(() => {
     if (!cycle) return null;
@@ -274,13 +265,6 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
     onClose();
   }
 
-  function requestClose() {
-    if (openEditLabels.length > 0) {
-      setConfirmClose(true);
-      return;
-    }
-    handleClose();
-  }
 
   if (!cycle || !working || !validation || !computation) {
     return (
@@ -298,7 +282,13 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
 
   return (
     <>
-    <Modal
+    <SubmissionModal
+      alsoOpen={[
+        ...(leadEdit ? [{ label: BD_SECTION_LABELS.leads, handle: () => leadEditRef.current }] : []),
+        ...(projectEdit ? [{ label: BD_SECTION_LABELS.opportunities, handle: () => projectEditRef.current }] : []),
+        ...(proposalEdit ? [{ label: BD_SECTION_LABELS.proposals, handle: () => proposalEditRef.current }] : []),
+        ...(winEdit ? [{ label: BD_SECTION_LABELS.newBusiness, handle: () => winEditRef.current }] : []),
+      ]}
       open={open}
       onClose={requestClose}
       size="xl"
@@ -306,7 +296,7 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
       subtitle={`Reporting period: ${working.reportingPeriod} - demo only`}
     >
       {done ? (
-        <SuccessPanel done={done} period={working.reportingPeriod} onClose={handleClose} />
+        <SuccessPanel done={done} period={working.reportingPeriod} onClose={requestClose} />
       ) : (
         <div className="flex flex-col gap-5">
           <HowItWorksPanel area="bd" />
@@ -515,35 +505,7 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
           </div>
         </div>
       )}
-    </Modal>
-      <ConfirmDialog
-        open={confirmClose}
-        title="Unsaved record"
-        message={`${openEditLabels.join(" and ")} ${
-          openEditLabels.length === 1 ? "has an open record with" : "have open records with"
-        } unsaved changes. Save before closing, or discard the changes.`}
-        onClose={() => setConfirmClose(false)}
-        actions={[
-          {
-            label: "Save and close",
-            onClick: () => {
-              // Every open record must pass its own validation; if one cannot
-              // save, the modal stays open on the work that still needs doing.
-              const saved = openEditHandles().every((handle) => handle?.save() !== false);
-              if (saved) handleClose();
-            },
-          },
-          {
-            label: "Discard and close",
-            tone: "danger",
-            onClick: () => {
-              openEditHandles().forEach((handle) => handle?.discard());
-              handleClose();
-            },
-          },
-          { label: "Cancel", tone: "quiet", onClick: () => setConfirmClose(false) },
-        ]}
-      />
+    </SubmissionModal>
     </>
   );
 }
@@ -731,8 +693,7 @@ function SuccessPanel({
       <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">✓</div>
       <h3 className="text-lg font-semibold text-ink">Business Development data submitted</h3>
       <p className="max-w-md text-xs leading-relaxed text-ink-soft/60">
-        {period} has been submitted. The BD KPIs were calculated from the lead, opportunity, proposal, new business,
-        client and partnership registers, the Early Warning System has been evaluated, and the next cycle is open.
+        {period} has been submitted. The BD KPIs were calculated from the Leads, Active Projects, Proposals and New Business registers, the Early Warning System has been evaluated, and the next cycle is open.
       </p>
       {done.warnings > 0 && (
         <p className="rounded-xl bg-butter/20 px-3 py-2 text-xs text-ink-soft/70">

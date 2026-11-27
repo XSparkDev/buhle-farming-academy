@@ -74,6 +74,7 @@ export function EditableRegister<T extends { id: string; createdAt?: string; upd
   const editor = useRegisterEditor<T>({
     edit,
     setEdit,
+    draftKey: title,
     validate: (draft) => validate(draft, rows.filter((row) => row.id !== draft.id)),
     commit: (id, draft) => onChange(rows.map((row) => (row.id === id ? draft : row))),
     dropRow: (id) => onChange(rows.filter((row) => row.id !== id)),

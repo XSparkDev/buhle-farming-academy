@@ -125,10 +125,24 @@ function validateEnquiries(report: MarketingReport, options: ValidateMarketingOp
   const { enquiryChannels, enquiryOutcomes, enquiryStatuses, programmes, courses, provinces } = options.config;
   const today = options.today ?? new Date();
 
+  // First record seen for each cell number, so a second one can name it.
+  const cells = new Map<string, string>();
+
   report.enquiries.records.forEach((r, i) => {
     const n = i + 1;
-    if (!isBlank(r.cell ?? "") && !plausibleCell(r.cell ?? "")) {
+    if (isBlank(r.firstName ?? "")) issues.push(missing("enquiries", `Enquiry ${n} - First name`));
+    if (isBlank(r.surname ?? "")) issues.push(missing("enquiries", `Enquiry ${n} - Surname`));
+    if (isBlank(r.cell ?? "")) issues.push(missing("enquiries", `Enquiry ${n} - Cell number`));
+    else if (!plausibleCell(r.cell ?? "")) {
       issues.push(inconsistent("enquiries", `Enquiry ${n} - Cell number`, "Use 0XXXXXXXXX or +27XXXXXXXXX"));
+    } else {
+      const cell = normaliseCell(r.cell ?? "");
+      const other = cells.get(cell);
+      if (other) {
+        issues.push(inconsistent("enquiries", `Enquiry ${n} - Cell number`, `Duplicate cell number: already used by ${other}`));
+      } else {
+        cells.set(cell, [r.firstName, r.surname].filter(Boolean).join(" ") || `enquiry ${n}`);
+      }
     }
     if (!isBlank(r.email ?? "") && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.email ?? "")) {
       issues.push(inconsistent("enquiries", `Enquiry ${n} - Email`, "Email address is not valid"));

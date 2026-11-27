@@ -106,7 +106,7 @@ export const DEFAULT_REVENUE_CATEGORIES: RevenueCategory[] = [
   { id: "training", label: "Training income", kind: "operating" },
   { id: "corporate-training", label: "Corporate training", kind: "operating" },
   { id: "donor", label: "Donor / funder income", kind: "donor" },
-  { id: "farming", label: "Commercial farming income", kind: "farming" },
+  { id: "farming", label: "Farmer Support income", kind: "farming" },
   { id: "other", label: "Other approved income", kind: "other" },
 ];
 

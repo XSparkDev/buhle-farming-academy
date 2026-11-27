@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { departmentDisplayName } from "../../../data/masterData";
 import { SectionPanel } from "../SectionPanel";
 import { previewStatus } from "../../../data/hrEngine";
@@ -39,6 +40,16 @@ export function HrTurnoverSection({
   kpis: Kpi[];
   onChange: (data: HrTurnoverData) => void;
 }) {
+  // The two lists share one object. When both open records are saved together,
+  // the second save has to build on the first rather than overwrite it.
+  const latest = useRef(data);
+  useEffect(() => {
+    latest.current = data;
+  });
+  const change = (patch: Partial<typeof data>) => {
+    latest.current = { ...latest.current, ...patch };
+    onChange(latest.current);
+  };
   const turnoverKpi = kpis.find((k) => k.id === HR_KPI_IDS.turnover);
   const rate = calculateTurnoverRate(data, null);
   const summary = summariseExits(data);
@@ -123,7 +134,7 @@ export function HrTurnoverSection({
         description="One block per employee who joined during the period."
         addLabel="Add new employee"
         rows={data.newHires}
-        onChange={(newHires) => onChange({ ...data, newHires })}
+        onChange={(newHires) => change({ newHires })}
         blank={() => ({
           id: newId("hire"),
           createdAt: new Date().toISOString(),
@@ -180,7 +191,7 @@ export function HrTurnoverSection({
         description="One block per employee who left. Interview completion is recorded with the exit."
         addLabel="Add exit"
         rows={data.exits}
-        onChange={(exits) => onChange({ ...data, exits })}
+        onChange={(exits) => change({ exits })}
         blank={() => ({
           id: newId("exit"),
           createdAt: new Date().toISOString(),

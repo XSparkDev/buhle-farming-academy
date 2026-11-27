@@ -1,5 +1,6 @@
 import { revealAddedRow } from "../revealAddedRow";
-import { ConfirmRemoveButton } from "../ConfirmDialog";
+import { useState } from "react";
+import { ConfirmDialog, ConfirmRemoveButton } from "../ConfirmDialog";
 import { SelectField, TextField } from "../RegisterFields";
 import { reportRowsFor } from "../../../data/businessDevelopmentEngine";
 
@@ -35,7 +36,7 @@ const MONTHS: Record<string, number> = {
 const iso = (date: Date) => date.toISOString().slice(0, 10);
 
 function stateOf(row: ProjectReportRowUi, today: Date): string {
-  if (row.submittedDate) return row.onTime ?? row.submittedDate <= row.dueDate ? "Submitted on time" : "Submitted late";
+  if (row.submittedDate) return row.submittedDate <= row.dueDate ? "Submitted on time" : "Submitted late";
   if (!row.dueDate) return "Upcoming";
   const days = (new Date(row.dueDate).getTime() - today.getTime()) / 86_400_000;
   if (days < 0) return "Overdue";
@@ -67,17 +68,22 @@ export function ProjectReportingEditor({
       dueDates: nextRows.map((r) => r.dueDate),
       submissions: nextRows
         .filter((r) => Boolean(r.submittedDate))
-        .map((r) => ({ dueDate: r.dueDate, submittedDate: r.submittedDate!, onTime: r.onTime })),
+        .map((r) => ({ dueDate: r.dueDate, submittedDate: r.submittedDate! })),
     });
 
   const patchRow = (index: number, value: Partial<ProjectReportRowUi>) =>
-    commit(rows.map((r, i) => (i === index ? { ...r, ...value } : r)));
+    commit(rows.map((r, i) => (i === index ? { ...r, ...value, onTime: undefined } : r)));
+
+  const [confirmGenerate, setConfirmGenerate] = useState(false);
+
+  /** Submitted rows are always kept, so ask first when there are any. */
+  function requestGenerate() {
+    if (rows.some((r) => r.submittedDate)) setConfirmGenerate(true);
+    else generate();
+  }
 
   function generate() {
     const keep = rows.filter((r) => r.submittedDate);
-    if (keep.length > 0 && !window.confirm("Some reports already have submission dates. Keep those rows and add the rest?")) {
-      return;
-    }
     const start = new Date(reporting.firstDueDate || iso(today));
     let end = new Date(reporting.endDate || closeOutDate || "");
     if (!Number.isFinite(end.getTime()) || end <= start) {
@@ -130,11 +136,21 @@ export function ProjectReportingEditor({
       </div>
       <button
         type="button"
-        onClick={generate}
+        onClick={requestGenerate}
         className="self-start rounded-xl border border-ink/15 px-3 py-1.5 text-[11px] font-semibold text-ink hover:bg-ink/5"
       >
         Generate schedule
       </button>
+      <ConfirmDialog
+        open={confirmGenerate}
+        title="Generate schedule?"
+        message="Some reports already have submission dates. Those rows are kept and the rest are added."
+        onClose={() => setConfirmGenerate(false)}
+        actions={[
+          { label: "Cancel", tone: "quiet", onClick: () => {} },
+          { label: "Keep them and add the rest", onClick: generate },
+        ]}
+      />
 
       {rows.length === 0 ? (
         <p className="text-xs text-ink-soft/50">No reports scheduled. Set a first due date and generate a schedule.</p>

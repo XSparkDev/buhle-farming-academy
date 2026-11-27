@@ -1,3 +1,4 @@
+import { useCloseKeepingDraft } from "./useCloseKeepingDraft";
 import { useMemo, useState } from "react";
 import { SubmissionModal } from "./SubmissionModal";
 import { StatusBadge } from "../kpi/StatusBadge";
@@ -115,12 +116,13 @@ const stateLabel: Record<string, string> = {
  * here is exactly as old as the last person who typed it.
  */
 export function FarmingSubmitDataModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { cycles, kpis, farmingConfig, farmingReports, submitFarmingReport } = useDataStore();
+  const { cycles, kpis, farmingConfig, farmingReports, submitFarmingReport, saveFarmingDraft } = useDataStore();
   const { user } = useAuth();
   const toast = useToast();
 
   const cycle = useMemo(() => getOpenFarmingCycle(cycles), [cycles]);
   const [report, setReport] = useState<FarmingReport | null>(null);
+  const requestClose = useCloseKeepingDraft(report, (draft) => saveFarmingDraft(draft, user?.name ?? "Unknown"), handleClose);
   const [step, setStep] = useState<Step>("production");
   const [showReview, setShowReview] = useState(false);
   const [issues, setIssues] = useState<FarmingValidationIssue[]>([]);
@@ -251,7 +253,7 @@ export function FarmingSubmitDataModal({ open, onClose }: { open: boolean; onClo
 
   if (!cycle || !working || !validation || !computation) {
     return (
-      <SubmissionModal open={open} onClose={handleClose} title="Submit Farmer Support Data" subtitle="No open Farmer Support reporting cycle.">
+      <SubmissionModal open={open} onClose={requestClose} title="Submit Farmer Support Data" subtitle="No open Farmer Support reporting cycle.">
         <p className="text-sm text-ink-soft/60">
           There is no open Farmer Support reporting cycle to submit against. An administrator can open one from
           Data / Submissions.
@@ -265,13 +267,13 @@ export function FarmingSubmitDataModal({ open, onClose }: { open: boolean; onClo
   return (
     <SubmissionModal
       open={open}
-      onClose={handleClose}
+      onClose={requestClose}
       size="xl"
       title="Farmer Support Data Submission"
       subtitle={`Reporting period: ${working.reportingPeriod} - demo only`}
     >
       {done ? (
-        <SuccessPanel done={done} period={working.reportingPeriod} onClose={handleClose} />
+        <SuccessPanel done={done} period={working.reportingPeriod} onClose={requestClose} />
       ) : (
         <div className="flex flex-col gap-5">
 

@@ -1,4 +1,5 @@
-import { createElement, useEffect, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
+import { createElement, useContext, useEffect, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
+import { RegisterDraftContext } from "./registerDraftStore";
 
 /** The one record a register currently has open for editing. Held above the
  *  section so an unsaved edit survives a move between modal steps. `original`
@@ -60,10 +61,13 @@ export function useRegisterEditor<T extends { id: string }>({
   edit,
   setEdit,
   editRef,
+  draftKey,
   validate,
   commit,
   dropRow,
 }: {
+  /** The register's key in the submission's draft store, when it uses one. */
+  draftKey?: string;
   edit: RecordEditState<T> | null;
   setEdit: Dispatch<SetStateAction<RecordEditState<T> | null>>;
   editRef?: MutableRefObject<RegisterEditHandle | null>;
@@ -145,8 +149,10 @@ export function useRegisterEditor<T extends { id: string }>({
   // The modal closes over the latest save/discard so its "unsaved record"
   // dialog acts on the record that is actually open, not the one that was
   // open when the section first rendered.
+  const store = useContext(RegisterDraftContext);
   useEffect(() => {
     if (editRef) editRef.current = { save: saveEdit, discard: discardEdit };
+    if (draftKey && edit) store?.handles.current.set(draftKey, { save: saveEdit, discard: discardEdit });
   });
 
   function toggle(id: string) {

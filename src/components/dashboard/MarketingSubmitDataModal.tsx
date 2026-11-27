@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState } from "react";
+import { useCloseKeepingDraft } from "./useCloseKeepingDraft";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Modal } from "../common/Modal";
 import { SubmissionModal } from "./SubmissionModal";
 import { HowItWorksPanel } from "../common/HowItWorksPanel";
@@ -106,12 +107,23 @@ const stateLabel: Record<string, string> = {
  * and nothing here claims a live feed.
  */
 export function MarketingSubmitDataModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { cycles, kpis, marketingConfig, marketingReports, submitMarketingReport } = useDataStore();
+  const { cycles, kpis, marketingConfig, marketingReports, submitMarketingReport, saveMarketingDraft, recordMarketingStatusChanges } = useDataStore();
   const { user } = useAuth();
   const toast = useToast();
 
   const cycle = useMemo(() => getOpenMarketingCycle(cycles), [cycles]);
   const [report, setReport] = useState<MarketingReport | null>(null);
+  // A saved record is part of the working draft, so its status changes are
+  // audited now. Entries are keyed by change, so repeating this adds nothing.
+  const recordChanges = useRef(recordMarketingStatusChanges);
+  const actorName = user?.name ?? "Unknown";
+  useEffect(() => {
+    recordChanges.current = recordMarketingStatusChanges;
+  });
+  useEffect(() => {
+    if (report) recordChanges.current(report, actorName);
+  }, [report, actorName]);
+  const requestClose = useCloseKeepingDraft(report, (draft) => saveMarketingDraft(draft, user?.name ?? "Unknown"), handleClose);
   const [step, setStep] = useState<Step>("enquiries");
   const [showReview, setShowReview] = useState(false);
   const [issues, setIssues] = useState<MarketingValidationIssue[]>([]);
@@ -256,7 +268,7 @@ export function MarketingSubmitDataModal({ open, onClose }: { open: boolean; onC
 
   if (!cycle || !working || !validation || !computation) {
     return (
-      <Modal open={open} onClose={handleClose} title="Submit Marketing Data" subtitle="No open Marketing reporting cycle.">
+      <Modal open={open} onClose={requestClose} title="Submit Marketing Data" subtitle="No open Marketing reporting cycle.">
         <p className="text-sm text-ink-soft/60">
           There is no open Marketing reporting cycle to submit against. An administrator can open one from Data /
           Submissions.
@@ -270,19 +282,19 @@ export function MarketingSubmitDataModal({ open, onClose }: { open: boolean; onC
   return (
     <SubmissionModal
       alsoOpen={[
-        enquiryEdit ? "Enquiries / Leads" : "",
-        campaignEdit ? "Campaigns" : "",
-        leadEdit ? "Lead Generation" : "",
-        partnershipEdit ? "Partnerships" : "",
-      ].filter(Boolean)}
+        ...(enquiryEdit ? [{ label: "Enquiries / Leads", handle: () => enquiryEditRef.current }] : []),
+        ...(campaignEdit ? [{ label: "Campaigns", handle: () => campaignEditRef.current }] : []),
+        ...(leadEdit ? [{ label: "Lead Generation", handle: () => leadEditRef.current }] : []),
+        ...(partnershipEdit ? [{ label: "Partnerships", handle: () => partnershipEditRef.current }] : []),
+      ]}
       open={open}
-      onClose={handleClose}
+      onClose={requestClose}
       size="xl"
       title="Marketing Data Submission"
       subtitle={`Reporting period: ${working.reportingPeriod} - demo only`}
     >
       {done ? (
-        <SuccessPanel done={done} period={working.reportingPeriod} onClose={handleClose} />
+        <SuccessPanel done={done} period={working.reportingPeriod} onClose={requestClose} />
       ) : (
         <div className="flex flex-col gap-5">
           <HowItWorksPanel area="marketing" />
@@ -407,6 +419,16 @@ export function MarketingSubmitDataModal({ open, onClose }: { open: boolean; onC
                 <WebsiteSection
                   report={working}
                   data={working.website}
+                  onImport={(website) =>
+                    update({
+                      website,
+                      dataSource: {
+                        kind: "Analytics Import",
+                        enteredBy: user?.name ?? "Unknown",
+                        enteredAt: new Date().toISOString(),
+                      },
+                    })
+                  }
                   onChange={(website) => update({ website })}
                   kpis={kpis}
                   config={marketingConfig}

@@ -10,6 +10,7 @@ export function RegisterFilterBar({
   showing,
   total,
   statuses = [],
+  statusLabel = "Status",
   owners = [],
   searchLabel = "Search records",
   showDates = true,
@@ -21,6 +22,8 @@ export function RegisterFilterBar({
   showing: number;
   total: number;
   statuses?: readonly string[];
+  /** What the status select really filters, where it is not a status. */
+  statusLabel?: string;
   owners?: readonly string[];
   searchLabel?: string;
   showDates?: boolean;
@@ -44,9 +47,9 @@ export function RegisterFilterBar({
         </label>
         {statuses.length > 0 && (
           <label className="flex items-center gap-2">
-            <span className="text-[11px] font-medium text-ink-soft/50">Status</span>
+            <span className="text-[11px] font-medium text-ink-soft/50">{statusLabel}</span>
             <select
-              aria-label="Filter by status"
+              aria-label={`Filter by ${statusLabel.toLowerCase()}`}
               value={filter.status}
               onChange={(e) => setFilter({ ...filter, status: e.target.value })}
               className={controlClass}

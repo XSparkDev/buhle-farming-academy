@@ -3,7 +3,7 @@ import { FilteredTable } from "../FilteredTable";
 import { SectionPanel } from "../SectionPanel";
 import { useEffect, useState, type Dispatch, type ReactNode, type MutableRefObject, type SetStateAction } from "react";
 import { RecordBlock, ReadOnlyField, type SummaryColumn } from "../RecordBlock";
-import { ConfirmDialog } from "../ConfirmDialog";
+import { ConfirmDialog, ConfirmRemoveButton } from "../ConfirmDialog";
 import { RegisterFilterBar } from "../RegisterFilterBar";
 import { useRegisterFilter } from "../useRegisterFilter";
 import {
@@ -146,8 +146,8 @@ function SectionShell({
         footnote="Typed by the Business Development office from the pipeline record"
       />
       <p className="text-[11px] text-ink-soft/50">
-        Data source shows how this section's figures got here: Manual entry = typed in by a person; Analytics Import =
-        loaded from website analytics (demo); Not submitted = nothing recorded yet.
+        Data source shows how this section's figures got here: Manual entry = typed in by a person; CSV import =
+        loaded from an analytics CSV file; Not submitted = nothing recorded yet.
       </p>
       <p className="text-xs text-ink-soft/60">{purpose}</p>
       <NotApplicableToggle checked={notApplicable} onChange={onNotApplicable} what={what} />
@@ -441,7 +441,8 @@ export function LeadSection({
                     </>
                   }
                   actions={
-                    row.status === "Converted" ? (
+                    <>
+                    {row.status === "Converted" ? (
                       moved ? (
                         <button
                           type="button"
@@ -457,7 +458,13 @@ export function LeadSection({
                       )
                     ) : (
                       <span className="text-[11px] text-ink-soft/40">Only for Converted leads</span>
-                    )
+                    )}
+                    <ConfirmRemoveButton
+                      label="Remove"
+                      name={`lead "${row.organisation || "untitled"}"`}
+                      onConfirm={() => onChange({ ...data, leads: data.leads.filter((r) => r.id !== row.id) })}
+                    />
+                    </>
                   }
                 >
                   {!isEditing && <ClientHistoryPanel report={report} client={row.organisation} />}
@@ -1411,6 +1418,7 @@ export function NewBusinessSection({
           showing={filter.filtered.length}
           total={data.newBusiness.length}
           statuses={config.businessCategories}
+          statusLabel="Category"
           owners={owners}
           searchLabel="Search client or what was won"
         />

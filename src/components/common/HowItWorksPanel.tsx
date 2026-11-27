@@ -6,7 +6,7 @@
  * rely on a live walkthrough to understand the states or the buttons.
  */
 const DATA_SOURCE_POINT =
-  "Data source shows how this section's figures got here: Manual entry = typed in by a person; Analytics Import = loaded from website analytics (demo); Not submitted = nothing recorded yet.";
+  "Data source shows how this section's figures got here: Manual entry = typed in by a person; CSV import = loaded from an analytics CSV file; Not submitted = nothing recorded yet.";
 
 const BD_POINTS = [
   DATA_SOURCE_POINT,

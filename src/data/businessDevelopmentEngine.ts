@@ -177,7 +177,6 @@ export function reportRowsFor(
       reportType: "Progress report",
       dueDate,
       submittedDate: submission?.submittedDate,
-      onTime: submission?.onTime,
     };
   });
 }
@@ -247,7 +246,7 @@ export function expectedReports(project: Opportunity, today: Date): number {
  *  date is on or before the due date. */
 function onTimeSubmissions(project: Opportunity): number {
   return reportRowsFor(project.reporting).filter((row) =>
-    row.onTime ?? Boolean(row.submittedDate && row.submittedDate <= row.dueDate)
+    Boolean(row.submittedDate && row.submittedDate <= row.dueDate)
   ).length;
 }
 
@@ -295,7 +294,7 @@ export function projectReportProgress(project: Opportunity, today: Date = new Da
   for (const row of rows) {
     const dueDate = row.dueDate;
     if (row.submittedDate) {
-      if (row.onTime ?? row.submittedDate <= dueDate) onTime += 1;
+      if (row.submittedDate <= dueDate) onTime += 1;
       else late += 1;
     } else if (new Date(dueDate).getTime() < today.getTime()) overdue += 1;
     else upcoming += 1;

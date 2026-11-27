@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { departmentDisplayName } from "../../../data/masterData";
 import { SectionPanel } from "../SectionPanel";
 import { previewStatus } from "../../../data/hrEngine";
@@ -45,6 +46,16 @@ export function HrSkillsSection({
   kpis: Kpi[];
   onChange: (data: HrSkillsData) => void;
 }) {
+  // The two lists share one object. When both open records are saved together,
+  // the second save has to build on the first rather than overwrite it.
+  const latest = useRef(data);
+  useEffect(() => {
+    latest.current = data;
+  });
+  const change = (patch: Partial<typeof data>) => {
+    latest.current = { ...latest.current, ...patch };
+    onChange(latest.current);
+  };
   const trainingKpi = kpis.find((k) => k.id === HR_KPI_IDS.trainingCompletion);
   const completion = calculateTrainingCompletion(data);
 
@@ -124,7 +135,7 @@ export function HrSkillsSection({
         description="One block per programme. Completion is derived from the enrolled and completed counts."
         addLabel="Add programme"
         rows={data.programmes}
-        onChange={(programmes) => onChange({ ...data, programmes })}
+        onChange={(programmes) => change({ programmes })}
         blank={() => ({
           id: newId("prog"),
           createdAt: new Date().toISOString(),
@@ -204,7 +215,7 @@ export function HrSkillsSection({
         description="One block per gap. A blank development action is reported as a gap without a plan."
         addLabel="Add gap"
         rows={data.gaps}
-        onChange={(gaps) => onChange({ ...data, gaps })}
+        onChange={(gaps) => change({ gaps })}
         blank={() => ({
           id: newId("gap"),
           createdAt: new Date().toISOString(),

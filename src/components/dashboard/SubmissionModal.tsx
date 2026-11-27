@@ -1,49 +1,76 @@
-import { useState, type ComponentProps } from "react";
+import { useRef, useState, type ComponentProps } from "react";
 import { Modal } from "../common/Modal";
+import { useToast } from "../common/ToastContext";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { RegisterDraftContext } from "./registerDraftStore";
+import type { RegisterEditHandle } from "./useRegisterEditor";
 
-/** The submission dialog: keeps open record edits across steps, and asks before
- *  closing would lose one. */
+export interface OpenRecord {
+  label: string;
+  /** Read only inside event handlers. */
+  handle: () => RegisterEditHandle | null;
+}
+
+/** The submission dialog: keeps open record edits across steps, and asks what
+ *  to do with one before closing. Saved records are never at risk here. */
 export function SubmissionModal({
   onClose,
   children,
   alsoOpen = [],
   ...props
 }: ComponentProps<typeof Modal> & {
-  /** Registers whose open record the submission holds itself. */
-  alsoOpen?: string[];
+  /** Open records whose edit state the submission holds itself. */
+  alsoOpen?: OpenRecord[];
 }) {
+  const toast = useToast();
   const [drafts, setDrafts] = useState<Record<string, unknown>>({});
+  const handles = useRef(new Map<string, RegisterEditHandle>());
   const [confirming, setConfirming] = useState(false);
-  const openRegisters = [...alsoOpen, ...Object.keys(drafts)];
+  const keys = Object.keys(drafts);
+  const openLabels = [...alsoOpen.map((entry) => entry.label), ...keys];
 
   function requestClose() {
-    if (openRegisters.length > 0) {
+    if (openLabels.length > 0) {
       setConfirming(true);
       return;
     }
     onClose();
   }
 
+  function openHandles(): RegisterEditHandle[] {
+    return [...alsoOpen.map((entry) => entry.handle()), ...keys.map((key) => handles.current.get(key))].filter(
+      (handle): handle is RegisterEditHandle => Boolean(handle)
+    );
+  }
+
   return (
-    <RegisterDraftContext.Provider value={{ drafts, setDrafts }}>
+    <RegisterDraftContext.Provider value={{ drafts, setDrafts, handles }}>
       <Modal {...props} onClose={requestClose}>
         {children}
       </Modal>
       <ConfirmDialog
         open={confirming}
-        title="Unsaved record"
-        message={`A record is still open for editing (${openRegisters.join(", ")}). Keep editing to Save it, or discard the changes and close.`}
+        title="A record is still open"
+        message={`${openLabels.join(", ")}: save the open record before closing, discard your changes to it, or carry on editing.`}
         onClose={() => setConfirming(false)}
         actions={[
-          { label: "Keep editing", onClick: () => setConfirming(false) },
+          { label: "Cancel", tone: "quiet", onClick: () => {} },
           {
-            label: "Discard and close",
+            label: "Discard",
             tone: "danger",
             onClick: () => {
+              openHandles().forEach((handle) => handle.discard());
               setDrafts({});
               onClose();
+            },
+          },
+          {
+            label: "Save",
+            onClick: () => {
+              // Every open record is tried, and the window stays if any fails.
+              const results = openHandles().map((handle) => handle.save());
+              if (results.every(Boolean)) onClose();
+              else toast.error("A record could not be saved. Open it to see what is missing.");
             },
           },
         ]}

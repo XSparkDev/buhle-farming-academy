@@ -66,7 +66,12 @@ async function goToSection(name: RegExp) {
 /** A newly added record opens in edit mode; return its block. */
 async function newEnquiryRow() {
   const cancel = (await screen.findAllByRole("button", { name: "Cancel" })).at(-1) as HTMLElement;
-  return cancel.closest("article") as HTMLElement;
+  const row = cancel.closest("article") as HTMLElement;
+  // Who asked and how to reach them are required on every enquiry.
+  await user.type(within(row).getByLabelText(/^First name/), "Thandi");
+  await user.type(within(row).getByLabelText(/^Surname/), "Mokoena");
+  await user.type(within(row).getByLabelText(/^Cell number/), "0821234567");
+  return row;
 }
 
 /** Open an existing record for editing and return its block. */

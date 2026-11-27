@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentType } from "react";
 import { MemoryRouter } from "react-router-dom";
@@ -91,8 +91,9 @@ describe("open record safety in a submission", () => {
     expect((screen.getByRole("textbox", { name: /^Learner/ }) as HTMLInputElement).value).toBe("Thandi");
 
     await user.click(screen.getByRole("button", { name: "Close" }));
-    expect(screen.getByRole("dialog").textContent).toMatch(/still open for editing/);
-    await user.click(screen.getByRole("button", { name: "Keep editing" }));
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.textContent).toMatch(/save the open record before closing/);
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
     expect(screen.getByRole("button", { name: "Save" })).toBeTruthy();
   });
 

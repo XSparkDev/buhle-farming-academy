@@ -298,6 +298,9 @@ export interface DataStoreValue {
   updateBdConfig: (updates: Partial<BdConfig>) => void;
   /** Saves Marketing register progress without submitting, and without touching
    *  KPIs or Early Warning. */
+  /** Audits status changes already saved into a working draft. Safe to repeat. */
+  recordMarketingStatusChanges: (report: MarketingReport, actor: string) => void;
+  recordBdStatusChanges: (report: BdReport, actor: string) => void;
   saveMarketingDraft: (report: MarketingReport, actor: string) => void;
   /** The full Marketing chain, identical in shape to the other departments:
    *  validate -> save -> calculate KPIs -> RAG -> evaluate EWS -> create/update
@@ -460,14 +463,16 @@ function appendStatusAudit(
   reportId: string,
   department: Kpi["department"],
   action: AuditAction,
-  groups: { reference: string; changes: StatusChangeLike[] }[],
+  groups: { key: string; reference: string; changes: StatusChangeLike[] }[],
   actor: string
 ): AuditEntry[] {
   const seen = new Set(prev.map((e) => e.id));
   const additions: AuditEntry[] = [];
-  groups.forEach((group, groupIndex) =>
-    group.changes.forEach((change, changeIndex) => {
-      const id = `status-${reportId}-${action}-${groupIndex}-${changeIndex}-${change.at}`;
+  groups.forEach((group) =>
+    group.changes.forEach((change) => {
+      // Identified by the record and the change, never by position: new records
+      // are added at the top, so positions move.
+      const id = `status-${reportId}-${action}-${group.key}-${change.at}-${change.to}`;
       if (seen.has(id)) return;
       seen.add(id);
       additions.push({
@@ -482,7 +487,22 @@ function appendStatusAudit(
       });
     })
   );
-  return [...prev, ...additions];
+  return additions.length === 0 ? prev : [...prev, ...additions];
+}
+
+function marketingStatusAudit(prev: AuditEntry[], report: MarketingReport, actor: string): AuditEntry[] {
+  return appendStatusAudit(
+    prev,
+    report.id,
+    "Marketing",
+    "marketing_status_changed",
+    report.enquiries.records.map((r) => ({
+      key: r.id,
+      reference: [r.firstName, r.surname].filter(Boolean).join(" ") || r.handledBy || r.id,
+      changes: r.statusChanges ?? [],
+    })),
+    actor
+  );
 }
 
 /** All BD status/stage changes across the four registers, mapped to audit actions. */
@@ -492,7 +512,7 @@ function bdStatusAudit(prev: AuditEntry[], report: BdReport, actor: string): Aud
     report.reportId,
     "Business Development",
     "bd_lead_status_changed",
-    report.leads.leads.map((r) => ({ reference: r.organisation || r.id, changes: r.statusChanges ?? [] })),
+    report.leads.leads.map((r) => ({ key: r.id, reference: r.organisation || r.id, changes: r.statusChanges ?? [] })),
     actor
   );
   next = appendStatusAudit(
@@ -501,6 +521,7 @@ function bdStatusAudit(prev: AuditEntry[], report: BdReport, actor: string): Aud
     "Business Development",
     "bd_project_stage_changed",
     report.opportunities.opportunities.map((r) => ({
+      key: r.id,
       reference: r.opportunityName || r.id,
       changes: r.statusChanges ?? [],
     })),
@@ -511,7 +532,7 @@ function bdStatusAudit(prev: AuditEntry[], report: BdReport, actor: string): Aud
     report.reportId,
     "Business Development",
     "bd_proposal_status_changed",
-    report.proposals.proposals.map((r) => ({ reference: r.client || r.id, changes: r.statusChanges ?? [] })),
+    report.proposals.proposals.map((r) => ({ key: r.id, reference: r.client || r.id, changes: r.statusChanges ?? [] })),
     actor
   );
   return next;
@@ -1389,6 +1410,8 @@ export function DataStoreProvider({ children }: { children: ReactNode }) {
           ),
         ]);
       },
+      recordMarketingStatusChanges: (report, actor) => setAuditLog((prev) => marketingStatusAudit(prev, report, actor)),
+      recordBdStatusChanges: (report, actor) => setAuditLog((prev) => bdStatusAudit(prev, report, actor)),
       saveMarketingDraft: (report, actor) => {
         const stamped: MarketingReport = { ...report, status: "Draft", savedAt: new Date().toISOString() };
         setMarketingReports((prev) => [...prev.filter((r) => r.id !== report.id), stamped]);
@@ -1399,19 +1422,7 @@ export function DataStoreProvider({ children }: { children: ReactNode }) {
             cycleId: report.cycleId,
           }),
         ]);
-        setAuditLog((prev) =>
-          appendStatusAudit(
-            prev,
-            report.id,
-            "Marketing",
-            "marketing_status_changed",
-            report.enquiries.records.map((r) => ({
-              reference: r.handledBy || r.id,
-              changes: r.statusChanges ?? [],
-            })),
-            actor
-          )
-        );
+        setAuditLog((prev) => marketingStatusAudit(prev, report, actor));
       },
       submitMarketingReport: async (report, submittedBy, nextDueDateOverride) => {
         // Step 1: VALIDATE. Refusal, not acceptance-with-caveats: a half-filled
@@ -1490,19 +1501,7 @@ export function DataStoreProvider({ children }: { children: ReactNode }) {
             }
           ),
         ]);
-        setAuditLog((prev) =>
-          appendStatusAudit(
-            prev,
-            submitted.id,
-            "Marketing",
-            "marketing_status_changed",
-            submitted.enquiries.records.map((r) => ({
-              reference: r.handledBy || r.id,
-              changes: r.statusChanges ?? [],
-            })),
-            submittedBy
-          )
-        );
+        setAuditLog((prev) => marketingStatusAudit(prev, submitted, submittedBy));
 
         return {
           ok: true,

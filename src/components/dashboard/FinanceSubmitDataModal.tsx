@@ -1,3 +1,4 @@
+import { useCloseKeepingDraft } from "./useCloseKeepingDraft";
 import { useMemo, useState } from "react";
 import { SubmissionModal } from "./SubmissionModal";
 import { StatusBadge } from "../kpi/StatusBadge";
@@ -118,7 +119,7 @@ function countWarnings(computation: ReturnType<typeof computeFinanceKpis>, kpis:
 }
 
 export function FinanceSubmitDataModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { kpis, cycles, financeReports, financeConfig, recordFinanceImport, submitFinanceReport } =
+  const { kpis, cycles, financeReports, financeConfig, recordFinanceImport, submitFinanceReport, saveFinanceDraft } =
     useDataStore();
   const { user } = useAuth();
   const toast = useToast();
@@ -134,6 +135,7 @@ export function FinanceSubmitDataModal({ open, onClose }: { open: boolean; onClo
   );
 
   const [report, setReport] = useState<FinanceReport | null>(null);
+  const requestClose = useCloseKeepingDraft(report, (draft) => saveFinanceDraft(draft, user?.name ?? "Unknown"), handleClose);
   const [step, setStep] = useState<Step>("revenue");
   const [showReview, setShowReview] = useState(false);
   const [issues, setIssues] = useState<ValidationIssue[]>([]);
@@ -289,7 +291,7 @@ export function FinanceSubmitDataModal({ open, onClose }: { open: boolean; onClo
 
   if (!cycle || !working || !validation || !computation) {
     return (
-      <SubmissionModal open={open} onClose={handleClose} title="Submit Finance Data" subtitle="No open Finance reporting cycle.">
+      <SubmissionModal open={open} onClose={requestClose} title="Submit Finance Data" subtitle="No open Finance reporting cycle.">
         <p className="text-sm text-ink-soft/60">
           There is no open Finance reporting cycle to submit against. An administrator can open one from Data /
           Submissions.
@@ -305,13 +307,13 @@ export function FinanceSubmitDataModal({ open, onClose }: { open: boolean; onClo
   return (
     <SubmissionModal
       open={open}
-      onClose={handleClose}
+      onClose={requestClose}
       size="xl"
       title="Finance Data Submission"
       subtitle={`Reporting period: ${working.reportingPeriod} - demo only`}
     >
       {done ? (
-        <SuccessPanel done={done} onClose={handleClose} />
+        <SuccessPanel done={done} onClose={requestClose} />
       ) : (
         <div className="flex flex-col gap-5">
           {/* Cycle header - what period, when due, when next (Sections 2, 4) */}

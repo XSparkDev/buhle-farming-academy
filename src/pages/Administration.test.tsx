@@ -141,6 +141,9 @@ describe("Users and access", () => {
     renderAdmin();
     const row = within(accessSection()).getByText("Lindiwe Dlamini").closest("tr") as HTMLElement;
     await user.click(within(row).getByRole("button", { name: "Deactivate" }));
+    // Nothing happens until it is confirmed.
+    expect(currentStore.users.find((u) => u.id === "u2")?.active).not.toBe(false);
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Deactivate user" }));
 
     await waitFor(() =>
       expect(currentStore.auditLog.some((entry) => entry.summary.includes("Lindiwe Dlamini: deactivated"))).toBe(true)

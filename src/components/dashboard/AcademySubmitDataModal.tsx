@@ -1,3 +1,4 @@
+import { useCloseKeepingDraft } from "./useCloseKeepingDraft";
 import { useMemo, useState } from "react";
 import { SubmissionModal } from "./SubmissionModal";
 import { StatusBadge } from "../kpi/StatusBadge";
@@ -55,12 +56,13 @@ const stateLabel: Record<string, string> = {
  * Warning and opens the next cycle. Nothing derived is typeable.
  */
 export function AcademySubmitDataModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { cycles, kpis, academyConfig, academyReports, submitAcademyReport } = useDataStore();
+  const { cycles, kpis, academyConfig, academyReports, submitAcademyReport, saveAcademyDraft } = useDataStore();
   const { user } = useAuth();
   const toast = useToast();
 
   const cycle = useMemo(() => getOpenAcademyCycle(cycles), [cycles]);
   const [report, setReport] = useState<AcademyReport | null>(null);
+  const requestClose = useCloseKeepingDraft(report, (draft) => saveAcademyDraft(draft, user?.name ?? "Unknown"), handleClose);
   const [step, setStep] = useState<Step>("programmes");
   const [showReview, setShowReview] = useState(false);
   const [issues, setIssues] = useState<AcademyValidationIssue[]>([]);
@@ -177,7 +179,7 @@ export function AcademySubmitDataModal({ open, onClose }: { open: boolean; onClo
 
   if (!cycle || !working || !validation || !computation) {
     return (
-      <SubmissionModal open={open} onClose={handleClose} title="Submit Academy Data" subtitle="No open Academy reporting cycle.">
+      <SubmissionModal open={open} onClose={requestClose} title="Submit Academy Data" subtitle="No open Academy reporting cycle.">
         <p className="text-sm text-ink-soft/60">
           There is no open Academy reporting cycle to submit against. An administrator can open one from Data /
           Submissions.
@@ -192,13 +194,13 @@ export function AcademySubmitDataModal({ open, onClose }: { open: boolean; onClo
   return (
     <SubmissionModal
       open={open}
-      onClose={handleClose}
+      onClose={requestClose}
       size="xl"
       title="Academy Data Submission"
       subtitle={`Reporting period: ${working.reportingPeriod} - demo only`}
     >
       {done ? (
-        <SuccessPanel done={done} period={working.reportingPeriod} onClose={handleClose} />
+        <SuccessPanel done={done} period={working.reportingPeriod} onClose={requestClose} />
       ) : (
         <div className="flex flex-col gap-5">
 

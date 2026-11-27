@@ -1,10 +1,13 @@
-import { createContext, useContext, useState, type Dispatch, type SetStateAction } from "react";
-import type { RecordEditState } from "./useRegisterEditor";
+import { createContext, useContext, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
+import type { RecordEditState, RegisterEditHandle } from "./useRegisterEditor";
 
 /** Open record edits for a whole submission, keyed by register. */
 export interface RegisterDraftStore {
   drafts: Record<string, unknown>;
   setDrafts: Dispatch<SetStateAction<Record<string, unknown>>>;
+  /** Each register's latest save and discard, kept after its section unmounts
+   *  so a record left open on another step can still be saved on close. */
+  handles: RefObject<Map<string, RegisterEditHandle>>;
 }
 
 export const RegisterDraftContext = createContext<RegisterDraftStore | null>(null);

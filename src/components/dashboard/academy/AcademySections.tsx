@@ -1,3 +1,5 @@
+import { RegisterCsvBar } from "../../common/RegisterCsvBar";
+import { academyCsvSpecs } from "../../../data/academyCsv";
 import {
   Checkbox,
   Fieldset,
@@ -137,6 +139,15 @@ export function ProgrammeSection({ report, data, onChange, kpis, config }: Secti
       <Fieldset
         title="Programme register (typed)"
         description="One row per programme. Accreditation is judged on the expiry date as well as the status, so a lapsed accreditation is caught even if nobody updated the status."
+        aside={
+          <RegisterCsvBar
+            spec={academyCsvSpecs(config).programmes}
+            records={data.records}
+            onImport={(imported, mode) =>
+              onChange({ ...data, records: mode === "replace" ? imported : [...data.records, ...imported] })
+            }
+          />
+        }
       >
         <RecordTable<ProgrammeRecord>
           rows={data.records}
@@ -263,7 +274,7 @@ export function ProgrammeSection({ report, data, onChange, kpis, config }: Secti
 // Section 2 - Intakes
 // ---------------------------------------------------------------------------
 
-export function IntakeSection({ report, data, onChange, kpis }: SectionProps<AcademyIntakeData>) {
+export function IntakeSection({ report, data, onChange, kpis, config }: SectionProps<AcademyIntakeData>) {
   const summary = summariseIntakes(report);
   const programmeNames = report.programmes.records.map((r) => r.name).filter(Boolean);
   const update = (id: string, patch: Partial<IntakeRecord>) =>
@@ -280,6 +291,15 @@ export function IntakeSection({ report, data, onChange, kpis }: SectionProps<Aca
       <Fieldset
         title="Intake register (typed)"
         description="One row per programme intake. Applications, acceptances and registrations are separate counts, so an accepted applicant who never arrived is visible rather than hidden in a percentage."
+        aside={
+          <RegisterCsvBar
+            spec={academyCsvSpecs(config).intakes}
+            records={data.records}
+            onImport={(imported, mode) =>
+              onChange({ ...data, records: mode === "replace" ? imported : [...data.records, ...imported] })
+            }
+          />
+        }
       >
         <RecordTable<IntakeRecord>
           rows={data.records}
@@ -434,6 +454,15 @@ export function AssessmentSection({ report, data, onChange, kpis, config }: Sect
       <Fieldset
         title="Assessment register (typed)"
         description="One row per learner per module. Absent is its own result: a learner who did not sit the assessment is excluded from the competency rate rather than counted as not competent."
+        aside={
+          <RegisterCsvBar
+            spec={academyCsvSpecs(config).assessments}
+            records={data.records}
+            onImport={(imported, mode) =>
+              onChange({ ...data, records: mode === "replace" ? imported : [...data.records, ...imported] })
+            }
+          />
+        }
       >
         <RecordTable<AssessmentRecord>
           rows={data.records}
@@ -566,6 +595,15 @@ export function CertificationSection({ report, data, onChange, kpis, config }: S
       <Fieldset
         title="Certification register (typed)"
         description="One row per learner who completed a programme. Certificates are issued by the SETA, so Eligible, Submitted and Certified are kept apart: the wait between them is what this register exists to show. Graduates join the Alumni population."
+        aside={
+          <RegisterCsvBar
+            spec={academyCsvSpecs(config).certification}
+            records={data.records}
+            onImport={(imported, mode) =>
+              onChange({ ...data, records: mode === "replace" ? imported : [...data.records, ...imported] })
+            }
+          />
+        }
       >
         <RecordTable<CertificationRecord>
           rows={data.records}

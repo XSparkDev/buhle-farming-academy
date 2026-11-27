@@ -89,6 +89,8 @@ export type CertificationStatus = "Eligible" | "Submitted to SETA" | "Certified"
  */
 export interface ProgrammeRecord {
   id: string;
+  /** ISO timestamp set when the row is first created. */
+  createdAt?: string;
   name: string;
   /** NQF level, where the programme is a registered qualification. */
   nqfLevel: number | null;
@@ -119,6 +121,8 @@ export interface AcademyProgrammeData extends AcademySectionEnvelope {
  */
 export interface IntakeRecord {
   id: string;
+  /** ISO timestamp set when the row is first created. */
+  createdAt?: string;
   /** Programme, matched against the programme register. */
   programme: string;
   /** Intake label, e.g. "2026 Intake B". */
@@ -150,6 +154,8 @@ export interface AcademyIntakeData extends AcademySectionEnvelope {
  */
 export interface AssessmentRecord {
   id: string;
+  /** ISO timestamp set when the row is first created. */
+  createdAt?: string;
   learner: string;
   programme: string;
   module: string;
@@ -179,6 +185,8 @@ export interface AcademyAssessmentData extends AcademySectionEnvelope {
  */
 export interface CertificationRecord {
   id: string;
+  /** ISO timestamp set when the row is first created. */
+  createdAt?: string;
   learner: string;
   programme: string;
   cohort: string;

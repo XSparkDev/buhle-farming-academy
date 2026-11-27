@@ -64,6 +64,7 @@ export const DEFAULT_ACADEMY_CONFIG: AcademyConfig = {
 export function blankProgrammeRecord(): ProgrammeRecord {
   return {
     id: "",
+    createdAt: new Date().toISOString(),
     name: "",
     nqfLevel: null,
     accreditingBody: "",
@@ -77,6 +78,7 @@ export function blankProgrammeRecord(): ProgrammeRecord {
 export function blankIntakeRecord(): IntakeRecord {
   return {
     id: "",
+    createdAt: new Date().toISOString(),
     programme: "",
     intake: "",
     startDate: "",
@@ -91,6 +93,7 @@ export function blankIntakeRecord(): IntakeRecord {
 export function blankAssessmentRecord(): AssessmentRecord {
   return {
     id: "",
+    createdAt: new Date().toISOString(),
     learner: "",
     programme: "",
     module: "",
@@ -105,6 +108,7 @@ export function blankAssessmentRecord(): AssessmentRecord {
 export function blankCertificationRecord(): CertificationRecord {
   return {
     id: "",
+    createdAt: new Date().toISOString(),
     learner: "",
     programme: "",
     cohort: "",

@@ -9,6 +9,20 @@ import { departmentDisplayName } from "../data/masterData";
 import { projectTrackerFlag } from "../data/projectTracker";
 import { projectReportRows } from "../data/businessDevelopmentEngine";
 import { downloadCsv, toCsv } from "../data/csv";
+import { exportCsv } from "../data/csvRegister";
+import {
+  campaignCsvSpec,
+  enquiryCsvSpec,
+  leadGenerationCsvSpec,
+  partnershipCsvSpec,
+  websiteCsvSpec,
+} from "../data/marketingCsv";
+import {
+  leadCsvSpec,
+  newBusinessCsvSpec,
+  opportunityCsvSpec,
+  proposalCsvSpec,
+} from "../data/businessDevelopmentCsv";
 import type { ActionStatus } from "../types";
 
 const TABS = [
@@ -37,7 +51,7 @@ function Empty({ what }: { what: string }) {
 }
 
 export function Reports() {
-  const { kpis, cycles, risks, actions, trackedProjects, bdReports } = useDataStore();
+  const { kpis, cycles, risks, actions, trackedProjects, bdReports, marketingReports, marketingConfig, bdConfig } = useDataStore();
   const toast = useToast();
   const [params, setParams] = useSearchParams();
   const requested = params.get("view");
@@ -103,6 +117,65 @@ export function Reports() {
     );
     runExport("Project reports", "buhle-project-reports-export.csv", rows);
   }
+
+  function runCsvExport(label: string, filename: string, content: string) {
+    try {
+      downloadCsv(filename, content);
+      toast.success(`${label} exported successfully`);
+    } catch {
+      toast.error(`Unable to export ${label.toLowerCase()}`);
+    }
+  }
+
+  const latestMarketing = marketingReports[marketingReports.length - 1];
+  const latestBd = bdReports[bdReports.length - 1];
+  const registerExports: { label: string; filename: string; content: string }[] = [
+    {
+      label: "Marketing enquiries",
+      filename: "buhle-marketing-enquiries.csv",
+      content: exportCsv(enquiryCsvSpec(marketingConfig), latestMarketing?.enquiries.records ?? []),
+    },
+    {
+      label: "Marketing campaigns",
+      filename: "buhle-marketing-campaigns.csv",
+      content: exportCsv(campaignCsvSpec(marketingConfig), latestMarketing?.campaigns.records ?? []),
+    },
+    {
+      label: "Marketing lead generation",
+      filename: "buhle-marketing-lead-generation.csv",
+      content: exportCsv(leadGenerationCsvSpec(marketingConfig), latestMarketing?.leads.records ?? []),
+    },
+    {
+      label: "Marketing partnerships",
+      filename: "buhle-marketing-partnerships.csv",
+      content: exportCsv(partnershipCsvSpec(marketingConfig), latestMarketing?.partnerships.records ?? []),
+    },
+    {
+      label: "Website activity",
+      filename: "buhle-marketing-website.csv",
+      content: exportCsv(websiteCsvSpec(), latestMarketing?.website.records ?? []),
+    },
+    {
+      label: "BD leads",
+      filename: "buhle-bd-leads.csv",
+      content: exportCsv(leadCsvSpec(bdConfig), latestBd?.leads.leads ?? []),
+    },
+    {
+      label: "BD proposals",
+      filename: "buhle-bd-proposals.csv",
+      content: exportCsv(proposalCsvSpec(bdConfig), latestBd?.proposals.proposals ?? []),
+    },
+    {
+      label: "BD active projects",
+      filename: "buhle-bd-active-projects.csv",
+      content: exportCsv(opportunityCsvSpec(bdConfig), latestBd?.opportunities.opportunities ?? []),
+    },
+    {
+      label: "BD new business",
+      filename: "buhle-bd-new-business.csv",
+      content: exportCsv(newBusinessCsvSpec(bdConfig), latestBd?.newBusiness.newBusiness ?? []),
+    },
+  ];
 
   return (
     <div className="flex flex-col gap-6">
@@ -436,6 +509,18 @@ export function Reports() {
               <button onClick={exportProjectReports} className="rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-butter hover:bg-ink-soft">
                 Export Project Reports
               </button>
+            </div>
+            <p className="mt-4 text-xs font-semibold uppercase tracking-wide text-ink-soft/40">Register exports</p>
+            <div className="mt-2 flex flex-wrap gap-3">
+              {registerExports.map((entry) => (
+                <button
+                  key={entry.filename}
+                  onClick={() => runCsvExport(entry.label, entry.filename, entry.content)}
+                  className="rounded-full border border-ink/15 px-4 py-2 text-xs font-semibold text-ink hover:bg-ink/5"
+                >
+                  {entry.label}
+                </button>
+              ))}
             </div>
             <p className="mt-4 text-xs text-ink-soft/40">PDF export is planned for a later phase.</p>
           </Panel>

@@ -244,36 +244,55 @@ describe("Marketing submission modal", () => {
     expect(screen.getAllByText(/Average days to first contact/i).length).toBeGreaterThan(0);
   });
 
-  it("fills website rows from the demo analytics snapshot and records provenance", async () => {
+  it("imports website rows from a CSV export", async () => {
     renderModal();
     await goToSection(/^Website Activity/);
-    await user.click(screen.getByRole("button", { name: /Import from analytics \(demo\)/ }));
+    await user.click(screen.getByRole("button", { name: /^Import CSV$/ }));
 
-    const row = screen.getByRole("group", { name: /Row 1/ });
-    expect(within(row).getByDisplayValue("September 2026")).toBeTruthy();
-    expect((await screen.findAllByText(/Analytics import \(demo\)/i)).length).toBeGreaterThan(0);
+    const file = new File(
+      [
+        "Period,Start date,End date,Sessions,Unique visitors,Enquiries from site,Conversions,Top landing page,Notes\n" +
+          "2026-09,2026-09-01,2026-09-30,3000,2500,40,12,/courses,Imported from analytics",
+      ],
+      "website.csv",
+      { type: "text/csv" }
+    );
+    await user.upload(screen.getByLabelText(/CSV file/), file);
+    await screen.findByText(/Read website.csv/);
+
+    await user.click(screen.getByRole("button", { name: /Validate rows/ }));
+    await user.click(await screen.findByRole("button", { name: /Import 1 row/ }));
+
+    const row = await screen.findByRole("group", { name: /Row 1/ });
+    expect(within(row).getByDisplayValue("2026-09")).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: /Save Draft/ }));
     await waitFor(() => expect(currentStore.marketingReports.length).toBe(1));
     const draft = currentStore.marketingReports[0];
     expect(draft.website.records).toHaveLength(1);
-    expect(draft.dataSource?.kind).toBe("Analytics Import");
-    expect(draft.dataSource?.enteredAt).toBeTruthy();
+    expect(draft.website.records[0].sessions).toBe(3000);
+    expect(draft.website.records[0].period).toBe("2026-09");
   });
 
-  it("records a simulated analytics failure in the provenance fields", async () => {
+  it("rejects a CSV row that breaks the website rules and explains why", async () => {
     renderModal();
     await goToSection(/^Website Activity/);
-    await user.click(screen.getByRole("checkbox", { name: /Simulate a failed import/ }));
-    await user.click(screen.getByRole("button", { name: /Import from analytics \(demo\)/ }));
+    await user.click(screen.getByRole("button", { name: /^Import CSV$/ }));
 
-    expect((await screen.findAllByText(/Analytics service unavailable \(demo\)/)).length).toBeGreaterThan(0);
-    await user.click(screen.getByRole("button", { name: /Save Draft/ }));
-    await waitFor(() => expect(currentStore.marketingReports.length).toBe(1));
-    const draft = currentStore.marketingReports[0];
-    expect(draft.dataSource?.kind).toBe("Analytics Import");
-    expect(draft.dataSource?.failedAt).toBeTruthy();
-    expect(draft.dataSource?.failureReason).toBe("Analytics service unavailable (demo)");
+    const file = new File(
+      [
+        "Period,Start date,End date,Sessions,Unique visitors,Enquiries from site,Conversions\n" +
+          "2026-09,2026-09-01,2026-09-30,100,200,40,12",
+      ],
+      "website-invalid.csv",
+      { type: "text/csv" }
+    );
+    await user.upload(screen.getByLabelText(/CSV file/), file);
+    await screen.findByText(/Read website-invalid.csv/);
+
+    await user.click(screen.getByRole("button", { name: /Validate rows/ }));
+    expect(await screen.findByText(/Unique visitors cannot exceed sessions/)).toBeTruthy();
+    expect((screen.getByRole("button", { name: /Import 0 row/ }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("saves a draft without deriving anything", async () => {

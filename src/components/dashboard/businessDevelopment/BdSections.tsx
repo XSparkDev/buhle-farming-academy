@@ -22,6 +22,13 @@ import { ProjectContactsEditor } from "./ProjectContactsEditor";
 import { ProjectReportingEditor } from "./ProjectReportingEditor";
 import { ClientHistoryList, ClientHistoryPanel } from "./ClientHistory";
 import { DEMO_USERS } from "../../../data/demoData";
+import { RegisterCsvBar } from "../../common/RegisterCsvBar";
+import {
+  leadCsvSpec,
+  newBusinessCsvSpec,
+  opportunityCsvSpec,
+  proposalCsvSpec,
+} from "../../../data/businessDevelopmentCsv";
 
 const OWNER_SUGGESTIONS = DEMO_USERS.filter(
   (u) => u.role === "business_development" || u.role === "business_development_marketing"
@@ -350,6 +357,15 @@ export function LeadSection({
       <Fieldset
         title="Lead register"
         description="One compact row per enquiry. Click a row to read it; use the pencil to edit one record at a time."
+        aside={
+          <RegisterCsvBar
+            spec={leadCsvSpec(config)}
+            records={data.leads}
+            onImport={(records, mode) =>
+              onChange({ ...data, leads: mode === "replace" ? records : [...data.leads, ...records] })
+            }
+          />
+        }
       >
         <RegisterFilterBar
           filter={filter.filter}
@@ -640,6 +656,18 @@ export function OpportunitySection({
       <Fieldset
         title="Active Projects register"
         description="One compact row per project; a client can have several projects. Click a row to read it, use the pencil to edit one record at a time. The active project value and the stall count are calculated from these rows - no rate is typed here."
+        aside={
+          <RegisterCsvBar
+            spec={opportunityCsvSpec(config)}
+            records={data.opportunities}
+            onImport={(records, mode) =>
+              onChange({
+                ...data,
+                opportunities: mode === "replace" ? records : [...data.opportunities, ...records],
+              })
+            }
+          />
+        }
       >
         <RegisterFilterBar
           filter={filter.filter}
@@ -1064,6 +1092,15 @@ export function ProposalSection({
       <Fieldset
         title="Proposal register"
         description="One compact row per proposal sent. The win rate divides by DECIDED proposals only - one still under review is not a loss - and the conversion rate divides by all of them. Neither is typed."
+        aside={
+          <RegisterCsvBar
+            spec={proposalCsvSpec(config)}
+            records={data.proposals}
+            onImport={(records, mode) =>
+              onChange({ ...data, proposals: mode === "replace" ? records : [...data.proposals, ...records] })
+            }
+          />
+        }
       >
         <RegisterFilterBar
           filter={filter.filter}
@@ -1344,6 +1381,18 @@ export function NewBusinessSection({
       <Fieldset
         title="New business register"
         description="One compact row per contract won. Value and count are kept apart: one large contract is one win, not three."
+        aside={
+          <RegisterCsvBar
+            spec={newBusinessCsvSpec(config)}
+            records={data.newBusiness}
+            onImport={(records, mode) =>
+              onChange({
+                ...data,
+                newBusiness: mode === "replace" ? records : [...data.newBusiness, ...records],
+              })
+            }
+          />
+        }
       >
         <RegisterFilterBar
           filter={filter.filter}

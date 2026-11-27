@@ -378,25 +378,6 @@ export function MarketingSubmitDataModal({ open, onClose }: { open: boolean; onC
                   onChange={(website) => update({ website })}
                   kpis={kpis}
                   config={marketingConfig}
-                  onImportAnalytics={(records) =>
-                    update({
-                      website: { ...working.website, records },
-                      dataSource: {
-                        kind: "Analytics Import",
-                        enteredBy: user?.name ?? "Unknown",
-                        enteredAt: new Date().toISOString(),
-                      },
-                    })
-                  }
-                  onImportFailure={(reason) =>
-                    update({
-                      dataSource: {
-                        kind: "Analytics Import",
-                        failedAt: new Date().toISOString(),
-                        failureReason: reason,
-                      },
-                    })
-                  }
                 />
               )}
             </div>

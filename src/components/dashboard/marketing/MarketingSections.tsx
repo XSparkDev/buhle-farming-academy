@@ -1,4 +1,3 @@
-import { useState } from "react";
 import {
   Checkbox,
   Fieldset,
@@ -42,9 +41,16 @@ import {
   summarisePartnerships,
   summariseWebsite,
 } from "../../../data/marketingEngine";
-import { mockAnalyticsSnapshot } from "../../../data/marketingAnalytics";
 import { ProgressBar } from "../../kpi/Infographics";
 import { ReadoutStrip } from "../ReadoutStrip";
+import { RegisterCsvBar } from "../../common/RegisterCsvBar";
+import {
+  campaignCsvSpec,
+  enquiryCsvSpec,
+  leadGenerationCsvSpec,
+  partnershipCsvSpec,
+  websiteCsvSpec,
+} from "../../../data/marketingCsv";
 
 /**
  * The five Marketing registers.
@@ -111,7 +117,7 @@ function MarketingSourceTag({ source, reportingPeriod }: { source: MarketingData
     <SourceTag
       kind={
         source.kind === "Analytics Import"
-          ? "Analytics import (demo)"
+          ? "CSV import"
           : source.kind === "Manual Entry"
             ? "Manual entry"
             : "Not submitted"
@@ -124,7 +130,7 @@ function MarketingSourceTag({ source, reportingPeriod }: { source: MarketingData
             ? `Entered ${new Date(source.enteredAt).toLocaleDateString("en-ZA")}${source.enteredBy ? ` by ${source.enteredBy}` : ""}`
             : undefined
       }
-      footnote="Typed by a person, or filled from the demo analytics snapshot"
+      footnote="Typed by a person, or imported from a CSV export"
     />
   );
 }
@@ -132,8 +138,8 @@ function MarketingSourceTag({ source, reportingPeriod }: { source: MarketingData
 export function DataSourceHint() {
   return (
     <p className="text-[11px] text-ink-soft/50">
-      Data source shows how this section's figures got here: Manual entry = typed in by a person; Analytics Import =
-      loaded from website analytics (demo); Not submitted = nothing recorded yet.
+      Data source shows how this section's figures got here: Manual entry = typed in by a person; CSV import = loaded
+      from a file exported by another tool; Not submitted = nothing recorded yet.
     </p>
   );
 }
@@ -224,6 +230,15 @@ export function EnquirySection({
           <Fieldset
             title="Enquiry register (typed)"
             description="One row per person who asked about a programme. The outcome is what makes the conversion rate derivable, so an open enquiry stays blank rather than being guessed at."
+            aside={
+              <RegisterCsvBar
+                spec={enquiryCsvSpec(config)}
+                records={data.records}
+                onImport={(records, mode) =>
+                  onChange({ ...data, records: mode === "replace" ? records : [...data.records, ...records] })
+                }
+              />
+            }
           >
             <RecordTable<EnquiryRecord>
               rows={data.records}
@@ -547,6 +562,15 @@ export function CampaignSection({
           <Fieldset
             title="Campaign register (typed)"
             description="One row per campaign. Spend is recorded here and the enquiries it produced are recorded on the enquiry register with the campaign named, which is what makes cost per enquiry derivable instead of typed."
+            aside={
+              <RegisterCsvBar
+                spec={campaignCsvSpec(config)}
+                records={data.records}
+                onImport={(records, mode) =>
+                  onChange({ ...data, records: mode === "replace" ? records : [...data.records, ...records] })
+                }
+              />
+            }
           >
             <RecordTable<CampaignRecord>
               rows={data.records}
@@ -839,6 +863,15 @@ export function LeadSection({
           <Fieldset
             title="Lead register (typed)"
             description="One row per source per period, with the three counts that make a funnel: generated, qualified, converted. The rates are calculated from these, and the ordering is checked, because a funnel where more leads convert than were generated is a typing mistake rather than a result."
+            aside={
+              <RegisterCsvBar
+                spec={leadGenerationCsvSpec(config)}
+                records={data.records}
+                onImport={(records, mode) =>
+                  onChange({ ...data, records: mode === "replace" ? records : [...data.records, ...records] })
+                }
+              />
+            }
           >
             <RecordTable<LeadSourceRecord>
               rows={data.records}
@@ -1027,6 +1060,15 @@ export function PartnershipSection({
           <Fieldset
             title="Partnership register (typed)"
             description="One row per partner relationship. Lapsed partnerships stay in the register rather than being deleted, because one that ended is a fact worth reporting. A partnership running since January belongs in this month, not in January."
+            aside={
+              <RegisterCsvBar
+                spec={partnershipCsvSpec(config)}
+                records={data.records}
+                onImport={(records, mode) =>
+                  onChange({ ...data, records: mode === "replace" ? records : [...data.records, ...records] })
+                }
+              />
+            }
           >
             <RecordTable<PartnershipRecord>
               rows={data.records}
@@ -1194,35 +1236,16 @@ export function WebsiteSection({
   onChange,
   kpis,
   config,
-  onImportAnalytics,
-  onImportFailure,
 }: {
   report: MarketingReport;
   data: MarketingWebsiteData;
   onChange: (data: MarketingWebsiteData) => void;
   kpis: Kpi[];
   config: MarketingConfig;
-  onImportAnalytics: (records: WebsiteActivityRecord[]) => void;
-  onImportFailure: (reason: string) => void;
 }) {
-  const [simulateFailure, setSimulateFailure] = useState(false);
   const summary = summariseWebsite(report);
   const update = (id: string, patch: Partial<WebsiteActivityRecord>) =>
     onChange({ ...data, records: data.records.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
-
-  function handleImport() {
-    if (simulateFailure) {
-      onImportFailure("Analytics service unavailable (demo)");
-      return;
-    }
-    if (
-      data.records.length > 0 &&
-      !window.confirm("This replaces the website rows already captured in this draft. Continue?")
-    ) {
-      return;
-    }
-    onImportAnalytics(mockAnalyticsSnapshot(report.reportingPeriod));
-  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -1235,29 +1258,10 @@ export function WebsiteSection({
       />
 
       <div className="rounded-2xl border border-ink/10 bg-white/60 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-sm font-semibold text-ink">Import from analytics (demo)</p>
-            <p className="mt-0.5 text-xs text-ink-soft/50">
-              Fills one period from a fixed demo snapshot. Real Google Analytics will be connected later.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={handleImport}
-            className="rounded-full bg-ink px-5 py-2 text-xs font-semibold text-butter hover:bg-ink-soft"
-          >
-            Import from analytics (demo)
-          </button>
-        </div>
-        <div className="mt-3">
-          <Checkbox
-            label="Simulate a failed import"
-            checked={simulateFailure}
-            onChange={setSimulateFailure}
-            hint="Use the same failure fields a real integration would write."
-          />
-        </div>
+        <p className="text-sm font-semibold text-ink">Bring in your analytics export</p>
+        <p className="mt-0.5 text-xs text-ink-soft/50">
+          Export the report from your analytics tool as CSV and upload it here. A live connection can be added later.
+        </p>
         {report.dataSource.failedAt && (
           <p className="mt-2 rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700">
             Last import failed on {new Date(report.dataSource.failedAt).toLocaleString("en-ZA")}:{" "}
@@ -1274,8 +1278,17 @@ export function WebsiteSection({
       ) : (
         <>
           <Fieldset
-            title="Website register (typed from analytics)"
-            description="One row per analytics period, copied from the analytics tool by hand. The site enquiry figure is checked against the enquiry register, because the two describe the same month and if they disagree neither can be reported yet."
+            title="Website register (imported from analytics)"
+            description="One row per analytics period. The site enquiry figure is checked against the enquiry register, because the two describe the same month and if they disagree neither can be reported yet."
+            aside={
+              <RegisterCsvBar
+                spec={websiteCsvSpec()}
+                records={data.records}
+                onImport={(records, mode) =>
+                  onChange({ ...data, records: mode === "replace" ? records : [...data.records, ...records] })
+                }
+              />
+            }
           >
             <RecordTable<WebsiteActivityRecord>
               rows={data.records}

@@ -93,6 +93,7 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
   const [projectEdit, setProjectEdit] = useState<OpportunityEditState | null>(null);
   const [proposalEdit, setProposalEdit] = useState<ProposalEditState | null>(null);
   const [winEdit, setWinEdit] = useState<NewBusinessEditState | null>(null);
+  const [highlightId, setHighlightId] = useState<string | null>(null);
   const [confirmClose, setConfirmClose] = useState(false);
   const leadEditRef = useRef<RegisterEditHandle | null>(null);
   const projectEditRef = useRef<RegisterEditHandle | null>(null);
@@ -198,6 +199,13 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
       },
     });
     toast.success("Added to New Business and Active Projects");
+    openProject(`bd-project-from-${proposal.id}`);
+  }
+
+  function openProject(id: string) {
+    setShowReview(false);
+    setStep("opportunities");
+    setHighlightId(id);
   }
 
   function returnProjectToLeads(project: Opportunity) {
@@ -398,7 +406,9 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
                         opportunities: [...working.opportunities.opportunities, leadToProject(lead)],
                       },
                     });
+                    openProject(`bd-project-from-${lead.id}`);
                   }}
+                  onJumpToProject={openProject}
                 />
               )}
               {step === "opportunities" && (
@@ -413,6 +423,12 @@ export function BdSubmitDataModal({ open, onClose }: { open: boolean; onClose: (
                   setEdit={setProjectEdit}
                   editRef={projectEditRef}
                   onReturnToLeads={returnProjectToLeads}
+                  highlightId={highlightId}
+                  onHighlightDone={() => setHighlightId(null)}
+                  onJumpToLead={() => {
+                    setShowReview(false);
+                    setStep("leads");
+                  }}
                 />
               )}
               {step === "proposals" && (

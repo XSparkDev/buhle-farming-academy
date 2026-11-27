@@ -170,6 +170,9 @@ describe("Business Development dashboard", () => {
     const moves = screen.getAllByRole("button", { name: "Move to Active Projects" });
     expect(moves.length).toBe(2); // two demo leads are Converted
     await user.click(moves[0]);
+    // The modal jumps to the new project; return to Leads to check the link.
+    await user.click(await screen.findByRole("button", { name: /^Leads/ }));
+    await user.click(screen.getByRole("button", { name: "Expand all" }));
     expect(screen.getAllByText(/Moved to Active Projects/).length).toBe(1);
     expect(screen.getAllByRole("button", { name: "Move to Active Projects" }).length).toBe(1);
   });
@@ -183,6 +186,8 @@ describe("Business Development dashboard", () => {
     const carries = screen.getAllByRole("button", { name: "Carry forward" });
     expect(carries.length).toBe(1);
     await user.click(carries[0]);
+    await user.click(await screen.findByRole("button", { name: /^Proposals/ }));
+    await user.click(screen.getByRole("button", { name: "Expand all" }));
     expect(screen.getByText("Carried forward")).not.toBeNull();
     expect(screen.queryByRole("button", { name: "Carry forward" })).toBeNull();
   });
@@ -198,6 +203,8 @@ describe("Business Development dashboard", () => {
     await user.selectOptions(status, "Under Review");
     await user.selectOptions(status, "Won");
     await user.click(screen.getByRole("button", { name: "Save" }));
+    // Saving a Won proposal jumps to the new project; come back to Proposals.
+    await user.click(await screen.findByRole("button", { name: /^Proposals/ }));
     await user.click(screen.getByRole("button", { name: "Expand record 1" }));
 
     expect(screen.getAllByText("Added to New Business and Active Projects.").length).toBe(1);
@@ -207,6 +214,8 @@ describe("Business Development dashboard", () => {
     await user.selectOptions(reopened, "Under Review");
     await user.selectOptions(reopened, "Won");
     await user.click(screen.getByRole("button", { name: "Save" }));
+    // Saving a Won proposal jumps to the new project; come back to Proposals.
+    await user.click(await screen.findByRole("button", { name: /^Proposals/ }));
     await user.click(screen.getByRole("button", { name: "Expand record 1" }));
     expect(screen.getAllByText("Added to New Business and Active Projects.").length).toBe(1);
   });
@@ -218,10 +227,13 @@ describe("Business Development dashboard", () => {
 
     await user.click(screen.getByRole("button", { name: "Expand record 1" }));
     await user.click(screen.getByRole("button", { name: "Carry forward" }));
+    await user.click(await screen.findByRole("button", { name: /^Proposals/ }));
     await user.click(screen.getByRole("button", { name: "Edit record 1" }));
     const block = screen.getByRole("button", { name: "Edit record 1" }).closest("article") as HTMLElement;
     await user.selectOptions(within(block).getByLabelText(/^Status/) as HTMLSelectElement, "Under Review");
     await user.click(screen.getByRole("button", { name: "Save" }));
+    // Saving a Won proposal jumps to the new project; come back to Proposals.
+    await user.click(await screen.findByRole("button", { name: /^Proposals/ }));
     await user.click(screen.getByRole("button", { name: "Expand record 1" }));
     expect(screen.getByText(/Already added to New Business and Active Projects; those rows were kept/)).toBeTruthy();
   });

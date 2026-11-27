@@ -1,4 +1,4 @@
-import { useState, type Dispatch, type ReactNode, type MutableRefObject, type SetStateAction } from "react";
+import { useEffect, useState, type Dispatch, type ReactNode, type MutableRefObject, type SetStateAction } from "react";
 import { RecordBlock, ReadOnlyField, type SummaryColumn } from "../RecordBlock";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { RegisterFilterBar } from "../RegisterFilterBar";
@@ -102,6 +102,12 @@ interface SectionProps<T> {
   onMoveToProject?: (lead: Lead) => void;
   /** Carries a won proposal into New Business and Active Projects. */
   onCarryForward?: (proposal: Proposal) => void;
+  /** Record to expand, focus and briefly highlight after a cross-register move. */
+  highlightId?: string | null;
+  onHighlightDone?: () => void;
+  /** Jumps to the source record of a moved/created row. */
+  onJumpToLead?: (leadId: string) => void;
+  onJumpToProject?: (projectId: string) => void;
   /** Fired when a proposal becomes Won with What was won filled in. */
   onAutoCarry?: (proposal: Proposal) => void;
   /** Returns an over-funding project to Leads. */
@@ -264,6 +270,7 @@ export function LeadSection({
   config,
   actor = "Unknown",
   onMoveToProject,
+  onJumpToProject,
   edit,
   setEdit,
   editRef,
@@ -413,7 +420,13 @@ export function LeadSection({
                   actions={
                     row.status === "Converted" ? (
                       moved ? (
-                        <span className="text-[11px] font-semibold text-emerald-600">Moved to Active Projects</span>
+                        <button
+                          type="button"
+                          onClick={() => onJumpToProject?.(`bd-project-from-${row.id}`)}
+                          className="text-[11px] font-semibold text-emerald-600 hover:underline"
+                        >
+                          Moved to Active Projects
+                        </button>
                       ) : (
                         <button type="button" onClick={() => onMoveToProject?.(row)} className="rounded-full border border-ink/15 px-3 py-1 text-[11px] font-semibold text-ink hover:bg-ink/5">
                           Move to Active Projects
@@ -489,12 +502,16 @@ export function OpportunitySection({
   config,
   actor = "Unknown",
   onReturnToLeads,
+  highlightId,
+  onHighlightDone,
+  onJumpToLead,
   edit,
   setEdit,
   editRef,
 }: SectionProps<BdOpportunitiesData> & RegisterEditProps<Opportunity>) {
   const summary = summariseOpportunities(report, config);
   const [removing, setRemoving] = useState<Opportunity | null>(null);
+
   const update = (id: string, patch: Partial<Opportunity>) =>
     onChange({
       ...data,
@@ -541,6 +558,18 @@ export function OpportunitySection({
     dropRow: (id) => onChange({ ...data, opportunities: data.opportunities.filter((r) => r.id !== id) }),
   });
   const { patchDraft } = editor;
+
+  useEffect(() => {
+    if (!highlightId) return;
+    editor.expandAll([highlightId]);
+    const node = document.querySelector(`[data-record-id="${highlightId}"]`) as HTMLElement | null;
+    if (typeof node?.scrollIntoView === "function") node.scrollIntoView({ block: "center" });
+    node?.querySelector<HTMLButtonElement>("button")?.focus();
+    const timer = window.setTimeout(() => onHighlightDone?.(), 2000);
+    return () => window.clearTimeout(timer);
+    // editor is recreated each render; including it would loop on expand.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [highlightId, onHighlightDone]);
 
   const owners = Array.from(new Set(data.opportunities.map((r) => r.owner).filter(Boolean)));
   const filter = useRegisterFilter(data.opportunities, {
@@ -646,6 +675,7 @@ export function OpportunitySection({
                   summaryColumns={summaryColumns}
                   status={row.stage}
                   badge={row.projectStatus ? <StatusChip status={row.projectStatus} compact /> : undefined}
+                  highlight={highlightId === row.id}
                   expanded={editor.expanded.includes(row.id) || isEditing}
                   editing={isEditing}
                   errors={isEditing ? editor.errors : []}
@@ -754,7 +784,13 @@ export function OpportunitySection({
                   actions={
                     <>
                       {fromLead && (
-                        <span className="text-[11px] text-ink-soft/60">From lead: {fromLead.organisation}</span>
+                        <button
+                          type="button"
+                          onClick={() => onJumpToLead?.(fromLead.id)}
+                          className="text-[11px] font-semibold text-ink hover:underline"
+                        >
+                          From lead: {fromLead.organisation}
+                        </button>
                       )}
                       {row.stage === "Awaiting funding" && projectAwaitingFundingOverdue(row, config) && (
                         <button
@@ -790,11 +826,15 @@ export function OpportunitySection({
       <ConfirmDialog
         open={Boolean(removing)}
         title="Remove this record?"
-        message={`"${removing?.opportunityName || "This project"}" will be taken out of the Active Projects register for this submission.`}
+        message={
+          removing?.sourceLeadId || removing?.proposalId
+            ? `"${removing.opportunityName}" came from a lead or won proposal. Removing it does not delete that source record, and the source will show as not moved. You will be able to move it again.`
+            : `"${removing?.opportunityName || "This project"}" will be taken out of the Active Projects register for this submission.`
+        }
         onClose={() => setRemoving(null)}
         actions={[
           {
-            label: "Remove",
+            label: "Remove project only",
             tone: "danger",
             onClick: () => {
               if (removing) onChange({ ...data, opportunities: data.opportunities.filter((r) => r.id !== removing.id) });
@@ -1171,11 +1211,18 @@ export function ProposalSection({
       <ConfirmDialog
         open={Boolean(removing)}
         title="Remove this record?"
-        message={`The proposal for "${removing?.client || "this client"}" will be taken out of the Proposal register for this submission.`}
+        message={
+          [
+            report.newBusiness.newBusiness.some((n) => n.proposalId === removing?.id) && "New Business",
+            report.opportunities.opportunities.some((o) => o.proposalId === removing?.id) && "Active Projects",
+          ].filter(Boolean).length > 0
+            ? `The proposal for "${removing?.client}" was carried forward into linked New Business and/or Active Projects rows. Choose whether to remove only the proposal or the linked rows as well.`
+            : `The proposal for "${removing?.client || "this client"}" will be taken out of the Proposal register for this submission.`
+        }
         onClose={() => setRemoving(null)}
         actions={[
           {
-            label: "Remove",
+            label: "Remove proposal only",
             tone: "danger",
             onClick: () => {
               if (removing) onChange({ ...data, proposals: data.proposals.filter((r) => r.id !== removing.id) });

@@ -5,7 +5,7 @@
 // ============================================================================
 import type { AppUser, CorrectiveAction, Kpi, Risk } from "../types";
 
-export const DEMO_USERS: AppUser[] = [
+export const DEMO_USERS: Omit<AppUser, "departments" | "roles" | "mustChangePassword">[] = [
   { id: "u1", name: "Thabo Nkosi", email: "thabo@buhle.demo", role: "board" },
   { id: "u2", name: "Lindiwe Dlamini", email: "lindiwe@buhle.demo", role: "executive" },
   { id: "u3", name: "Pieter van der Merwe", email: "pieter@buhle.demo", role: "finance", department: "Finance" },

@@ -1,5 +1,5 @@
 import type { Department, Kpi } from "../../types";
-import { DEMO_ACTIONS } from "../../data/demoData";
+import { useCorrectiveActions } from "../../data/useCorrectiveActions";
 import { useLiveKpis, useLiveRisks } from "../../data/useLiveKpis";
 import { KpiCard } from "../kpi/KpiCard";
 import { StatusBadge } from "../kpi/StatusBadge";
@@ -16,8 +16,9 @@ export function DepartmentDashboard({
   const liveKpis = useLiveKpis();
   const kpis = liveKpis.filter((k) => k.department === department);
   const liveRisks = useLiveRisks();
+  const actions = useCorrectiveActions();
   const risks = liveRisks.filter((r) => r.department === department && r.status !== "Resolved");
-  const actionMap = new Map(DEMO_ACTIONS.map((a) => [a.riskId, a]));
+  const actionMap = new Map(actions.map((a) => [a.riskId, a]));
 
   return (
     <div className="flex flex-col gap-6">

@@ -17,7 +17,14 @@ export interface AppUser {
   id: string;
   name: string;
   email: string;
+  /** Main access level (profiles.role). */
   role: Role;
+  /** Department roles the user is allocated to (profiles.departments). */
+  departments: Role[];
+  /** Everything the user may do: role plus departments. Use this for permission checks. */
+  roles: Role[];
+  /** Signed in with a temporary password; must choose their own before using the app. */
+  mustChangePassword: boolean;
   department?: Department;
 }
 
@@ -73,6 +80,8 @@ export interface CorrectiveAction {
   dueDate: string; // ISO date
   status: ActionStatus;
   createdDate: string;
+  /** The department role that may update this action (executive/admin may update any). */
+  departmentRole?: Role;
 }
 
 export interface Risk {

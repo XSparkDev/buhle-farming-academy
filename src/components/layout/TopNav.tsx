@@ -1,12 +1,13 @@
 import { NavLink } from "react-router-dom";
 import { useAuth } from "../../auth/AuthContext";
 import { NAV_ITEMS } from "../../auth/permissions";
+import { NotificationsBell } from "./NotificationsBell";
 import buhleWordmark from "../../assets/buhle-wordmark.png";
 
 export function TopNav() {
   const { user, logout } = useAuth();
   if (!user) return null;
-  const items = NAV_ITEMS.filter((n) => n.roles.includes(user.role));
+  const items = NAV_ITEMS.filter((n) => n.roles.some((r) => user.roles.includes(r)));
 
   return (
     <div className="flex items-center gap-3 px-4 pt-4 sm:px-6">
@@ -32,13 +33,7 @@ export function TopNav() {
       </nav>
 
       <div className="flex shrink-0 items-center gap-2">
-        <button
-          className="relative flex h-10 w-10 items-center justify-center rounded-full border border-ink/10 bg-white/80 shadow-sm hover:bg-white"
-          title="Notifications"
-        >
-          🔔
-          <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-rose-500" />
-        </button>
+        <NotificationsBell />
         <button
           onClick={logout}
           className="flex h-10 items-center gap-2 rounded-full border border-ink/10 bg-white/80 px-3 shadow-sm hover:bg-white"

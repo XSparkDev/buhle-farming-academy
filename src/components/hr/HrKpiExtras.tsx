@@ -10,6 +10,8 @@ import {
   type HrRequest, type HrConfig,
 } from "../../data/hrKpiExtras";
 import { loadEmployees } from "../../data/hrStore";
+import { periodProblem, todayIso, type PeriodKind } from "../../data/dates";
+import { useAuth } from "../../auth/AuthContext";
 
 const inputCls = "w-full rounded-full border border-ink/10 bg-white px-3 py-1.5 text-sm text-ink";
 const labelCls = "mb-1 block text-xs font-medium text-ink-soft/60";
@@ -53,6 +55,10 @@ function VacancySection() {
     if (!form.openDate) return setError("Requisition open date is required.");
     if (form.status === "Filled" && !form.offerAcceptedDate) return setError("Offer accepted date is required for a filled vacancy.");
     if (form.offersAccepted > form.offersExtended) return setError("Offers accepted cannot exceed offers extended.");
+    if (form.offersExtended < 0 || form.offersAccepted < 0 || Object.values(form.costs).some((c) => !Number.isFinite(c) || c < 0))
+      return setError("Offers and costs cannot be negative.");
+    if (form.openDate > todayIso()) return setError("Requisition open date cannot be in the future.");
+    if (form.offerAcceptedDate && form.offerAcceptedDate < form.openDate) return setError("Offer accepted date cannot be before the open date.");
     setError(null);
     if (editingId) persist(items.map((v) => (v.id === editingId ? { ...form, id: editingId } : v)));
     else persist([...items, { ...form, id: `v-${Date.now()}` }]);
@@ -169,8 +175,12 @@ function VacancySection() {
 // --- Generic compact periodic-entry section (reused for several KPIs) ----
 
 function PeriodicSection<T extends { id: string }>({
-  title, subtitle, items, setItems, store, fields, emptyRow, renderRow,
+  title, subtitle, items, setItems, store, fields, emptyRow, renderRow, periodKind, rules,
 }: {
+  /** Cadence of the "period" field, if the form has one. */
+  periodKind?: PeriodKind;
+  /** Form-specific checks (e.g. a part cannot exceed its total); return a message or null. */
+  rules?: (row: Omit<T, "id">) => string | null;
   title: string;
   subtitle: string;
   items: T[];
@@ -194,8 +204,22 @@ function PeriodicSection<T extends { id: string }>({
     setError(null);
   }
   function submit() {
-    const firstKey = fields[0].key as string;
-    if (!(form as Record<string, unknown>)[firstKey]) return setError(`${fields[0].label} is required.`);
+    const row = form as Record<string, unknown>;
+    for (const f of fields) {
+      const v = row[f.key as string];
+      if (f.type === "number") {
+        if (typeof v !== "number" || !Number.isFinite(v)) return setError(`${f.label} must be a number.`);
+        if (v < 0) return setError(`${f.label} cannot be negative.`);
+      } else if (!String(v ?? "").trim()) {
+        return setError(`${f.label} is required.`);
+      }
+    }
+    if (periodKind && "period" in row) {
+      const bad = periodProblem(String(row.period).trim(), periodKind);
+      if (bad) return setError(bad);
+    }
+    const ruleError = rules?.(form);
+    if (ruleError) return setError(ruleError);
     setError(null);
     if (editingId) persist(items.map((it) => (it.id === editingId ? ({ ...form, id: editingId } as T) : it)));
     else persist([...items, { ...form, id: `${title}-${Date.now()}` } as T]);
@@ -264,6 +288,8 @@ function EngagementSection() {
   return (
     <PeriodicSection<EngagementSurvey>
       title="Engagement Survey" subtitle="Feeds Employee Satisfaction / Engagement (ISO 23326:2022) — informational, no source target."
+      periodKind="quarter"
+      rules={(r) => (r.totalEmployees <= 0 ? "Total employees must be more than 0." : r.respondents > r.totalEmployees ? "Respondents cannot exceed total employees." : r.avgScore > 10 ? "Average score must be between 0 and 10." : null)}
       items={items} setItems={setItems} store={engagementStore}
       fields={[
         { key: "period", label: "Period" },
@@ -282,6 +308,8 @@ function EnpsSection() {
   return (
     <PeriodicSection<EnpsSurvey>
       title="eNPS Survey" subtitle="Feeds Employee Net Promoter Score. Source target [HD-Q3] KPI Calc 2026: Neutral to +20."
+      periodKind="quarter"
+      rules={(r) => (r.promoters + r.passives + r.detractors <= 0 ? "Enter at least one response." : null)}
       items={items} setItems={setItems} store={enpsStore}
       fields={[
         { key: "period", label: "Period" },
@@ -300,6 +328,8 @@ function TrainingSection() {
   return (
     <PeriodicSection<TrainingRecord>
       title="Training" subtitle="Feeds Learning Hours per Employee (ISO/TS 30428, target 15-30 hrs/year) and Staff Training Completion Rate ([HD-Q3] R8, target ≥80%)."
+      periodKind="quarter"
+      rules={(r) => (r.employeePopulation <= 0 ? "Active headcount must be more than 0." : r.completedTrainings > r.assignedTrainings ? "Completed trainings cannot exceed assigned trainings." : null)}
       items={items} setItems={setItems} store={trainingStore}
       fields={[
         { key: "period", label: "Period" },
@@ -320,6 +350,7 @@ function PromotionSection() {
   return (
     <PeriodicSection<PromotionRecord>
       title="Promotions" subtitle="Feeds Internal Promotion Rate. Source target [HD-Q3] KPI Calc 2026: 3-8%."
+      rules={(r) => (r.date > todayIso() ? "Promotion date cannot be in the future." : !employees.some((e) => e.id === r.employeeId) ? "Employee ID does not match anyone on the roster." : null)}
       items={items} setItems={setItems} store={promotionStore}
       fields={[
         { key: "date", label: "Date", type: "date" },
@@ -338,6 +369,8 @@ function ComplianceSection() {
   return (
     <PeriodicSection<PolicyAssessment>
       title="Policy Compliance Assessments" subtitle="Feeds Policy Compliance/Non-Compliance Rate. Source targets [HD-Q3]: ≥95% / ≤5%."
+      periodKind="quarter"
+      rules={(r) => (r.applicableCount <= 0 ? "Applicable must be more than 0." : r.compliantCount + r.nonCompliantCount > r.applicableCount ? "Compliant plus non-compliant cannot exceed applicable." : null)}
       items={items} setItems={setItems} store={complianceStore}
       fields={[
         { key: "policy", label: "Policy" },
@@ -357,6 +390,8 @@ function PayrollSection() {
   return (
     <PeriodicSection<PayrollPeriod>
       title="Payroll Runs" subtitle="Feeds Payroll Accuracy. Source target [HD-Q3] KPI Calc 2026: 99-100%. Aggregate counts only — no payslips or bank details stored."
+      periodKind="month"
+      rules={(r) => (r.totalTransactions <= 0 ? "Total transactions must be more than 0." : r.correctTransactions > r.totalTransactions ? "Correct transactions cannot exceed total transactions." : null)}
       items={items} setItems={setItems} store={payrollStore}
       fields={[
         { key: "period", label: "Period" },
@@ -374,6 +409,8 @@ function SalarySplitSection() {
   return (
     <PeriodicSection<SalarySplitEntry>
       title="Salary Split" subtitle="Core vs Support Functions, per [HD-Q3] KPI Calc 2026 R14. Target 70/30 or 60/40 — informational."
+      periodKind="quarter"
+      rules={(r) => (r.corePct > 100 ? "Core function % must be between 0 and 100." : null)}
       items={items} setItems={setItems} store={salarySplitStore}
       fields={[
         { key: "period", label: "Period" },
@@ -390,6 +427,7 @@ function BenefitsCtcSection() {
   return (
     <PeriodicSection<BenefitCostEntry>
       title="Employee Benefits — Cost to Company" subtitle="Formula per [HD-Q3] KPI Calc 2026 R15: cost/employee × subscribers × 12."
+      periodKind="quarter"
       items={items} setItems={setItems} store={benefitsCtcStore}
       fields={[
         { key: "period", label: "Period" },
@@ -407,6 +445,8 @@ function BenefitsUtilSection() {
   return (
     <PeriodicSection<BenefitEnrollment>
       title="Benefits Utilisation" subtitle="Feeds Benefits Utilisation Rate per benefit — no source target."
+      periodKind="quarter"
+      rules={(r) => (r.eligibleCount <= 0 ? "Eligible must be more than 0." : r.enrolledCount > r.eligibleCount ? "Enrolled cannot exceed eligible." : null)}
       items={items} setItems={setItems} store={benefitsUtilStore}
       fields={[
         { key: "benefitName", label: "Benefit" },
@@ -425,6 +465,7 @@ function HrRequestSection() {
   return (
     <PeriodicSection<HrRequest>
       title="HR Requests" subtitle="Feeds HR Response Time and SLA Compliance — SLA target is organisation-configurable below, not source-stated."
+      rules={(r) => (r.receivedAt.slice(0, 10) > todayIso() ? "Received date cannot be in the future." : r.firstResponseAt < r.receivedAt ? "First response cannot be before the request was received." : null)}
       items={items} setItems={setItems} store={hrRequestStore}
       fields={[
         { key: "category", label: "Category" },
@@ -534,6 +575,8 @@ function RagProvenancePanel() {
 }
 
 export function HrKpiExtras() {
+  const { user } = useAuth();
+  const isAdmin = !!user?.roles.includes("admin");
   const [resetKey, setResetKey] = useState(0);
   // TierBPanel and RagProvenancePanel are derived, read-only views (no state
   // of their own) that must reflect changes made in OTHER sections on this
@@ -551,7 +594,8 @@ export function HrKpiExtras() {
   }, []);
 
   function handleResetAll() {
-    if (!window.confirm("Reset all additional HR KPI demonstration data back to the original sample dataset?")) return;
+    if (!isAdmin) return;
+    if (!window.confirm("Reset all additional HR KPI demonstration data back to the original sample dataset? This replaces the shared data for everyone.")) return;
     resetAllHrExtras();
     setResetKey((k) => k + 1);
   }
@@ -567,9 +611,12 @@ export function HrKpiExtras() {
             informationally below, with no invented thresholds.
           </p>
         </div>
-        <button onClick={handleResetAll} className="shrink-0 rounded-full border border-ink/10 bg-white/80 px-3.5 py-1.5 text-xs font-semibold text-ink-soft/70 hover:bg-white">
-          Reset Demo Data
-        </button>
+        {/* Replaces everyone's shared data, so only administrators get it. */}
+        {isAdmin && (
+          <button onClick={handleResetAll} className="shrink-0 rounded-full border border-ink/10 bg-white/80 px-3.5 py-1.5 text-xs font-semibold text-ink-soft/70 hover:bg-white">
+            Reset Demo Data
+          </button>
+        )}
       </div>
 
       <RagProvenancePanel />

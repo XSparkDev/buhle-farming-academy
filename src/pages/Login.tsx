@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useAuth } from "../auth/AuthContext";
 import buhleWordmark from "../assets/buhle-wordmark.png";
 import { BUILD_VERSION } from "../data/version";
@@ -19,15 +19,21 @@ export function Login() {
   const { users, login } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [showDemoNotice, setShowDemoNotice] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const [demoOpen, setDemoOpen] = useState(false);
+  const passwordRef = useRef<HTMLInputElement>(null);
 
-  // Placeholder submit handler — wired up to Supabase Auth in production.
-  // For now it just points the user at the demo accounts below.
-  function handleProductionSignIn(e: FormEvent) {
+  async function handleSignIn(e: FormEvent) {
     e.preventDefault();
-    setShowDemoNotice(true);
-    setDemoOpen(true);
+    setError(null);
+    setSubmitting(true);
+    const err = await login(email, password);
+    // On success the app navigates away (user is set); only reset state on failure.
+    if (err) {
+      setError(err === "Invalid login credentials" ? "Incorrect email or password." : err);
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -39,13 +45,12 @@ export function Login() {
           <p className="text-sm text-ink-soft/60">Integrated Business Dashboard &amp; Early Warning System</p>
         </div>
 
-        {/* Production sign-in form — UI scaffolding for Supabase Auth.
-            Not yet wired to a real backend; submitting points to demo accounts. */}
-        <form onSubmit={handleProductionSignIn} className="flex flex-col gap-3">
+        <form onSubmit={handleSignIn} className="flex flex-col gap-3">
           <label className="flex flex-col gap-1 text-left">
             <span className="text-xs font-medium text-ink-soft/60">Email</span>
             <input
               type="email"
+              required
               autoComplete="email"
               placeholder="name@buhlefarmersacademy.co.za"
               value={email}
@@ -56,7 +61,9 @@ export function Login() {
           <label className="flex flex-col gap-1 text-left">
             <span className="text-xs font-medium text-ink-soft/60">Password</span>
             <input
+              ref={passwordRef}
               type="password"
+              required
               autoComplete="current-password"
               placeholder="••••••••"
               value={password}
@@ -66,15 +73,16 @@ export function Login() {
           </label>
           <button
             type="submit"
-            className="mt-1 rounded-full bg-ink px-4 py-2.5 text-sm font-semibold text-butter hover:bg-ink-soft"
+            disabled={submitting}
+            className="mt-1 rounded-full bg-ink px-4 py-2.5 text-sm font-semibold text-butter hover:bg-ink-soft disabled:opacity-60"
           >
-            Sign in
+            {submitting ? "Signing in…" : "Sign in"}
           </button>
         </form>
 
-        {showDemoNotice && (
-          <p className="mt-3 rounded-2xl border border-butter-dark/40 bg-butter/30 px-3 py-2 text-xs text-ink-soft/80">
-            Production sign-in (Supabase Auth) isn't connected yet — use a demo account below instead.
+        {error && (
+          <p role="alert" className="mt-3 rounded-2xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+            {error}
           </p>
         )}
 
@@ -91,13 +99,18 @@ export function Login() {
         {demoOpen && (
           <div className="mt-3 flex flex-col gap-2">
             <div className="rounded-2xl border border-butter-dark/40 bg-butter/30 px-3 py-2 text-xs text-ink-soft/80">
-              Demo mode — select a role below to sign in instantly without a password. Production deployment will
-              use secure authentication (Supabase Auth) with real Buhle user accounts.
+              Demo personas — each is a real account that only sees its own department. Pick one to fill in the
+              email, then enter that account's password.
             </div>
             {users.map((u) => (
               <button
                 key={u.id}
-                onClick={() => login(u.id)}
+                type="button"
+                onClick={() => {
+                  setEmail(u.email);
+                  setError(null);
+                  passwordRef.current?.focus();
+                }}
                 className="flex items-center justify-between rounded-2xl border border-ink/10 bg-white/70 px-4 py-2.5 text-left text-sm hover:border-butter-dark hover:bg-butter/20"
               >
                 <span>

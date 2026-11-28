@@ -1,6 +1,17 @@
 import { useState } from "react";
-import { DEMO_ACTIONS, DEMO_RISKS } from "../data/demoData";
+import { DEMO_RISKS } from "../data/demoData";
+import { saveActionStatus } from "../data/storage";
+import { useCorrectiveActions } from "../data/useCorrectiveActions";
+import { useAuth } from "../auth/AuthContext";
+import { canUpdateAction } from "../auth/permissions";
 import type { ActionStatus } from "../types";
+
+// Next step for each status. Overdue work is finished by marking it completed.
+const NEXT: Partial<Record<ActionStatus, { to: ActionStatus; label: string }>> = {
+  Open: { to: "In Progress", label: "Start →" },
+  "In Progress": { to: "Completed", label: "Mark completed" },
+  Overdue: { to: "Completed", label: "Mark completed" },
+};
 
 const statusStyles: Record<ActionStatus, string> = {
   Open: "bg-ink/5 text-ink-soft/70",
@@ -11,19 +22,18 @@ const statusStyles: Record<ActionStatus, string> = {
 };
 
 export function CorrectiveActions() {
-  const [actions, setActions] = useState(DEMO_ACTIONS);
+  const { user } = useAuth();
+  const actions = useCorrectiveActions();
   const riskMap = new Map(DEMO_RISKS.map((r) => [r.id, r]));
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  function advanceStatus(id: string) {
-    setActions((prev) =>
-      prev.map((a) => {
-        if (a.id !== id) return a;
-        const order: ActionStatus[] = ["Open", "In Progress", "Completed"];
-        const idx = order.indexOf(a.status);
-        if (idx === -1 || idx === order.length - 1) return a;
-        return { ...a, status: order[idx + 1] };
-      })
-    );
+  async function advance(id: string, to: ActionStatus) {
+    setBusy(id);
+    setError(null);
+    const err = await saveActionStatus(id, to);
+    setBusy(null);
+    if (err) setError(`Could not update the action: ${err}`);
   }
 
   return (
@@ -33,7 +43,13 @@ export function CorrectiveActions() {
         <p className="text-sm text-ink-soft/60">Actions raised against Amber/Red risks, tracked to resolution.</p>
       </div>
 
-      <div className="card-surface overflow-hidden rounded-3xl border border-ink/10 shadow-sm">
+      {error && (
+        <p role="alert" className="rounded-2xl bg-rose-50 px-4 py-2 text-sm text-rose-700">
+          {error}
+        </p>
+      )}
+
+      <div className="card-surface overflow-x-auto rounded-3xl border border-ink/10 shadow-sm">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-ink/10 bg-ink/[0.03] text-xs uppercase text-ink-soft/40">
             <tr>
@@ -60,14 +76,22 @@ export function CorrectiveActions() {
                     </span>
                   </td>
                   <td className="px-4 py-3">
-                    {a.status !== "Completed" && a.status !== "Cancelled" && (
-                      <button
-                        onClick={() => advanceStatus(a.id)}
-                        className="text-xs font-semibold text-ink hover:underline"
-                      >
-                        Advance →
-                      </button>
-                    )}
+                    {(() => {
+                      const next = NEXT[a.status];
+                      if (!next) return null;
+                      if (!user || !canUpdateAction(user.roles, a.departmentRole)) {
+                        return <span className="text-xs text-ink-soft/40">View only</span>;
+                      }
+                      return (
+                        <button
+                          onClick={() => advance(a.id, next.to)}
+                          disabled={busy === a.id}
+                          className="whitespace-nowrap text-xs font-semibold text-ink hover:underline disabled:opacity-40"
+                        >
+                          {busy === a.id ? "Saving…" : next.label}
+                        </button>
+                      );
+                    })()}
                   </td>
                 </tr>
               );
@@ -76,8 +100,8 @@ export function CorrectiveActions() {
         </table>
       </div>
       <p className="text-xs text-ink-soft/40">
-        MVP note: status changes here are in-memory for demonstration. Production build persists to the database
-        with a full audit trail (who changed what, when).
+        Status changes are saved for everyone and recorded in an audit trail (who changed what, when). Each
+        department updates its own actions; Executive and Administrator can update any.
       </p>
     </div>
   );

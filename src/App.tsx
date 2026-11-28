@@ -1,8 +1,9 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "./auth/AuthContext";
-import { canAccess } from "./auth/permissions";
+import { NAV_ITEMS, canAccess } from "./auth/permissions";
 import { AppShell } from "./components/layout/AppShell";
 import { Login } from "./pages/Login";
+import { ChoosePassword } from "./pages/ChoosePassword";
 import { ExecutiveOverview } from "./pages/ExecutiveOverview";
 import { Finance } from "./pages/Finance";
 import { Operations } from "./pages/Operations";
@@ -16,9 +17,14 @@ import { Reports } from "./pages/Reports";
 import { Administration } from "./pages/Administration";
 
 function Protected({ path, children }: { path: string; children: React.ReactNode }) {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
+  if (loading) return <LoadingScreen />;
   if (!user) return <Navigate to="/login" replace />;
-  if (!canAccess(user.role, path)) {
+  if (user.mustChangePassword) return <ChoosePassword />;
+  if (!canAccess(user.roles, path)) {
+    // The home page is the executive overview; everyone else starts on their first section.
+    const first = path === "/" ? NAV_ITEMS.find((n) => canAccess(user.roles, n.path)) : undefined;
+    if (first) return <Navigate to={first.path} replace />;
     return (
       <AppShell>
         <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-slate-500">
@@ -31,8 +37,17 @@ function Protected({ path, children }: { path: string; children: React.ReactNode
   return <AppShell>{children}</AppShell>;
 }
 
+function LoadingScreen() {
+  return (
+    <div className="app-gradient-bg flex min-h-screen items-center justify-center text-sm text-ink-soft/60" role="status">
+      Loading…
+    </div>
+  );
+}
+
 function AppRoutes() {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
+  if (loading) return <LoadingScreen />;
 
   return (
     <Routes>

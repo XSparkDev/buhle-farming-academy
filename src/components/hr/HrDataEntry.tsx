@@ -1,3 +1,5 @@
+import { useAuth } from "../../auth/AuthContext";
+import { periodProblem } from "../../data/dates";
 import { useState } from "react";
 import {
   loadEmployees,
@@ -31,6 +33,8 @@ const TURNOVER_QUARTERS = [
 ];
 
 export function HrDataEntry() {
+  const { user } = useAuth();
+  const isAdmin = !!user?.roles.includes("admin");
   const [employees, setEmployees] = useState<Employee[]>(() => loadEmployees());
   const [attendance, setAttendance] = useState<AttendanceEntry[]>(() => loadAttendance());
 
@@ -97,7 +101,8 @@ export function HrDataEntry() {
   }
 
   function submitAttendance() {
-    if (!/^\d{4}-\d{2}$/.test(attForm.period)) return setAttError("Period must be in YYYY-MM format.");
+    const badPeriod = periodProblem(attForm.period, "month");
+    if (badPeriod) return setAttError(badPeriod);
     if (attForm.scheduledDays <= 0) return setAttError("Scheduled days must be greater than 0.");
     if (attForm.absentDays < 0) return setAttError("Absent days cannot be negative.");
     if (attForm.absentDays > attForm.scheduledDays) return setAttError("Absent days cannot exceed scheduled days.");
@@ -126,7 +131,8 @@ export function HrDataEntry() {
   }
 
   function handleResetAll() {
-    if (!window.confirm("Reset HR demonstration data back to the original sample dataset? This discards any changes you've made.")) return;
+    if (!isAdmin) return;
+    if (!window.confirm("Reset HR demonstration data back to the original sample dataset? This replaces the shared HR data for everyone and discards all changes.")) return;
     persistEmployees(resetEmployees());
     persistAttendance(resetAttendance());
     resetEmpForm();
@@ -142,16 +148,19 @@ export function HrDataEntry() {
         <div>
           <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-soft/50">HR Data Entry</h2>
           <p className="mt-1 text-xs text-ink-soft/40">
-            Feeds the Staff Absenteeism Rate and Staff Turnover Rate KPIs above. Data is stored locally in this
-            browser for demonstration only.
+            Feeds the Staff Absenteeism Rate and Staff Turnover Rate KPIs above. Changes are saved to the shared
+            database and are visible to everyone with HR access.
           </p>
         </div>
-        <button
-          onClick={handleResetAll}
-          className="shrink-0 rounded-full border border-ink/10 bg-white/80 px-3.5 py-1.5 text-xs font-semibold text-ink-soft/70 hover:bg-white"
-        >
-          Reset Demo Data
-        </button>
+        {/* Replaces everyone's shared data, so only administrators get it. */}
+        {isAdmin && (
+          <button
+            onClick={handleResetAll}
+            className="shrink-0 rounded-full border border-ink/10 bg-white/80 px-3.5 py-1.5 text-xs font-semibold text-ink-soft/70 hover:bg-white"
+          >
+            Reset Demo Data
+          </button>
+        )}
       </div>
 
       <section className="rounded-3xl bg-ink p-5 text-white shadow-sm">

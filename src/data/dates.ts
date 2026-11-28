@@ -104,3 +104,55 @@ export function latestPeriod(periods: (string | undefined)[], kind: PeriodKind):
   const valid = periods.filter((p): p is string => !!p && re.test(p)).sort();
   return valid.length ? valid[valid.length - 1] : null;
 }
+
+// --- Terms and weeks (department figures) -----------------------------------
+// Terms are written YYYY-Tn (four terms a year); weeks are ISO weeks, YYYY-Www.
+const TERM_RE = /^(\d{4})-T([1-4])$/;
+const WEEK_RE = /^(\d{4})-W(0[1-9]|[1-4]\d|5[0-3])$/;
+
+export type EntryPeriodKind = PeriodKind | "term" | "week";
+
+/** ISO week of a YYYY-MM-DD date, as YYYY-Www. */
+export function isoWeek(dateIso = todayIso()): string {
+  const [y, m, d] = dateIso.split("-").map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d));
+  const day = date.getUTCDay() || 7;
+  date.setUTCDate(date.getUTCDate() + 4 - day); // Thursday decides the year
+  const yearStart = Date.UTC(date.getUTCFullYear(), 0, 1);
+  const week = Math.ceil(((date.getTime() - yearStart) / 86400000 + 1) / 7);
+  return `${date.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
+}
+
+/** Example period for a form placeholder. */
+export function periodExample(kind: EntryPeriodKind, today = todayIso()): string {
+  if (kind === "month") return lastCompletedPeriod("month", today);
+  if (kind === "quarter") return lastCompletedPeriod("quarter", today);
+  if (kind === "term") return currentQuarter(today).replace("Q", "T");
+  return isoWeek(today);
+}
+
+/** Like periodProblem, for every kind of period used by department figures. Terms are
+ * treated as roughly one per quarter when checking for the future. */
+export function entryPeriodProblem(period: string, kind: EntryPeriodKind, today = todayIso()): string | null {
+  if (kind === "month" || kind === "quarter") return periodProblem(period, kind, today);
+  const re = kind === "term" ? TERM_RE : WEEK_RE;
+  const m = re.exec(period);
+  if (!m) {
+    return kind === "term"
+      ? "Period must be a term in YYYY-Tn format, e.g. 2026-T4."
+      : "Period must be a week in YYYY-Www format, e.g. 2026-W48.";
+  }
+  if (Number(m[1]) < 2000) return "Period is too far in the past.";
+  const latest = kind === "term" ? currentQuarter(today).replace("Q", "T") : isoWeek(today);
+  if (period > latest) return `Period cannot be later than the current ${kind} (${latest}).`;
+  return null;
+}
+
+/** formatPeriod plus terms ("Term 4 2026") and weeks ("Week 48 2026"). */
+export function formatAnyPeriod(period: string): string {
+  const t = TERM_RE.exec(period);
+  if (t) return `Term ${t[2]} ${t[1]}`;
+  const w = WEEK_RE.exec(period);
+  if (w) return `Week ${Number(w[2])} ${w[1]}`;
+  return formatPeriod(period);
+}

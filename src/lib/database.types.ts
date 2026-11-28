@@ -37,6 +37,13 @@ export type Database = {
         "id" | "name" | "status" | "start_date"
       >;
       hr_records: Table<{ store: string; id: string; data: Json }, "store" | "id" | "data">;
+      department_kpi_entries: Table<
+        {
+          id: string; kpi_id: string; department: string; period: string; value: number;
+          notes: string | null; updated_at: string; updated_by: string | null;
+        },
+        "kpi_id" | "department" | "period" | "value"
+      >;
       kpi_snapshots: Table<
         { kpi_id: string; kpi: Json; updated_at: string; updated_by: string | null },
         "kpi_id" | "kpi"

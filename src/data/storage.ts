@@ -100,6 +100,20 @@ export interface KpiThreshold {
 let thresholds = new Map<string, KpiThreshold>();
 let actions: CorrectiveAction[] = [];
 
+/** One figure for a department KPI (Operations, Farming, Marketing, Alumni). */
+export interface DeptKpiEntry {
+  id: string;
+  kpiId: string;
+  department: Role;
+  period: string;
+  value: number;
+  notes?: string;
+}
+let deptEntries: DeptKpiEntry[] = [];
+const deptEntryFromRow = (r: Obj): DeptKpiEntry => ({
+  id: r.id, kpiId: r.kpi_id, department: r.department, period: r.period, value: Number(r.value), notes: orUndef(r.notes),
+});
+
 function emitChange() {
   window.dispatchEvent(new Event("buhle-data-changed"));
 }
@@ -118,7 +132,7 @@ async function must<T>(p: PromiseLike<{ data: T | null; error: { message: string
 // user applies it with refreshRemoteChanges() ("Show latest").
 type FormTable = "hr_employees" | "hr_attendance" | "finance_entries" | "hr_records" | "hr_config";
 // Tables only shown read-only (KPIs, thresholds, actions): updated silently.
-type LiveTable = "kpi_snapshots" | "kpi_thresholds" | "corrective_actions";
+type LiveTable = "kpi_snapshots" | "kpi_thresholds" | "corrective_actions" | "department_kpi_entries";
 
 async function fetchFormTable(table: FormTable): Promise<[string, unknown][]> {
   if (table === "hr_records") {
@@ -158,6 +172,10 @@ const LIVE_LOADERS: Record<LiveTable, () => Promise<void>> = {
     const rows = await must<Obj[]>(supabase.from("corrective_actions").select("*").order("id"), "corrective_actions");
     actions = rows.map(actionFromRow);
   },
+  department_kpi_entries: async () => {
+    const rows = await must<Obj[]>(supabase.from("department_kpi_entries").select("*").order("period"), "department_kpi_entries");
+    deptEntries = rows.map(deptEntryFromRow);
+  },
 };
 
 function readableFormTables(roles: Role[]): FormTable[] {
@@ -185,6 +203,7 @@ export function clearCache(): void {
   snapshots = [];
   thresholds = new Map();
   actions = [];
+  deptEntries = [];
   staleTables.clear();
   remoteTimers.forEach(clearTimeout);
   remoteTimers.clear();
@@ -273,6 +292,54 @@ export async function saveActionStatus(id: string, status: ActionStatus): Promis
   if (error) return error.message;
   if (!data?.length) return "You do not have permission to update this action.";
   actions = actions.map((a) => (a.id === id ? actionFromRow(data[0]) : a));
+  emitChange();
+  return null;
+}
+
+/** Raises a new corrective action (always Open). Resolves to an error message or null. */
+export async function createAction(a: {
+  riskId: string; departmentRole: Role; description: string; owner: string; dueDate: string;
+}): Promise<string | null> {
+  const { data, error } = await supabase
+    .from("corrective_actions")
+    .insert({
+      id: `act-${Date.now()}`, risk_id: a.riskId, department_role: a.departmentRole,
+      description: a.description.trim(), owner: a.owner.trim(), due_date: a.dueDate, status: "Open",
+    })
+    .select();
+  if (error) return /row-level security/i.test(error.message) ? "You can only raise actions for your own department." : error.message;
+  if (data?.[0]) actions = [...actions, actionFromRow(data[0])];
+  emitChange();
+  return null;
+}
+
+export function getDeptKpiEntries(): DeptKpiEntry[] {
+  return deptEntries;
+}
+
+/** Adds or changes a department KPI figure (one per KPI per period). Resolves to an error message or null. */
+export async function saveDeptKpiEntry(e: Omit<DeptKpiEntry, "id"> & { id?: string }): Promise<string | null> {
+  const row = { kpi_id: e.kpiId, department: e.department, period: e.period, value: e.value, notes: e.notes?.trim() || null, updated_at: new Date().toISOString() };
+  const { data, error } = e.id
+    ? await supabase.from("department_kpi_entries").update(row).eq("id", e.id).select()
+    : await supabase.from("department_kpi_entries").insert(row).select();
+  if (error) {
+    if (/duplicate key/i.test(error.message)) return "A figure for this period already exists — edit it instead.";
+    if (/row-level security/i.test(error.message)) return "You can only enter figures for your own department.";
+    return error.message;
+  }
+  if (!data?.length) return "You can only enter figures for your own department.";
+  const saved = deptEntryFromRow(data[0]);
+  deptEntries = [...deptEntries.filter((x) => x.id !== saved.id), saved];
+  emitChange();
+  return null;
+}
+
+export async function deleteDeptKpiEntry(id: string): Promise<string | null> {
+  const { data, error } = await supabase.from("department_kpi_entries").delete().eq("id", id).select();
+  if (error) return error.message;
+  if (!data?.length) return "You can only delete your own department's figures.";
+  deptEntries = deptEntries.filter((x) => x.id !== id);
   emitChange();
   return null;
 }

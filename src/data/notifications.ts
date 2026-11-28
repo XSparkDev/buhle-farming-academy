@@ -3,7 +3,7 @@
 //  - corrective actions they are responsible for that are overdue or due soon.
 // Worked out in the browser from data the user can already read, using today's
 // date. Nothing is emailed; this is the in-app channel only.
-import { canWriteFinanceData, canWriteHrData } from "../auth/permissions";
+import { canWriteDepartmentFigures, canWriteFinanceData, canWriteHrData } from "../auth/permissions";
 import type { CorrectiveAction, Role } from "../types";
 import { isDueSoon, isOverdue } from "./actionStatus";
 import {
@@ -11,6 +11,7 @@ import {
   periodDueDate, periodsBetween, todayIso, type PeriodKind,
 } from "./dates";
 import { loadFinanceEntries } from "./financeStore";
+import { getDeptKpiEntries } from "./storage";
 import { loadAttendance } from "./hrStore";
 import {
   benefitsCtcStore, benefitsUtilStore, complianceStore, engagementStore, enpsStore, payrollStore,
@@ -33,6 +34,8 @@ interface Requirement {
   path: string;
 }
 
+const deptPeriods = (kpiId: string) => getDeptKpiEntries().filter((e) => e.kpiId === kpiId).map((e) => e.period);
+
 /** Everything a department is expected to submit, and how often. */
 export const SUBMISSION_SCHEDULE: Requirement[] = [
   { id: "finance", label: "finance figures (budget vs actual)", kind: "month", canSubmit: canWriteFinanceData, periods: () => loadFinanceEntries().map((e) => e.period), path: "/finance" },
@@ -45,6 +48,12 @@ export const SUBMISSION_SCHEDULE: Requirement[] = [
   { id: "salary-split", label: "salary split", kind: "quarter", canSubmit: canWriteHrData, periods: () => salarySplitStore.load().map((e) => e.period), path: "/hr" },
   { id: "benefits-ctc", label: "benefits cost to company", kind: "quarter", canSubmit: canWriteHrData, periods: () => benefitsCtcStore.load().map((e) => e.period), path: "/hr" },
   { id: "benefits-util", label: "benefits utilisation", kind: "quarter", canSubmit: canWriteHrData, periods: () => benefitsUtilStore.load().map((e) => e.period), path: "/hr" },
+  // Department figures with a monthly or quarterly period. Termly (Operations) and weekly
+  // (mortality) figures have no fixed deadline, so they get no reminder.
+  { id: "farm-revenue", label: "commercial farm revenue", kind: "month", canSubmit: (r) => canWriteDepartmentFigures(r, "farm"), periods: () => deptPeriods("kpi-farmrevenue"), path: "/farming" },
+  { id: "enquiries", label: "student enquiries", kind: "month", canSubmit: (r) => canWriteDepartmentFigures(r, "marketing"), periods: () => deptPeriods("kpi-enquiries"), path: "/marketing" },
+  { id: "conversion", label: "enquiry-to-enrolment conversion", kind: "month", canSubmit: (r) => canWriteDepartmentFigures(r, "marketing"), periods: () => deptPeriods("kpi-conversion"), path: "/marketing" },
+  { id: "alumni", label: "alumni economically active rate", kind: "quarter", canSubmit: (r) => canWriteDepartmentFigures(r, "alumni"), periods: () => deptPeriods("kpi-alumni"), path: "/alumni" },
 ];
 
 export type Urgency = "overdue" | "due-soon" | "upcoming";

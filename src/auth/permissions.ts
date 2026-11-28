@@ -85,3 +85,9 @@ export function canWriteFinanceData(roles: Role[]): boolean {
 export function canUpdateAction(roles: Role[], departmentRole: Role | undefined): boolean {
   return has(roles, "executive", "admin") || (!!departmentRole && roles.includes(departmentRole));
 }
+
+// Department figures (Operations, Farming, Marketing, Alumni): that department or
+// admin (mirrors the department_kpi_entries write policies).
+export function canWriteDepartmentFigures(roles: Role[], department: Role): boolean {
+  return has(roles, department, "admin");
+}

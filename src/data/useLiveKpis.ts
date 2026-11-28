@@ -3,6 +3,7 @@ import { DEMO_KPIS } from "./demoData";
 import { buildLiveHrKpis } from "./hrStore";
 import { buildLiveFinanceKpis } from "./financeStore";
 import { buildTierAHrKpis } from "./hrKpiExtras";
+import { applyDeptKpiEntries } from "./departmentKpis";
 import { getStatus } from "./kpiEngine";
 import { getKpiSnapshots, getKpiThresholds } from "./storage";
 import { useAuth } from "../auth/AuthContext";
@@ -34,7 +35,8 @@ export function computeLiveKpis(roles: Role[], applyOverrides = true, includeEmp
   const hrLive = canReadHrData(roles);
   const finLive = canReadFinanceData(roles);
 
-  let base: Kpi[] = KPI_DEFINITIONS;
+  // Department figures (Operations, Farming, Marketing, Alumni) are readable by every role.
+  let base: Kpi[] = applyDeptKpiEntries(KPI_DEFINITIONS);
   if (hrLive) base = buildLiveHrKpis(base);
   if (finLive) base = buildLiveFinanceKpis(base);
   const live = hrLive ? [...base, ...buildTierAHrKpis()] : base;
@@ -94,6 +96,16 @@ export function useKpiPublisher(): void {
         .filter((k) => canPublishKpiDepartment(roles, k.department))
         .map((k) => ({ kpi_id: k.id, kpi: k as unknown as Json, json: JSON.stringify(k) }))
         .filter((r) => lastPublished.current.get(r.kpi_id) !== r.json);
+      // Summaries for KPIs that no longer have figures (e.g. data deleted) are removed,
+      // so other roles stop seeing them.
+      const published = new Set(getKpiSnapshots().map((k) => k.id));
+      const stale = computeLiveKpis(roles, false, true)
+        .filter((k) => canPublishKpiDepartment(roles, k.department) && !hasData(k) && published.has(k.id))
+        .map((k) => k.id);
+      if (stale.length) {
+        const { error } = await supabase.from("kpi_snapshots").delete().in("kpi_id", stale);
+        if (error) console.error("KPI snapshot cleanup failed:", error.message);
+      }
       if (!rows.length) return;
       const { error } = await supabase
         .from("kpi_snapshots")

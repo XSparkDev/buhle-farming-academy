@@ -9,6 +9,8 @@ import { DataFreshnessTag } from "../components/common/DataFreshnessTag";
 import { Link } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import type { Kpi, Risk } from "../types";
+import { isDueSoon, isOverdue } from "../data/actionStatus";
+import { formatPeriod } from "../data/dates";
 
 const STRATEGIC_KPI_IDS = [
   "kpi-revenue",
@@ -43,17 +45,14 @@ export function ExecutiveOverview() {
   const emergingRisks = liveRisks.filter((r) => r.level === "amber" && r.status !== "Resolved");
   const resolvedRisks = liveRisks.filter((r) => r.status === "Resolved").slice(0, 3);
 
-  const today = new Date("2026-09-12");
-  const overdue = actions.filter((a) => a.status === "Overdue");
-  const upcoming = actions.filter((a) => {
-    const due = new Date(a.dueDate);
-    const days = (due.getTime() - today.getTime()) / 86400000;
-    return a.status !== "Completed" && a.status !== "Overdue" && days >= 0 && days <= 14;
-  });
+  // Both use the real date: unfinished actions past due are overdue (see actionStatus.ts).
+  const overdue = actions.filter((a) => isOverdue(a));
+  const upcoming = actions.filter((a) => isDueSoon(a));
   const completedCount = actions.filter((a) => a.status === "Completed").length;
 
   const insights = generateExecutiveInsight(liveKpis);
   const revenueKpi = liveKpis.find((k) => k.id === "kpi-revenue")!;
+  const reportingPeriod = revenueKpi?.history.at(-1)?.period;
 
   return (
     <div className="flex flex-col gap-6">
@@ -62,7 +61,7 @@ export function ExecutiveOverview() {
         <div>
           <h1 className="text-4xl font-bold tracking-tight text-ink">Welcome back, {user?.name.split(" ")[0]}</h1>
           <p className="mt-1 text-sm text-ink-soft/60">
-            Buhle Farmers Academy — organisational health for September 2026.
+            Buhle Farmers Academy — organisational health{reportingPeriod ? ` for ${formatPeriod(reportingPeriod)}` : ""}.
           </p>
         </div>
         <DataFreshnessTag label="Updated today" source="Demo dataset" />
@@ -115,7 +114,7 @@ export function ExecutiveOverview() {
         <div className="rounded-3xl bg-ink p-6 text-white shadow-sm">
           <div className="flex items-center justify-between">
             <p className="text-sm font-semibold">Risk Pulse</p>
-            <span className="text-xs text-white/50">{liveRisks.filter((r) => r.status !== "Resolved").length} active</span>
+            <span className="text-xs text-white/50">{criticalRisks.length + emergingRisks.length} active</span>
           </div>
           <div className="mt-4 flex h-3 overflow-hidden rounded-full bg-white/10">
             <div className="bg-rose-400" style={{ width: `${(criticalRisks.length / total) * 100}%` }} />

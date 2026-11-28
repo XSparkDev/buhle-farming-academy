@@ -128,6 +128,25 @@ check("departments restored to finance only", !r.error && r.data[0].departments.
 r = await fin.from("hr_employees").select("id");
 check("after removal, reads 0 hr_employees again", !r.error && r.data.length === 0, `${r.data?.length} rows`);
 
+// --- data rules (migration 0009): the database rejects bad values from any client ---
+r = await fin.from("finance_entries").insert({ id: "rls-p", period: "2099-13", type: "income", category: "Other Income", budget_amount: 1, actual_amount: 1 }).select();
+check("impossible month is rejected", !!r.error, r.error?.message ?? "accepted");
+r = await fin.from("finance_entries").insert({ id: "rls-p", period: "2099-01", type: "income", category: "Other Income", budget_amount: 1, actual_amount: 1 }).select();
+check("future month is rejected", !!r.error, r.error?.message ?? "accepted");
+r = await fin.from("finance_entries").insert({ id: "rls-p", period: "2026-01", type: "income", category: "Other Income", budget_amount: -1, actual_amount: 1 }).select();
+check("negative amount is rejected", !!r.error, r.error?.message ?? "accepted");
+r = await hr.from("hr_attendance").insert({ id: "rls-a", period: "2026-01", scheduled_days: 10, absent_days: 20 }).select();
+check("absent days above scheduled are rejected", !!r.error, r.error?.message ?? "accepted");
+r = await hr.from("hr_records").insert({ store: "payroll", id: "rls-r", data: { id: "rls-r", period: "2026-01", totalTransactions: 10, correctTransactions: 500 } }).select();
+check("payroll correct above total is rejected", !!r.error, r.error?.message ?? "accepted");
+r = await hr.from("hr_records").insert({ store: "enps", id: "rls-r", data: { id: "rls-r", period: "abcd", promoters: 1, passives: 1, detractors: 1 } }).select();
+check("malformed quarter is rejected", !!r.error, r.error?.message ?? "accepted");
+r = await hr.from("hr_records").insert({ store: "compliance", id: "rls-r", data: { id: "rls-r", policy: "x", period: "2026-Q1", applicableCount: 5, compliantCount: 50, nonCompliantCount: 0 } }).select();
+check("compliance part above total is rejected", !!r.error, r.error?.message ?? "accepted");
+r = await hr.from("hr_records").insert({ store: "payroll", id: "rls-r", data: { id: "rls-r", period: "2026-01", totalTransactions: 10, correctTransactions: 9 } }).select();
+check("a valid payroll row is accepted", !r.error && r.data.length === 1, r.error?.message);
+await hr.from("hr_records").delete().eq("id", "rls-r");
+
 // --- not signed in ---
 for (const t of ["hr_employees", "finance_entries", "profiles", "kpi_snapshots", "kpi_thresholds", "corrective_actions", "corrective_action_history"]) {
   r = await anon.from(t).select("*");

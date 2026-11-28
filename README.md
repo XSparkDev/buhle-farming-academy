@@ -39,6 +39,23 @@ which are republished by the browser of an HR, Finance or admin user after their
 Status changes are saved for everyone and logged in `corrective_action_history` (who, from, to, when).
 A department role can update its own department's actions; executive and admin can update any.
 
+An unfinished action whose due date has passed is shown as **Overdue** everywhere, based on today's date
+(`src/data/actionStatus.ts`); "due soon" means within 14 days.
+
+### Notifications (🔔)
+
+The bell counts what needs the signed-in user's attention and lists it: data submissions their department owes
+and corrective actions that are overdue or due soon. Monthly figures (Finance entries, HR attendance, payroll) are
+due on the 10th of the next month; quarterly HR figures on the 15th of the month after the quarter. The schedule
+is `SUBMISSION_SCHEDULE` in `src/data/notifications.ts`. A reminder clears once that period's figures are entered.
+This is in-app only — nothing is emailed.
+
+### Data rules
+
+Forms reject impossible or future periods (months `YYYY-MM`, quarters `YYYY-Qn`), negative numbers, and parts
+larger than their totals (e.g. correct payroll transactions above the total). The database enforces the same rules
+(migration 0009), so they hold for any client. **Reset Demo Data** is shown to administrators only.
+
 ### Checking access rules
 
 `node scripts/test-rls.mjs` signs in as several demo users and checks what each can and cannot read or write.

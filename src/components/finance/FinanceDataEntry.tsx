@@ -1,3 +1,5 @@
+import { useAuth } from "../../auth/AuthContext";
+import { periodProblem } from "../../data/dates";
 import { useState } from "react";
 import {
   INCOME_CATEGORIES,
@@ -26,6 +28,8 @@ function fmtR(n: number) {
 }
 
 export function FinanceDataEntry() {
+  const { user } = useAuth();
+  const isAdmin = !!user?.roles.includes("admin");
   const [entries, setEntries] = useState<FinanceCategoryEntry[]>(() => loadFinanceEntries());
   const [form, setForm] = useState(emptyEntry());
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -54,7 +58,9 @@ export function FinanceDataEntry() {
   }
 
   function submit() {
-    if (!/^\d{4}-\d{2}$/.test(form.period)) return setError("Period must be in YYYY-MM format.");
+    const badPeriod = periodProblem(form.period, "month");
+    if (badPeriod) return setError(badPeriod);
+    if (!Number.isFinite(form.budgetAmount) || !Number.isFinite(form.actualAmount)) return setError("Amounts must be numbers.");
     if (form.budgetAmount < 0) return setError("Budget amount cannot be negative.");
     if (form.actualAmount < 0) return setError("Actual amount cannot be negative.");
     const duplicate = entries.some(
@@ -83,6 +89,7 @@ export function FinanceDataEntry() {
   }
 
   function handleResetAll() {
+    if (!isAdmin) return;
     if (!window.confirm("Reset Finance demonstration data back to the original sample dataset? This replaces the shared Finance data for everyone and discards all changes.")) return;
     persist(resetFinanceEntries());
     resetForm();
@@ -102,12 +109,15 @@ export function FinanceDataEntry() {
             database and are visible to everyone with Finance access.
           </p>
         </div>
-        <button
-          onClick={handleResetAll}
-          className="shrink-0 rounded-full border border-ink/10 bg-white/80 px-3.5 py-1.5 text-xs font-semibold text-ink-soft/70 hover:bg-white"
-        >
-          Reset Demo Data
-        </button>
+        {/* Replaces everyone's shared data, so only administrators get it. */}
+        {isAdmin && (
+          <button
+            onClick={handleResetAll}
+            className="shrink-0 rounded-full border border-ink/10 bg-white/80 px-3.5 py-1.5 text-xs font-semibold text-ink-soft/70 hover:bg-white"
+          >
+            Reset Demo Data
+          </button>
+        )}
       </div>
 
       <section className="rounded-3xl bg-ink p-5 text-white shadow-sm">

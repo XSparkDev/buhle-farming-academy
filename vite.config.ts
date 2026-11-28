@@ -5,4 +5,8 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   base: '/buhle-dashboard/',
   plugins: [react()],
+  // Render runs `npm run start` (vite preview); it only answers on these hosts.
+  preview: {
+    allowedHosts: ['buhle-dashboard.onrender.com', '.onrender.com', 'localhost', '127.0.0.1'],
+  },
 })

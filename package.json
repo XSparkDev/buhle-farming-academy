@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "prepare": "git config core.hooksPath .githooks"
+    "prepare": "git config core.hooksPath .githooks",
+    "start": "vite preview --port $PORT --host"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",

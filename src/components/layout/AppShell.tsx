@@ -2,7 +2,6 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useKpiPublisher } from "../../data/useLiveKpis";
 import { hasRemoteChanges, refreshRemoteChanges } from "../../data/storage";
 import { TopNav } from "./TopNav";
-import { DemoBanner } from "../common/DemoBanner";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -29,7 +28,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, []);
   return (
     <div className="app-gradient-bg min-h-screen">
-      <DemoBanner />
       {syncError && (
         <div role="alert" className="flex items-center justify-between gap-4 bg-rose-600 px-4 py-2 text-sm text-white">
           <span>{syncError}</span>

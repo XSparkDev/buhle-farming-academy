@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { DEMO_KPIS, DEMO_RISKS } from "./demoData";
+import { DEMO_KPIS } from "./demoData";
 import { buildLiveHrKpis } from "./hrStore";
 import { buildLiveFinanceKpis } from "./financeStore";
 import { buildTierAHrKpis } from "./hrKpiExtras";
@@ -9,17 +9,32 @@ import { useAuth } from "../auth/AuthContext";
 import { canPublishKpiDepartment, canReadFinanceData, canReadHrData } from "../auth/permissions";
 import { supabase } from "../lib/supabase";
 import type { Json } from "../lib/database.types";
-import type { Kpi, Risk, Role } from "../types";
+import type { Department, Kpi, Risk, RiskCategory, Role } from "../types";
+
+/** The KPI definitions (name, owner, unit, target and limits) with no figures. A KPI
+ * only gets figures from data entered in the app, or from a snapshot another
+ * department published; until then it has an empty history and is left out. */
+const KPI_DEFINITIONS: Kpi[] = DEMO_KPIS.map((k) => ({
+  ...k,
+  currentValue: 0,
+  previousValue: 0,
+  history: [],
+  insight: "No figures have been entered yet.",
+}));
+
+/** True when a KPI has real figures behind it. */
+export const hasData = (k: Kpi) => k.history.length > 0;
 
 /** KPIs for a role. Departments whose raw records the role may read are calculated
  * live from those records; the other departments' KPIs come from the snapshots that
  * department publishes (kpi_snapshots) — so e.g. the Board sees HR/Finance KPIs
- * without ever being able to read individual staff or finance records. */
-export function computeLiveKpis(roles: Role[], applyOverrides = true): Kpi[] {
+ * without ever being able to read individual staff or finance records.
+ * KPIs without figures are left out unless includeEmpty (the admin thresholds table). */
+export function computeLiveKpis(roles: Role[], applyOverrides = true, includeEmpty = false): Kpi[] {
   const hrLive = canReadHrData(roles);
   const finLive = canReadFinanceData(roles);
 
-  let base: Kpi[] = DEMO_KPIS;
+  let base: Kpi[] = KPI_DEFINITIONS;
   if (hrLive) base = buildLiveHrKpis(base);
   if (finLive) base = buildLiveFinanceKpis(base);
   const live = hrLive ? [...base, ...buildTierAHrKpis()] : base;
@@ -33,29 +48,30 @@ export function computeLiveKpis(roles: Role[], applyOverrides = true): Kpi[] {
     if (i >= 0) result[i] = snap;
     else result.push(snap);
   }
+  const shown = includeEmpty ? result : result.filter(hasData);
   // Admin-set target/threshold overrides apply to every KPI, live or published.
   // Snapshots are published without overrides so removing an override takes effect everywhere.
   const overrides = getKpiThresholds();
-  return applyOverrides && overrides.size ? result.map((k) => (overrides.has(k.id) ? { ...k, ...overrides.get(k.id) } : k)) : result;
+  return applyOverrides && overrides.size ? shown.map((k) => (overrides.has(k.id) ? { ...k, ...overrides.get(k.id) } : k)) : shown;
 }
 
 /** Returns the KPIs for the signed-in role (see computeLiveKpis), plus the extra HR
  * KPIs built on recognised methodology (Tier A — see hrKpiExtras.ts). Recomputes
  * whenever HR/Finance data is saved anywhere in the app. */
-export function useLiveKpis(): Kpi[] {
+export function useLiveKpis(includeEmpty = false): Kpi[] {
   const { user } = useAuth();
   const roles = user?.roles;
   const rolesKey = roles?.join(",");
-  const [kpis, setKpis] = useState<Kpi[]>(() => (roles ? computeLiveKpis(roles) : DEMO_KPIS));
+  const [kpis, setKpis] = useState<Kpi[]>(() => (roles ? computeLiveKpis(roles, true, includeEmpty) : []));
 
   useEffect(() => {
     if (!roles) return;
-    const handler = () => setKpis(computeLiveKpis(roles));
+    const handler = () => setKpis(computeLiveKpis(roles, true, includeEmpty));
     handler();
     window.addEventListener("buhle-data-changed", handler);
     return () => window.removeEventListener("buhle-data-changed", handler);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- rolesKey tracks the roles' contents
-  }, [rolesKey]);
+  }, [rolesKey, includeEmpty]);
 
   return kpis;
 }
@@ -103,46 +119,46 @@ export function useKpiPublisher(): void {
   }, [rolesKey]);
 }
 
-// Only risks linked to a KPI that is genuinely calculated from stored,
-// user-editable data — not every KPI id that happens to appear in the
-// merged liveKpis array (most of which just pass through DEMO_KPIS
-// unchanged). Recomputing level for those untouched KPIs would have an
-// unintended side effect: it surfaces a pre-existing inconsistency in the
-// original demo data (e.g. Marketing's "Declining enquiries" risk was
-// hand-set to amber, but its linked KPI's own stored thresholds actually
-// evaluate to red) that predates this work and is out of scope to silently
-// change here — that department's risk display must stay exactly as it was.
-const LIVE_RISK_KPI_IDS = new Set([
-  "kpi-turnover", "kpi-absenteeism",
-  "kpi-revenue", "kpi-surplus", "kpi-funding", "kpi-finance-cashflow",
-]);
+const RISK_CATEGORY: Record<Department, RiskCategory> = {
+  Executive: "Financial",
+  Finance: "Financial",
+  Operations: "Academic",
+  "Commercial Farming": "Farming",
+  "Human Resources": "HR",
+  Marketing: "Marketing",
+  Alumni: "Alumni",
+};
 
-/** Returns DEMO_RISKS with currentValue/target/threshold/level refreshed from
- * the live KPI each risk links to via kpiId, for the KPIs in
- * LIVE_RISK_KPI_IDS only — otherwise the Risk Centre and Executive Overview
- * kept showing stale pre-existing figures (e.g. a fixed R4,820,000 for the
- * Revenue decline risk) even after the Finance/HR dashboards themselves
- * moved to live-calculated values, a real cross-page inconsistency. Any
- * already-Resolved risk, and any risk for a KPI not in the whitelist, pass
- * through unchanged. `level` is recomputed with the same getStatus()
- * function the KPI card itself uses, so the two can never disagree. */
+/** Early warnings, raised only from KPIs with real figures: amber = Emerging Risk,
+ * red = Critical. Uses the same getStatus() as the KPI card, so they never disagree. */
+export function risksFromKpis(kpis: Kpi[]): Risk[] {
+  return kpis
+    .filter(hasData)
+    .map((kpi) => ({ kpi, level: getStatus(kpi) }))
+    .filter(({ level }) => level !== "green")
+    .map(({ kpi, level }) => ({
+      id: `risk-${kpi.id}`,
+      category: RISK_CATEGORY[kpi.department],
+      department: kpi.department,
+      name: level === "red" ? `${kpi.name} — critical` : `${kpi.name} — below target`,
+      description: kpi.insight,
+      kpiId: kpi.id,
+      currentValue: kpi.currentValue,
+      target: kpi.target,
+      threshold: kpi.amberThreshold,
+      level,
+      dateDetected: kpi.history.at(-1)?.period ?? "",
+      owner: kpi.owner,
+      recommendedAction:
+        level === "red"
+          ? "Escalate to Executive Management and agree an immediate corrective action."
+          : "Department manager to agree a corrective action plan and monitor closely.",
+      escalationLevel: level === "red" ? "Executive Management" : "Department Manager",
+      status: "Active",
+    }));
+}
+
 export function useLiveRisks(): Risk[] {
   const liveKpis = useLiveKpis();
-  return useMemo(
-    () =>
-      DEMO_RISKS.map((risk) => {
-        if (risk.status === "Resolved") return risk;
-        if (!LIVE_RISK_KPI_IDS.has(risk.kpiId)) return risk;
-        const kpi = liveKpis.find((k) => k.id === risk.kpiId);
-        if (!kpi) return risk;
-        return {
-          ...risk,
-          currentValue: kpi.currentValue,
-          target: kpi.target,
-          threshold: kpi.amberThreshold,
-          level: getStatus(kpi),
-        };
-      }),
-    [liveKpis]
-  );
+  return useMemo(() => risksFromKpis(liveKpis), [liveKpis]);
 }

@@ -240,7 +240,8 @@ export function buildLiveHrKpis(baseKpis: Kpi[]): Kpi[] {
   const absenteeismSeries = computeAbsenteeismSeries(attendance);
 
   return baseKpis.map((kpi) => {
-    if (kpi.id === "kpi-turnover" && turnoverQuarters.length > 0) {
+    // No employees on the roster means no turnover figure yet (not 0%).
+    if (kpi.id === "kpi-turnover" && employees.length > 0 && turnoverQuarters.length > 0) {
       const latest = turnoverQuarters[turnoverQuarters.length - 1];
       const prev = turnoverQuarters.length > 1 ? turnoverQuarters[turnoverQuarters.length - 2] : latest;
       return {

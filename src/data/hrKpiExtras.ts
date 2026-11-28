@@ -682,6 +682,22 @@ export function buildTierAHrKpis(): Kpi[] {
 
   const h = (v: number) => [{ period: "Current", value: v }];
 
+  // Which source each KPI needs; a KPI whose source is empty has no figures (empty
+  // history) and is left out of the dashboard instead of showing a misleading 0.
+  const hasSource: Record<string, boolean> = {
+    "kpi-hr-retention": !!latestTurnover && employees.length > 0,
+    "kpi-hr-trainingcompletion": training.length > 0,
+    "kpi-hr-timetofill": vacancies.length > 0,
+    "kpi-hr-costperhire": vacancies.length > 0,
+    "kpi-hr-offeraccept": vacancies.length > 0,
+    "kpi-hr-enps": enps.length > 0,
+    "kpi-hr-learninghours": training.length > 0,
+    "kpi-hr-promotionrate": employees.length > 0,
+    "kpi-hr-policycompliance": compliance.length > 0,
+    "kpi-hr-policynoncompliance": compliance.length > 0,
+    "kpi-hr-payrollaccuracy": payroll.length > 0,
+  };
+
   return [
     tierAKpi({
       id: "kpi-hr-retention", name: "Retention Rate", unit: "percent",
@@ -760,7 +776,7 @@ export function buildTierAHrKpis(): Kpi[] {
       history: h(payrollAcc.accuracy), owner: "HR Manager",
       insight: `Correct ÷ total payroll transactions for ${payrollAcc.period}. Source target [HD-Q3] KPI Calc 2026: 99-100%.`,
     }),
-  ];
+  ].map((k) => (hasSource[k.id] ? k : { ...k, history: [] }));
 }
 
 // --- Tier B: informational values, no RAG (no source target) ---
@@ -788,49 +804,49 @@ export function buildTierBMetrics(): TierBMetric[] {
   return [
     {
       id: "kpi-hr-engagement", name: "Employee Satisfaction / Engagement",
-      value: `${engagement.avgScore}/10 (${engagement.responseRate}% response rate, ${engagement.period})`,
+      value: engagement.period ? `${engagement.avgScore}/10 (${engagement.responseRate}% response rate, ${engagement.period})` : "No data yet",
       formula: "Avg survey score; Response Rate = Respondents ÷ Total Employees × 100",
       source: "ISO 23326:2022 — no source target defined",
     },
     {
       id: "kpi-hr-salarysplit", name: "Salary Split (Core vs Support Functions)",
-      value: latestSplit ? `Core ${latestSplit.corePct}% / Support ${100 - latestSplit.corePct}%` : "No data",
+      value: latestSplit ? `Core ${latestSplit.corePct}% / Support ${100 - latestSplit.corePct}%` : "No data yet",
       formula: "Core Function Payroll % vs Support Function Payroll %",
       source: "[HD-Q3] KPI Calc 2026 R14 — target 70/30 or 60/40 (shown informationally, not reducible to one RAG value)",
     },
     {
       id: "kpi-hr-benefitsctc", name: "Employee Benefits — Cost to Company",
-      value: `R${ctc.total.toLocaleString("en-ZA")} (${ctc.period})`,
+      value: ctc.period ? `R${ctc.total.toLocaleString("en-ZA")} (${ctc.period})` : "No data yet",
       formula: "Cost per Employee × Subscribed Employees × 12 months",
       source: "[HD-Q3] KPI Calc 2026 R15 — organisation's own formula, no numeric target",
     },
     {
       id: "kpi-hr-benefitsutilization", name: "Benefits Utilisation Rate",
-      value: util.map((u) => `${u.benefitName}: ${u.rate}%`).join(", ") || "No data",
+      value: util.map((u) => `${u.benefitName}: ${u.rate}%`).join(", ") || "No data yet",
       formula: "Enrolled ÷ Eligible × 100, per benefit",
       source: "[HD-Q3] KPI Calc 2026 R16 — no source target",
     },
     {
       id: "kpi-hr-femalepct", name: "Diversity Ratio (Female %)",
-      value: `${diversity.femalePct}% of ${diversity.total} active employees`,
+      value: diversity.total ? `${diversity.femalePct}% of ${diversity.total} active employees` : "No data yet",
       formula: "Female Employees ÷ Total Employees × 100",
       source: "[HD-Q3] KPI Calc 2026 R17 — no source target",
     },
     {
       id: "kpi-hr-underrepresented", name: `Underrepresented Groups % (basis: ${diversity.underrepresentedBasis}, configurable below)`,
-      value: `${diversity.underrepresentedPct}% of ${diversity.total} active employees`,
+      value: diversity.total ? `${diversity.underrepresentedPct}% of ${diversity.total} active employees` : "No data yet",
       formula: "Employees in configured group ÷ Total Employees × 100",
       source: "ISO 30415:2021 — no source target; the underrepresented group is organisation-configured, not hard-coded — change it in Organisation Configuration below",
     },
     {
       id: "kpi-hr-responsetime", name: "HR Response Time",
-      value: `${responseTime.avgHours} hrs avg; ${responseTime.slaCompliance}% within ${config.slaTargetHours}hr SLA (${responseTime.count} requests)`,
+      value: responseTime.count ? `${responseTime.avgHours} hrs avg; ${responseTime.slaCompliance}% within ${config.slaTargetHours}hr SLA (${responseTime.count} requests)` : "No data yet",
       formula: "Avg(First Response − Received); SLA Compliance = Within-SLA ÷ Applicable × 100",
       source: "Standard HR service delivery — SLA target is an organisation-configurable default (48h), not source-stated",
     },
     {
       id: "kpi-hr-ratio", name: "HR-to-Employee Ratio",
-      value: `1 : ${ratio.ratio} (${ratio.total} employees, ${ratio.hrTeamHeadcount} HR staff)`,
+      value: ratio.total ? `1 : ${ratio.ratio} (${ratio.total} employees, ${ratio.hrTeamHeadcount} HR staff)` : "No data yet",
       formula: "Total Employees ÷ HR Employees",
       source: "CIPD-benchmarked — no universal target; HR team headcount is organisation-configurable",
     },

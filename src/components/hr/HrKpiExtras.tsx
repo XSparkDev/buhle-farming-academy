@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import {
   vacancyStore, engagementStore, enpsStore, trainingStore, promotionStore,
   complianceStore, payrollStore, salarySplitStore, benefitsCtcStore,
-  benefitsUtilStore, hrRequestStore, hrConfigStore, resetAllHrExtras,
+  benefitsUtilStore, hrRequestStore, hrConfigStore,
   buildTierBMetrics, KPI_DEFINITIONS,
   type Vacancy, type EngagementSurvey, type EnpsSurvey, type TrainingRecord,
   type PromotionRecord, type PolicyAssessment, type PayrollPeriod,
@@ -11,7 +11,6 @@ import {
 } from "../../data/hrKpiExtras";
 import { loadEmployees } from "../../data/hrStore";
 import { periodProblem, todayIso, type PeriodKind } from "../../data/dates";
-import { useAuth } from "../../auth/AuthContext";
 
 const inputCls = "w-full rounded-full border border-ink/10 bg-white px-3 py-1.5 text-sm text-ink";
 const labelCls = "mb-1 block text-xs font-medium text-ink-soft/60";
@@ -575,9 +574,6 @@ function RagProvenancePanel() {
 }
 
 export function HrKpiExtras() {
-  const { user } = useAuth();
-  const isAdmin = !!user?.roles.includes("admin");
-  const [resetKey, setResetKey] = useState(0);
   // TierBPanel and RagProvenancePanel are derived, read-only views (no state
   // of their own) that must reflect changes made in OTHER sections on this
   // page — e.g. switching the Underrepresented Group basis in Organisation
@@ -593,15 +589,9 @@ export function HrKpiExtras() {
     return () => window.removeEventListener("buhle-data-changed", handler);
   }, []);
 
-  function handleResetAll() {
-    if (!isAdmin) return;
-    if (!window.confirm("Reset all additional HR KPI demonstration data back to the original sample dataset? This replaces the shared data for everyone.")) return;
-    resetAllHrExtras();
-    setResetKey((k) => k + 1);
-  }
 
   return (
-    <div key={resetKey} className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <div className="flex items-start justify-between gap-4">
         <div>
           <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-soft/50">Additional HR KPIs</h2>
@@ -611,12 +601,6 @@ export function HrKpiExtras() {
             informationally below, with no invented thresholds.
           </p>
         </div>
-        {/* Replaces everyone's shared data, so only administrators get it. */}
-        {isAdmin && (
-          <button onClick={handleResetAll} className="shrink-0 rounded-full border border-ink/10 bg-white/80 px-3.5 py-1.5 text-xs font-semibold text-ink-soft/70 hover:bg-white">
-            Reset Demo Data
-          </button>
-        )}
       </div>
 
       <RagProvenancePanel />

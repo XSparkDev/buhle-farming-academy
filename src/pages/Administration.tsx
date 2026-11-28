@@ -6,7 +6,7 @@ import { UserManagement } from "../components/admin/UserManagement";
 
 
 export function Administration() {
-  const kpis = useLiveKpis();
+  const kpis = useLiveKpis(true); // every KPI, so targets can be set before any figures exist
 
   return (
     <div className="flex flex-col gap-8">

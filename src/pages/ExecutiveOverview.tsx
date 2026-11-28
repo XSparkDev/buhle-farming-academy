@@ -5,7 +5,6 @@ import { StatusBadge } from "../components/kpi/StatusBadge";
 import { CircularRing } from "../components/kpi/CircularRing";
 import { MiniBarTrend } from "../components/kpi/MiniBarTrend";
 import { getStatus } from "../data/kpiEngine";
-import { DataFreshnessTag } from "../components/common/DataFreshnessTag";
 import { Link } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import type { Kpi, Risk } from "../types";
@@ -37,7 +36,7 @@ export function ExecutiveOverview() {
   const counts = { green: 0, amber: 0, red: 0 };
   liveKpis.forEach((k) => counts[getStatus(k)]++);
   const total = liveKpis.length;
-  const score = Math.round(((counts.green * 100 + counts.amber * 55 + counts.red * 10) / (total * 100)) * 100);
+  const score = total ? Math.round(((counts.green * 100 + counts.amber * 55 + counts.red * 10) / (total * 100)) * 100) : null;
 
   const liveRisks = useLiveRisks();
   const actions = useCorrectiveActions();
@@ -51,7 +50,7 @@ export function ExecutiveOverview() {
   const completedCount = actions.filter((a) => a.status === "Completed").length;
 
   const insights = generateExecutiveInsight(liveKpis);
-  const revenueKpi = liveKpis.find((k) => k.id === "kpi-revenue")!;
+  const revenueKpi = liveKpis.find((k) => k.id === "kpi-revenue");
   const reportingPeriod = revenueKpi?.history.at(-1)?.period;
 
   return (
@@ -64,7 +63,6 @@ export function ExecutiveOverview() {
             Buhle Farmers Academy — organisational health{reportingPeriod ? ` for ${formatPeriod(reportingPeriod)}` : ""}.
           </p>
         </div>
-        <DataFreshnessTag label="Updated today" source="Demo dataset" />
       </div>
 
       {/* Stat pills + big numbers row */}
@@ -87,10 +85,12 @@ export function ExecutiveOverview() {
       {/* Widget row: score ring / revenue trend / risk pulse / action pulse */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-4">
         <div className="flex flex-col items-center justify-center gap-3 rounded-3xl bg-ink p-6 text-center shadow-sm">
-          <CircularRing value={score} label={`${score}`} sublabel="/ 100" />
+          <CircularRing value={score ?? 0} label={score === null ? "—" : `${score}`} sublabel="/ 100" />
           <div>
             <p className="text-sm font-semibold text-white">Organisational Health</p>
-            <p className="text-xs text-white/50">{score >= 75 ? "Healthy" : score >= 55 ? "Needs Attention" : "Critical — Act Now"}</p>
+            <p className="text-xs text-white/50">
+              {score === null ? "No figures entered yet" : score >= 75 ? "Healthy" : score >= 55 ? "Needs Attention" : "Critical — Act Now"}
+            </p>
           </div>
         </div>
 
@@ -99,7 +99,7 @@ export function ExecutiveOverview() {
             <div>
               <p className="text-sm font-medium text-ink-soft/60">Revenue Trend</p>
               <p className="mt-1 text-2xl font-bold text-ink">
-                R{(revenueKpi.currentValue / 1000000).toFixed(2)}m
+                {revenueKpi ? `R${(revenueKpi.currentValue / 1000000).toFixed(2)}m` : "—"}
               </p>
             </div>
             <Link to="/finance" className="text-xs font-semibold text-ink-soft/50 hover:text-ink">
@@ -107,7 +107,11 @@ export function ExecutiveOverview() {
             </Link>
           </div>
           <div className="mt-3">
-            <MiniBarTrend data={revenueKpi.history} />
+            {revenueKpi ? (
+              <MiniBarTrend data={revenueKpi.history} />
+            ) : (
+              <p className="text-xs text-ink-soft/40">Appears once Finance enters its monthly figures.</p>
+            )}
           </div>
         </div>
 
@@ -117,9 +121,9 @@ export function ExecutiveOverview() {
             <span className="text-xs text-white/50">{criticalRisks.length + emergingRisks.length} active</span>
           </div>
           <div className="mt-4 flex h-3 overflow-hidden rounded-full bg-white/10">
-            <div className="bg-rose-400" style={{ width: `${(criticalRisks.length / total) * 100}%` }} />
-            <div className="bg-butter" style={{ width: `${(emergingRisks.length / total) * 100}%` }} />
-            <div className="bg-emerald-400" style={{ width: `${(counts.green / total) * 100}%` }} />
+            <div className="bg-rose-400" style={{ width: `${total ? (criticalRisks.length / total) * 100 : 0}%` }} />
+            <div className="bg-butter" style={{ width: `${total ? (emergingRisks.length / total) * 100 : 0}%` }} />
+            <div className="bg-emerald-400" style={{ width: `${total ? (counts.green / total) * 100 : 0}%` }} />
           </div>
           <div className="mt-4 flex justify-between text-xs text-white/60">
             <span>{criticalRisks.length} Critical</span>
@@ -135,7 +139,7 @@ export function ExecutiveOverview() {
             <span className="text-xs text-ink-soft/50">/ {actions.length} completed</span>
           </div>
           <div className="mt-4 h-2 overflow-hidden rounded-full bg-ink/10">
-            <div className="h-full bg-butter" style={{ width: `${(completedCount / actions.length) * 100}%` }} />
+            <div className="h-full bg-butter" style={{ width: `${actions.length ? (completedCount / actions.length) * 100 : 0}%` }} />
           </div>
           <Link to="/actions" className="mt-3 text-xs font-semibold text-ink-soft/50 hover:text-ink">
             Open Corrective Actions →
@@ -150,6 +154,9 @@ export function ExecutiveOverview() {
           {strategicKpis.map((k) => (
             <KpiCard key={k.id} kpi={k} linkTo={`/${k.department === "Commercial Farming" ? "farming" : k.department.toLowerCase()}`} />
           ))}
+          {strategicKpis.length === 0 && (
+            <p className="text-sm text-ink-soft/40">No figures have been entered yet. KPIs appear here as departments enter their data.</p>
+          )}
         </div>
       </section>
 
@@ -197,6 +204,7 @@ export function ExecutiveOverview() {
           Executive Insight <span className="font-normal normal-case text-ink-soft/40">(rule-based, calculated from KPI variance — not AI-generated)</span>
         </h2>
         <ul className="flex flex-col gap-2">
+          {insights.length === 0 && <li className="text-sm text-ink-soft/40">Nothing to flag yet.</li>}
           {insights.map((text, i) => (
             <li key={i} className="flex gap-2 text-sm text-ink-soft/80">
               <span className="text-ink-soft/30">•</span>

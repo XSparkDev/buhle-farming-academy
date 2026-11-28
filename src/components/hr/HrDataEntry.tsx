@@ -1,13 +1,10 @@
-import { useAuth } from "../../auth/AuthContext";
 import { periodProblem } from "../../data/dates";
 import { useState } from "react";
 import {
   loadEmployees,
   saveEmployees,
-  resetEmployees,
   loadAttendance,
   saveAttendance,
-  resetAttendance,
   computeTurnoverQuarters,
   type Employee,
   type EmployeeStatus,
@@ -33,8 +30,6 @@ const TURNOVER_QUARTERS = [
 ];
 
 export function HrDataEntry() {
-  const { user } = useAuth();
-  const isAdmin = !!user?.roles.includes("admin");
   const [employees, setEmployees] = useState<Employee[]>(() => loadEmployees());
   const [attendance, setAttendance] = useState<AttendanceEntry[]>(() => loadAttendance());
 
@@ -130,14 +125,6 @@ export function HrDataEntry() {
     if (attEditingId === id) resetAttForm();
   }
 
-  function handleResetAll() {
-    if (!isAdmin) return;
-    if (!window.confirm("Reset HR demonstration data back to the original sample dataset? This replaces the shared HR data for everyone and discards all changes.")) return;
-    persistEmployees(resetEmployees());
-    persistAttendance(resetAttendance());
-    resetEmpForm();
-    resetAttForm();
-  }
 
   const inputCls = "w-full rounded-full border border-ink/10 bg-white px-3 py-1.5 text-sm text-ink";
   const labelCls = "mb-1 block text-xs font-medium text-ink-soft/60";
@@ -152,15 +139,6 @@ export function HrDataEntry() {
             database and are visible to everyone with HR access.
           </p>
         </div>
-        {/* Replaces everyone's shared data, so only administrators get it. */}
-        {isAdmin && (
-          <button
-            onClick={handleResetAll}
-            className="shrink-0 rounded-full border border-ink/10 bg-white/80 px-3.5 py-1.5 text-xs font-semibold text-ink-soft/70 hover:bg-white"
-          >
-            Reset Demo Data
-          </button>
-        )}
       </div>
 
       <section className="rounded-3xl bg-ink p-5 text-white shadow-sm">

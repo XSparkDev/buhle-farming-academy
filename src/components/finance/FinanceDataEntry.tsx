@@ -1,4 +1,3 @@
-import { useAuth } from "../../auth/AuthContext";
 import { periodProblem } from "../../data/dates";
 import { useState } from "react";
 import {
@@ -6,7 +5,6 @@ import {
   EXPENSE_CATEGORIES,
   loadFinanceEntries,
   saveFinanceEntries,
-  resetFinanceEntries,
   computeBudgetVariances,
   computeMonthlyTotals,
   computeOwnGeneratedIncomeRatio,
@@ -28,8 +26,6 @@ function fmtR(n: number) {
 }
 
 export function FinanceDataEntry() {
-  const { user } = useAuth();
-  const isAdmin = !!user?.roles.includes("admin");
   const [entries, setEntries] = useState<FinanceCategoryEntry[]>(() => loadFinanceEntries());
   const [form, setForm] = useState(emptyEntry());
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -88,12 +84,6 @@ export function FinanceDataEntry() {
     if (editingId === id) resetForm();
   }
 
-  function handleResetAll() {
-    if (!isAdmin) return;
-    if (!window.confirm("Reset Finance demonstration data back to the original sample dataset? This replaces the shared Finance data for everyone and discards all changes.")) return;
-    persist(resetFinanceEntries());
-    resetForm();
-  }
 
   const inputCls = "w-full rounded-full border border-ink/10 bg-white px-3 py-1.5 text-sm text-ink";
   const labelCls = "mb-1 block text-xs font-medium text-ink-soft/60";
@@ -109,15 +99,6 @@ export function FinanceDataEntry() {
             database and are visible to everyone with Finance access.
           </p>
         </div>
-        {/* Replaces everyone's shared data, so only administrators get it. */}
-        {isAdmin && (
-          <button
-            onClick={handleResetAll}
-            className="shrink-0 rounded-full border border-ink/10 bg-white/80 px-3.5 py-1.5 text-xs font-semibold text-ink-soft/70 hover:bg-white"
-          >
-            Reset Demo Data
-          </button>
-        )}
       </div>
 
       <section className="rounded-3xl bg-ink p-5 text-white shadow-sm">
@@ -128,7 +109,7 @@ export function FinanceDataEntry() {
         </p>
         <div className="flex items-baseline justify-between gap-2 rounded-xl bg-white/5 px-3 py-2">
           <span className="text-sm font-medium text-white/90">{ownIncome.period || "—"}</span>
-          <span className="text-sm font-semibold text-butter">{ownIncome.ratio}% own-generated</span>
+          <span className="text-sm font-semibold text-butter">{ownIncome.period ? `${ownIncome.ratio}% own-generated` : "No figures yet"}</span>
         </div>
       </section>
 

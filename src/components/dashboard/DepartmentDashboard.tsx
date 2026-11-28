@@ -3,7 +3,6 @@ import { useCorrectiveActions } from "../../data/useCorrectiveActions";
 import { useLiveKpis, useLiveRisks } from "../../data/useLiveKpis";
 import { KpiCard } from "../kpi/KpiCard";
 import { StatusBadge } from "../kpi/StatusBadge";
-import { DataFreshnessTag } from "../common/DataFreshnessTag";
 import { getStatus } from "../../data/kpiEngine";
 
 export function DepartmentDashboard({
@@ -27,7 +26,6 @@ export function DepartmentDashboard({
           <h1 className="text-2xl font-bold tracking-tight text-ink">{department}</h1>
           <p className="text-sm text-ink-soft/60">{description}</p>
         </div>
-        <DataFreshnessTag label="Updated today" source="Demo dataset" />
       </div>
 
       <section>
@@ -37,7 +35,7 @@ export function DepartmentDashboard({
             <KpiCard key={k.id} kpi={k} />
           ))}
           {kpis.length === 0 && (
-            <p className="text-sm text-ink-soft/40">No KPIs configured yet for this department.</p>
+            <p className="text-sm text-ink-soft/40">No figures have been entered for this department yet.</p>
           )}
         </div>
       </section>

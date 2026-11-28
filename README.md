@@ -11,11 +11,19 @@ Data, sign-in and access rules live in Supabase (project `vyfxolqtmqvgkpxyxzuj`)
 3. Database schema, RLS policies and demo seed data are in `supabase/migrations/` (in order).
    `node scripts/dump-seed.mjs` regenerates the seed file from the live database.
 
-### Demo users
+### Accounts
 
-Nine demo users (`*@buhle.demo`) are real Supabase Auth accounts; their role is set in `public.profiles.role`
-and only an admin can change it (Administration → Users & Roles). New sign-ups get no role and cannot use the app
-until an admin assigns one. Passwords are kept out of git in `demo-passwords.local`.
+The database was cleared for go-live: the only account is the administrator `admin@buhle.demo` (password in
+`demo-passwords.local`, kept out of git), who adds everyone else (below). A user's role is set in
+`public.profiles.role` and only an admin can change it. New sign-ups get no role and cannot use the app until an
+admin assigns one.
+
+### No sample data
+
+KPIs only appear once figures exist: Finance and HR from their data-entry forms, other departments from published
+KPI snapshots. Until then pages say "No figures have been entered yet". Early-warning risks are raised only from
+KPIs that are amber or red (`risksFromKpis` in `src/data/useLiveKpis.ts`). The sample values in
+`src/data/demoData.ts` are used only as KPI definitions (names, owners, targets and limits).
 
 ### Adding users and departments
 
@@ -54,11 +62,11 @@ This is in-app only — nothing is emailed.
 
 Forms reject impossible or future periods (months `YYYY-MM`, quarters `YYYY-Qn`), negative numbers, and parts
 larger than their totals (e.g. correct payroll transactions above the total). The database enforces the same rules
-(migration 0009), so they hold for any client. **Reset Demo Data** is shown to administrators only.
+(migration 0009), so they hold for any client.
 
 ### Checking access rules
 
-`node scripts/test-rls.mjs` signs in as several demo users and checks what each can and cannot read or write.
+`node scripts/test-rls.mjs` signs in as several demo users and checks what each can and cannot read or write. Those demo users were deleted at go-live, so the script needs test accounts again before it can run.
 
 ---
 

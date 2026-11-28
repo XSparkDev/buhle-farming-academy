@@ -349,7 +349,15 @@ export function computeOwnGeneratedIncomeRatio(totals: MonthlyTotal[]) {
 export function buildLiveFinanceKpis(baseKpis: Kpi[]): Kpi[] {
   const entries = loadFinanceEntries();
   const totals = computeMonthlyTotals(entries);
-  if (totals.length === 0) return baseKpis;
+  // No entries yet: the Cash Flow KPI is still defined (so its target can be set),
+  // with no figures, and is left out of the dashboard until data exists.
+  if (totals.length === 0) {
+    return [...baseKpis, {
+      id: "kpi-finance-cashflow", name: "Accumulated Cash Flow Position", department: "Finance", unit: "currency",
+      currentValue: 0, previousValue: 0, target: 0, greenThreshold: 0, amberThreshold: 0, history: [],
+      measurementFrequency: "monthly", owner: "CFO", insight: "No figures have been entered yet.",
+    }];
+  }
 
   const latest = totals[totals.length - 1];
   const prev = totals.length > 1 ? totals[totals.length - 2] : latest;

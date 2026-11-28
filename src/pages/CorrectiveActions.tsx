@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { DEMO_RISKS } from "../data/demoData";
+import { useLiveRisks } from "../data/useLiveKpis";
 import { saveActionStatus } from "../data/storage";
 import { useCorrectiveActions } from "../data/useCorrectiveActions";
 import { useAuth } from "../auth/AuthContext";
@@ -24,7 +24,7 @@ const statusStyles: Record<ActionStatus, string> = {
 export function CorrectiveActions() {
   const { user } = useAuth();
   const actions = useCorrectiveActions();
-  const riskMap = new Map(DEMO_RISKS.map((r) => [r.id, r]));
+  const riskMap = new Map(useLiveRisks().map((r) => [r.id, r]));
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -96,6 +96,13 @@ export function CorrectiveActions() {
                 </tr>
               );
             })}
+            {actions.length === 0 && (
+              <tr>
+                <td colSpan={6} className="px-4 py-6 text-center text-sm text-ink-soft/40">
+                  No corrective actions have been raised yet.
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>

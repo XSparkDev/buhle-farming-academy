@@ -72,7 +72,7 @@ export type Database = {
         "kpi_id" | "target" | "green_threshold" | "amber_threshold"
       >;
       profiles: Table<
-        { id: string; name: string; email: string; role: string | null; department: string | null; created_at: string },
+        { id: string; name: string; email: string; role: string | null; departments: string[]; department: string | null; must_change_password: boolean; created_at: string },
         "id"
       >;
     };

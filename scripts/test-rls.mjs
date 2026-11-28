@@ -106,6 +106,28 @@ check("finance reads 0 history rows", !r.error && r.data.length === 0, `${r.data
 r = await exec.from("corrective_action_history").insert({ action_id: "act-1", to_status: "Completed" }).select();
 check("nobody can forge history", blocked(r), r.error?.message);
 
+// --- multiple departments: give the finance user HR too, check, then restore ---
+const pieterId = (await fin.auth.getUser()).data.user.id;
+r = await fin.from("profiles").update({ departments: ["finance", "hr"] }).eq("id", pieterId).select();
+check("a user cannot add departments to themselves", blocked(r), r.error?.message);
+r = await fin.from("profiles").update({ must_change_password: false }).eq("id", pieterId).select();
+check("a user cannot clear their own temporary-password flag", blocked(r), r.error?.message);
+r = await admin.from("profiles").update({ departments: ["finance", "admin"] }).eq("id", pieterId).select();
+check("'admin' cannot be given as a department", !!r.error, r.error?.message ?? "accepted");
+r = await admin.from("profiles").update({ departments: ["finance", "hr"] }).eq("id", pieterId).select();
+check("admin CAN allocate finance + hr", !r.error && r.data.length === 1, r.error?.message);
+r = await fin.from("hr_employees").select("id");
+check("finance+hr user now reads hr_employees", !r.error && r.data.length > 0, r.error?.message ?? `${r.data.length} rows`);
+r = await fin.from("finance_entries").select("id");
+check("finance+hr user still reads finance_entries", !r.error && r.data.length > 0, r.error?.message ?? `${r.data.length} rows`);
+const restoreHr = await fin.from("corrective_actions").select("id,status").eq("department_role", "hr").limit(1).single();
+r = await fin.from("corrective_actions").update({ status: restoreHr.data.status }).eq("id", restoreHr.data.id).select();
+check("finance+hr user CAN update an HR action", !r.error && r.data.length === 1, r.error?.message);
+r = await admin.from("profiles").update({ departments: ["finance"] }).eq("id", pieterId).select();
+check("departments restored to finance only", !r.error && r.data[0].departments.join() === "finance", r.error?.message);
+r = await fin.from("hr_employees").select("id");
+check("after removal, reads 0 hr_employees again", !r.error && r.data.length === 0, `${r.data?.length} rows`);
+
 // --- not signed in ---
 for (const t of ["hr_employees", "finance_entries", "profiles", "kpi_snapshots", "kpi_thresholds", "corrective_actions", "corrective_action_history"]) {
   r = await anon.from(t).select("*");

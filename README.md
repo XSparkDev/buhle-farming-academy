@@ -17,6 +17,14 @@ Nine demo users (`*@buhle.demo`) are real Supabase Auth accounts; their role is 
 and only an admin can change it (Administration → Users & Roles). New sign-ups get no role and cannot use the app
 until an admin assigns one. Passwords are kept out of git in `demo-passwords.local`.
 
+### Adding users and departments
+
+Administrators add people from **Administration → Users & Roles → + Add user**: name, email, an access level (Department staff, Department manager, Executive, Board member or Administrator) and, for staff and managers, as many departments as they work in. The account is created by the `admin-create-user` Edge Function (`supabase/functions/admin-create-user`), which checks the caller is an admin and keeps the service-role key on the server. A temporary password is shown once on screen to pass on privately; if it is lost, **Reset password** on the user's row (same function, `reset-password` action) shows a new one and the old one stops working. Admins cannot reset their own password this way. **Remove** (`delete-user` action) deletes a user's login and profile; anything they changed stays, with their name cleared. Admins cannot remove themselves.
+
+Anyone given a temporary password (new user or reset) is shown a **Choose your password** screen after signing in and cannot use the app until they set their own (at least 10 characters). The flag is `profiles.must_change_password`; the function sets it, and only the database clears it, when the password actually changes (migration 0008), so the screen cannot be skipped.
+
+A person's access is their main role plus every department in `profiles.departments`; the database rules check both (`private.current_app_roles()`, migration 0007). Departments of existing users can be changed in the same table by clicking the department chips.
+
 ### Live updates
 
 Signed-in users receive other users' changes through Supabase Realtime. KPIs, thresholds and corrective

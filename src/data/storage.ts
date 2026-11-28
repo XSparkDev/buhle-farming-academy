@@ -160,18 +160,18 @@ const LIVE_LOADERS: Record<LiveTable, () => Promise<void>> = {
   },
 };
 
-function readableFormTables(role: Role): FormTable[] {
+function readableFormTables(roles: Role[]): FormTable[] {
   const t: FormTable[] = [];
-  if (canReadHrData(role)) t.push("hr_employees", "hr_attendance", "hr_records", "hr_config");
-  if (canReadFinanceData(role)) t.push("finance_entries");
+  if (canReadHrData(roles)) t.push("hr_employees", "hr_attendance", "hr_records", "hr_config");
+  if (canReadFinanceData(roles)) t.push("finance_entries");
   return t;
 }
 
 /** Loads everything the role may read into the cache, then listens for changes made
  * by other users. Throws on network/db error. */
-export async function hydrate(role: Role): Promise<void> {
+export async function hydrate(roles: Role[]): Promise<void> {
   clearCache();
-  const formTables = readableFormTables(role);
+  const formTables = readableFormTables(roles);
   await Promise.all([
     ...formTables.map((t) => fetchFormTable(t).then((entries) => entries.forEach(([k, v]) => cache.set(k, v)))),
     ...Object.values(LIVE_LOADERS).map((load) => load()),

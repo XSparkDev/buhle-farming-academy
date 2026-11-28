@@ -79,7 +79,7 @@ export function CorrectiveActions() {
                     {(() => {
                       const next = NEXT[a.status];
                       if (!next) return null;
-                      if (!user || !canUpdateAction(user.role, a.departmentRole)) {
+                      if (!user || !canUpdateAction(user.roles, a.departmentRole)) {
                         return <span className="text-xs text-ink-soft/40">View only</span>;
                       }
                       return (

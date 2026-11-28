@@ -6,7 +6,7 @@ import buhleWordmark from "../../assets/buhle-wordmark.png";
 export function TopNav() {
   const { user, logout } = useAuth();
   if (!user) return null;
-  const items = NAV_ITEMS.filter((n) => n.roles.includes(user.role));
+  const items = NAV_ITEMS.filter((n) => n.roles.some((r) => user.roles.includes(r)));
 
   return (
     <div className="flex items-center gap-3 px-4 pt-4 sm:px-6">

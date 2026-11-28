@@ -5,9 +5,9 @@ import type { Role } from "../../types";
 /** Renders children normally for roles that may edit; for everyone else the whole
  * section is shown read-only (a disabled fieldset disables every input and button
  * inside it) with a short notice. The database enforces the same rule via RLS. */
-export function ReadOnlyGate({ canWrite, children }: { canWrite: (role: Role) => boolean; children: ReactNode }) {
+export function ReadOnlyGate({ canWrite, children }: { canWrite: (roles: Role[]) => boolean; children: ReactNode }) {
   const { user } = useAuth();
-  if (user && canWrite(user.role)) return <>{children}</>;
+  if (user && canWrite(user.roles)) return <>{children}</>;
   return (
     <div>
       <p role="note" className="mb-2 rounded-2xl border border-ink/10 bg-ink/[0.03] px-3 py-2 text-xs text-ink-soft/70">

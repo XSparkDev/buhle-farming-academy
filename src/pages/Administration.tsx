@@ -1,33 +1,12 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { getKpiThresholds, saveKpiThreshold, type KpiThreshold } from "../data/storage";
 import { useLiveKpis } from "../data/useLiveKpis";
-import { supabase } from "../lib/supabase";
-import type { Database } from "../lib/database.types";
 import type { Kpi } from "../types";
-import { useAuth } from "../auth/AuthContext";
+import { UserManagement } from "../components/admin/UserManagement";
 
-type Profile = Database["public"]["Tables"]["profiles"]["Row"];
-const ROLES = ["board", "executive", "department_manager", "finance", "operations", "farm", "hr", "marketing", "alumni", "admin"];
 
 export function Administration() {
   const kpis = useLiveKpis();
-  const { user } = useAuth();
-  const [profiles, setProfiles] = useState<Profile[]>([]);
-  const [profileError, setProfileError] = useState<string | null>(null);
-
-  useEffect(() => {
-    supabase.from("profiles").select("*").order("name").then(({ data, error }) => {
-      if (error) setProfileError(error.message);
-      else setProfiles(data ?? []);
-    });
-  }, []);
-
-  async function changeRole(id: string, role: string) {
-    setProfileError(null);
-    const { data, error } = await supabase.from("profiles").update({ role }).eq("id", id).select().single();
-    if (error) setProfileError(error.message);
-    else setProfiles((prev) => prev.map((p) => (p.id === id ? data : p)));
-  }
 
   return (
     <div className="flex flex-col gap-8">
@@ -67,46 +46,7 @@ export function Administration() {
         </div>
       </section>
 
-      <section>
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-ink-soft/50">Users &amp; Roles</h2>
-        {profileError && <p role="alert" className="mb-2 text-xs text-rose-700">{profileError}</p>}
-        <div className="card-surface overflow-hidden rounded-3xl border border-ink/10 shadow-sm">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-ink/10 bg-ink/[0.03] text-xs uppercase text-ink-soft/40">
-              <tr>
-                <th className="px-4 py-2.5 font-medium">Name</th>
-                <th className="px-4 py-2.5 font-medium">Email</th>
-                <th className="px-4 py-2.5 font-medium">Role</th>
-                <th className="px-4 py-2.5 font-medium">Department</th>
-              </tr>
-            </thead>
-            <tbody>
-              {profiles.map((u) => (
-                <tr key={u.id} className="border-b border-ink/5 last:border-0">
-                  <td className="px-4 py-2 text-ink">{u.name}</td>
-                  <td className="px-4 py-2 text-ink-soft/50">{u.email}</td>
-                  <td className="px-4 py-2">
-                    <select
-                      aria-label={`Role for ${u.email}`}
-                      className="rounded-full border border-ink/10 bg-white px-3 py-1 capitalize text-ink-soft/80 disabled:opacity-50"
-                      value={u.role ?? ""}
-                      disabled={u.id === user?.id}
-                      title={u.id === user?.id ? "You cannot change your own role" : undefined}
-                      onChange={(e) => changeRole(u.id, e.target.value)}
-                    >
-                      {!u.role && <option value="">No role</option>}
-                      {ROLES.map((r) => (
-                        <option key={r} value={r}>{r.replace("_", " ")}</option>
-                      ))}
-                    </select>
-                  </td>
-                  <td className="px-4 py-2 text-ink-soft/70">{u.department ?? "—"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+      <UserManagement />
 
       <section className="card-surface rounded-3xl border border-ink/10 p-6 shadow-sm">
         <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-ink-soft/50">Escalation Rules</h2>

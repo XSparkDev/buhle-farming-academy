@@ -15,9 +15,9 @@ import type { Kpi, Risk, Role } from "../types";
  * live from those records; the other departments' KPIs come from the snapshots that
  * department publishes (kpi_snapshots) — so e.g. the Board sees HR/Finance KPIs
  * without ever being able to read individual staff or finance records. */
-export function computeLiveKpis(role: Role, applyOverrides = true): Kpi[] {
-  const hrLive = canReadHrData(role);
-  const finLive = canReadFinanceData(role);
+export function computeLiveKpis(roles: Role[], applyOverrides = true): Kpi[] {
+  const hrLive = canReadHrData(roles);
+  const finLive = canReadFinanceData(roles);
 
   let base: Kpi[] = DEMO_KPIS;
   if (hrLive) base = buildLiveHrKpis(base);
@@ -44,16 +44,18 @@ export function computeLiveKpis(role: Role, applyOverrides = true): Kpi[] {
  * whenever HR/Finance data is saved anywhere in the app. */
 export function useLiveKpis(): Kpi[] {
   const { user } = useAuth();
-  const role = user?.role;
-  const [kpis, setKpis] = useState<Kpi[]>(() => (role ? computeLiveKpis(role) : DEMO_KPIS));
+  const roles = user?.roles;
+  const rolesKey = roles?.join(",");
+  const [kpis, setKpis] = useState<Kpi[]>(() => (roles ? computeLiveKpis(roles) : DEMO_KPIS));
 
   useEffect(() => {
-    if (!role) return;
-    const handler = () => setKpis(computeLiveKpis(role));
+    if (!roles) return;
+    const handler = () => setKpis(computeLiveKpis(roles));
     handler();
     window.addEventListener("buhle-data-changed", handler);
     return () => window.removeEventListener("buhle-data-changed", handler);
-  }, [role]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- rolesKey tracks the roles' contents
+  }, [rolesKey]);
 
   return kpis;
 }
@@ -63,16 +65,17 @@ export function useLiveKpis(): Kpi[] {
  * see current figures. Mount once (AppShell). Debounced; skips unchanged values. */
 export function useKpiPublisher(): void {
   const { user } = useAuth();
-  const role = user?.role;
+  const roles = user?.roles;
+  const rolesKey = roles?.join(",");
   const lastPublished = useRef(new Map<string, string>());
 
   useEffect(() => {
-    if (!role || !(canPublishKpiDepartment(role, "Human Resources") || canPublishKpiDepartment(role, "Finance"))) return;
+    if (!roles || !(canPublishKpiDepartment(roles, "Human Resources") || canPublishKpiDepartment(roles, "Finance"))) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
 
     const publish = async () => {
-      const rows = computeLiveKpis(role, false)
-        .filter((k) => canPublishKpiDepartment(role, k.department))
+      const rows = computeLiveKpis(roles, false)
+        .filter((k) => canPublishKpiDepartment(roles, k.department))
         .map((k) => ({ kpi_id: k.id, kpi: k as unknown as Json, json: JSON.stringify(k) }))
         .filter((r) => lastPublished.current.get(r.kpi_id) !== r.json);
       if (!rows.length) return;
@@ -96,7 +99,8 @@ export function useKpiPublisher(): void {
       clearTimeout(timer);
       window.removeEventListener("buhle-data-changed", schedule);
     };
-  }, [role]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- rolesKey tracks the roles' contents
+  }, [rolesKey]);
 }
 
 // Only risks linked to a KPI that is genuinely calculated from stored,

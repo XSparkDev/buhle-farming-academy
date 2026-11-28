@@ -11,12 +11,14 @@ import { clearCache, hydrate } from "../data/storage";
 interface AuthContextValue {
   user: AppUser | null;
   /** Demo personas — used only to prefill the login form's email; they still need their password. */
-  users: AppUser[];
+  users: Omit<AppUser, "departments" | "roles" | "mustChangePassword">[];
   /** True while restoring a saved session / loading the user's data. */
   loading: boolean;
   /** Resolves to an error message, or null on success. */
   login: (email: string, password: string) => Promise<string | null>;
   logout: () => Promise<void>;
+  /** Sets a new password for the signed-in user. Resolves to an error message, or null on success. */
+  changePassword: (password: string) => Promise<string | null>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -28,8 +30,10 @@ async function establish(userId: string): Promise<{ user: AppUser } | { error: s
   if (!profile.role) {
     return { error: "Your account has no role assigned yet. Contact your System Administrator." };
   }
+  const departments = (profile.departments ?? []) as Role[];
+  const roles = [...new Set([profile.role as Role, ...departments])];
   try {
-    await hydrate(profile.role as Role);
+    await hydrate(roles);
   } catch (e) {
     return { error: e instanceof Error ? e.message : "Could not load data." };
   }
@@ -39,6 +43,9 @@ async function establish(userId: string): Promise<{ user: AppUser } | { error: s
       name: profile.name || profile.email,
       email: profile.email,
       role: profile.role as Role,
+      departments,
+      roles,
+      mustChangePassword: !!profile.must_change_password,
       department: (profile.department ?? undefined) as Department | undefined,
     },
   };
@@ -97,9 +104,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }, []);
 
+  const changePassword = useCallback(async (password: string) => {
+    const { data, error } = await supabase.auth.updateUser({ password });
+    if (error || !data.user) return error?.message ?? "Could not change your password.";
+    // The database clears the temporary-password flag when the password changes; read it back to be sure.
+    const { data: profile, error: readErr } = await supabase
+      .from("profiles")
+      .select("must_change_password")
+      .eq("id", data.user.id)
+      .maybeSingle();
+    if (readErr) return `Your password was changed, but your account could not be refreshed: ${readErr.message}`;
+    if (profile?.must_change_password) return "Your password was changed, but your account still needs attention. Contact your System Administrator.";
+    setUser((u) => (u ? { ...u, mustChangePassword: false } : u));
+    return null;
+  }, []);
+
   const value = useMemo<AuthContextValue>(
-    () => ({ user, users: DEMO_USERS, loading, login, logout }),
-    [user, loading, login, logout],
+    () => ({ user, users: DEMO_USERS, loading, login, logout, changePassword }),
+    [user, loading, login, logout, changePassword],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

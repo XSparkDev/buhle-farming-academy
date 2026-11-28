@@ -17,7 +17,14 @@ export interface AppUser {
   id: string;
   name: string;
   email: string;
+  /** Main access level (profiles.role). */
   role: Role;
+  /** Department roles the user is allocated to (profiles.departments). */
+  departments: Role[];
+  /** Everything the user may do: role plus departments. Use this for permission checks. */
+  roles: Role[];
+  /** Signed in with a temporary password; must choose their own before using the app. */
+  mustChangePassword: boolean;
   department?: Department;
 }
 

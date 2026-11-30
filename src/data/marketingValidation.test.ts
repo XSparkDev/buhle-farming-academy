@@ -1,0 +1,309 @@
+import { describe, expect, it } from "vitest";
+import { validateMarketingReport } from "./marketingValidation";
+import { DEFAULT_MARKETING_CONFIG, createBlankMarketingReport } from "./marketingSeed";
+import type { MarketingReport } from "../types/marketing";
+import type { ReportingFrequency } from "../types";
+
+/**
+ * Validation is the gate. A Marketing submission either carries what the rules
+ * require, or it is refused with a list naming the section and the field.
+ *
+ * These tests pin the rules that would otherwise let a bad marketing month look
+ * like a good one - above all the rules that stop a conversion rate being
+ * improved by recording less rather than by converting more.
+ */
+
+const CONFIG = DEFAULT_MARKETING_CONFIG;
+const TODAY = new Date("2026-09-30");
+
+function report(): MarketingReport {
+  return createBlankMarketingReport({
+    cycleId: "cyc-marketing-val",
+    reportingPeriod: "September 2026",
+    frequency: "Monthly" as ReportingFrequency,
+    startDate: "2026-09-01",
+    dueDate: "2026-09-30",
+  });
+}
+
+function validate(r: MarketingReport) {
+  return validateMarketingReport(r, { config: CONFIG, today: TODAY });
+}
+
+/** The smallest report that passes, used as the base for the single-defect
+ *  tests below. */
+function validReport(): MarketingReport {
+  const base = report();
+  return {
+    ...base,
+    enquiries: {
+      records: [
+        {
+          id: "e1",
+          firstName: "Test",
+          surname: "E1",
+          cell: "0821110001",
+          channel: "Website form",
+          dateReceived: "2026-09-02",
+          programmeInterest: "Learnership",
+          province: "Mpumalanga",
+          contactVerified: true,
+          status: "Closed",
+          outcome: "Enrolled",
+          outcomeDate: "2026-09-10",
+          handledBy: "Zamo",
+          notes: "Winter Drive",
+        },
+        {
+          id: "e2",
+          firstName: "Test",
+          surname: "E2",
+          cell: "0821110002",
+          channel: "Phone",
+          dateReceived: "2026-09-03",
+          programmeInterest: "Student (Training)",
+          province: "Gauteng",
+          contactVerified: true,
+          status: "Closed",
+          outcome: "Not enrolled - chose elsewhere",
+          outcomeDate: "2026-09-11",
+          handledBy: "Zamo",
+          notes: "",
+        },
+      ],
+      commentary: "",
+      notApplicable: false,
+    },
+    campaigns: {
+      records: [
+        {
+          id: "c1",
+          name: "Winter Drive",
+          channel: "Digital",
+          status: "Completed",
+          startDate: "2026-09-01",
+          endDate: "2026-09-15",
+          budget: 10000,
+          spend: 8000,
+          reach: 5000,
+          notes: "",
+        },
+      ],
+      commentary: "",
+      notApplicable: false,
+    },
+    partnerships: {
+      records: [
+        {
+          id: "p1",
+          partner: "Acme Foods",
+          type: "Referral",
+          status: "Active",
+          startDate: "2026-01-01",
+          endDate: "2027-01-01",
+          contribution: "Cash",
+          value: 50000,
+          contactPerson: "Jane",
+          notes: "",
+        },
+      ],
+      commentary: "",
+      notApplicable: false,
+    },
+    website: {
+      records: [
+        {
+          id: "w1",
+          period: "2026-09",
+          startDate: "2026-09-01",
+          endDate: "2026-09-30",
+          sessions: 1000,
+          uniqueVisitors: 800,
+          enquiriesFromSite: 1,
+          conversions: 2,
+          topLandingPage: "/programmes",
+          notes: "",
+        },
+      ],
+      commentary: "",
+      notApplicable: false,
+    },
+  };
+}
+
+describe("a valid submission", () => {
+  it("passes with no issues", () => {
+    expect(validate(validReport()).valid).toBe(true);
+  });
+});
+
+/** A note is shown, and nothing about it stops the record or the submission. */
+function expectNote(report: ReturnType<typeof validReport>, section: string, message: RegExp) {
+  const result = validate(report);
+  expect(result.notes.some((n) => n.section === section && message.test(n.message))).toBe(true);
+  expect(result.issues.some((i) => message.test(i.message))).toBe(false);
+}
+
+describe("enquiries", () => {
+  it("refuses a course of interest outside the approved course list", () => {
+    const r = validReport();
+    r.enquiries.records[0].courseOfInterest = "Unknown course";
+    expect(validate(r).issues.some((i) => /Course of interest/i.test(i.field))).toBe(true);
+  });
+
+  it("notes a conversion on an unverified contact", () => {
+    const r = validReport();
+    r.enquiries.records[0].contactVerified = false;
+    expectNote(r, "enquiries", /not ticked as verified/);
+  });
+
+  it("refuses an outcome with no date, because the period it belongs to is unknowable", () => {
+    const r = validReport();
+    r.enquiries.records[0].outcomeDate = "";
+    expect(validate(r).issues.some((i) => /Outcome date/i.test(i.field))).toBe(true);
+  });
+
+  it("notes a closed enquiry with no outcome", () => {
+    const r = validReport();
+    r.enquiries.records[0].outcome = "";
+    r.enquiries.records[0].outcomeDate = "";
+    expectNote(r, "enquiries", /Closed without an outcome/);
+  });
+
+  it("refuses an outcome recorded before the enquiry arrived", () => {
+    const r = validReport();
+    r.enquiries.records[0].outcomeDate = "2026-09-01";
+    r.enquiries.records[0].dateReceived = "2026-09-05";
+    expect(validate(r).issues.some((i) => /before the enquiry arrived/i.test(i.message))).toBe(true);
+  });
+
+  it("refuses an outcome outside the approved list, because the rate is derived from it", () => {
+    const r = validReport();
+    r.enquiries.records[0].outcome = "Signed up" as never;
+    expect(validate(r).issues.some((i) => /not an approved/i.test(i.message))).toBe(true);
+  });
+
+  it("notes an enquiry dated in the future", () => {
+    const r = validReport();
+    r.enquiries.records[0].dateReceived = "2026-12-01";
+    expectNote(r, "enquiries", /date received is in the future/);
+  });
+});
+
+describe("campaigns", () => {
+  it("notes a completed campaign with no end date", () => {
+    const r = validReport();
+    r.campaigns.records[0].endDate = "";
+    expectNote(r, "campaigns", /no end date/);
+  });
+
+  it("notes spend over budget", () => {
+    const r = validReport();
+    r.campaigns.records[0].spend = 12000;
+    expectNote(r, "campaigns", /over budget by/);
+  });
+
+  it("refuses negative engagement figures", () => {
+    const r = validReport();
+    r.campaigns.records[0].likes = -1;
+    expect(validate(r).issues.some((i) => i.section === "campaigns" && /Likes/i.test(i.field))).toBe(true);
+  });
+
+  it("notes two campaigns with the same name", () => {
+    const r = validReport();
+    r.campaigns.records.push({ ...r.campaigns.records[0], id: "c2" });
+    expectNote(r, "campaigns", /have this name/);
+  });
+
+  it("refuses a campaign whose end date precedes its start", () => {
+    const r = validReport();
+    r.campaigns.records[0].endDate = "2026-08-01";
+    expect(validate(r).issues.some((i) => /before the start date/i.test(i.message))).toBe(true);
+  });
+});
+
+describe("partnerships", () => {
+  it("notes a partnership still Active after it ended", () => {
+    const r = validReport();
+    r.partnerships.records[0].endDate = "2026-06-30";
+    expectNote(r, "partnerships", /Still marked Active/);
+  });
+
+  it("notes a cash contribution with no value", () => {
+    const r = validReport();
+    r.partnerships.records[0].value = null;
+    expectNote(r, "partnerships", /no value entered/);
+  });
+
+  it("notes an active partnership with no contact", () => {
+    const r = validReport();
+    r.partnerships.records[0].contactPerson = "";
+    expectNote(r, "partnerships", /no contact person/);
+  });
+
+  it("notes the same partner listed twice", () => {
+    const r = validReport();
+    r.partnerships.records.push({ ...r.partnerships.records[0], id: "p2" });
+    expectNote(r, "partnerships", /listed twice/);
+  });
+});
+
+describe("website activity", () => {
+  it("notes more unique visitors than sessions", () => {
+    const r = validReport();
+    r.website.records[0].uniqueVisitors = 2000;
+    expectNote(r, "website", /at least one session/);
+  });
+
+  it("refuses sessions with no unit of measure left blank", () => {
+    const r = validReport();
+    r.website.records[0].sessions = null;
+    expect(validate(r).issues.some((i) => /Sessions/i.test(i.field))).toBe(true);
+  });
+
+  it("notes two rows for the same period", () => {
+    const r = validReport();
+    r.website.records.push({ ...r.website.records[0], id: "w2" });
+    expectNote(r, "website", /listed twice/);
+  });
+});
+
+describe("cross-section", () => {
+  it("notes an enquiry from another month", () => {
+    const r = validReport();
+    r.enquiries.records[0].dateReceived = "2026-08-15";
+    expectNote(r, "enquiries", /outside September 2026\. Saved, but not counted/);
+  });
+
+  it("notes website enquiries missing from the register", () => {
+    const r = validReport();
+    r.website.records[0].enquiriesFromSite = 40;
+    expectNote(r, "enquiries", /marked Website form/);
+  });
+
+  it("notes a campaign no enquiry mentions", () => {
+    const r = validReport();
+    r.campaigns.records[0].name = "Untouched Campaign";
+    expectNote(r, "campaigns", /No enquiry mentions this campaign/);
+  });
+});
+
+describe("the reporting month", () => {
+  it("runs to the end of the month, not to the due date", () => {
+    const r = validReport();
+    r.enquiries.records[0].dateReceived = "2026-09-25";
+    r.enquiries.records[0].outcomeDate = "2026-09-26";
+    expect(validate(r).notes.some((n) => /outside September/.test(n.message))).toBe(false);
+  });
+});
+
+describe("Not Applicable", () => {
+  it("marks a section not applicable rather than blocking submission", () => {
+    const r = validReport();
+    r.partnerships.notApplicable = true;
+    r.partnerships.records = [];
+    const result = validate(r);
+    expect(result.bySection.partnerships.state).toBe("not_applicable");
+    expect(result.valid).toBe(true);
+  });
+});

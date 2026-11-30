@@ -23,6 +23,11 @@ dist-ssr
 *.sln
 *.sw?
 
+# Local-only material that must never be committed
+buhle_bd_marketing_meeting_transcript.md
+CHANGE_PRESENTATION.md
+.claude/
+
 # Real departmental source submissions — contain confidential financial
 # figures and employee PII (SA ID numbers, grievance records). Never commit.
 Finance_Submission/

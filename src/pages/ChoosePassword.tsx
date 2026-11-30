@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useAuth } from "../auth/AuthContext";
+import { PasswordInput } from "../components/common/PasswordInput";
 import buhleWordmark from "../assets/buhle-wordmark.png";
 
 const MIN_LENGTH = 10;
@@ -21,7 +22,7 @@ export function ChoosePassword() {
     if (password.length < MIN_LENGTH) return setError(`Use at least ${MIN_LENGTH} characters.`);
     if (password !== confirm) return setError("The two passwords do not match.");
     setSaving(true);
-    const err = await changePassword(password);
+    const err = (await changePassword?.(password)) ?? null;
     // On success the app shows the dashboard; only reset state on failure.
     if (err) {
       setError(/different from the old/i.test(err) ? "Choose a password different from your temporary one." : err);
@@ -43,10 +44,10 @@ export function ChoosePassword() {
 
         <form onSubmit={submit} className="flex flex-col gap-3">
           <input type="email" value={user?.email ?? ""} autoComplete="username" readOnly hidden />
-          <label className="flex flex-col gap-1 text-left">
-            <span className="text-xs font-medium text-ink-soft/60">New password</span>
-            <input
-              type="password"
+          <div className="flex flex-col gap-1 text-left">
+            <label htmlFor="new-password" className="text-xs font-medium text-ink-soft/60">New password</label>
+            <PasswordInput
+              id="new-password"
               required
               autoComplete="new-password"
               value={password}
@@ -54,18 +55,18 @@ export function ChoosePassword() {
               className={inputClass}
             />
             <span className="text-[11px] text-ink-soft/50">At least {MIN_LENGTH} characters.</span>
-          </label>
-          <label className="flex flex-col gap-1 text-left">
-            <span className="text-xs font-medium text-ink-soft/60">Type it again</span>
-            <input
-              type="password"
+          </div>
+          <div className="flex flex-col gap-1 text-left">
+            <label htmlFor="confirm-password" className="text-xs font-medium text-ink-soft/60">Type it again</label>
+            <PasswordInput
+              id="confirm-password"
               required
               autoComplete="new-password"
               value={confirm}
               onChange={(e) => setConfirm(e.target.value)}
               className={inputClass}
             />
-          </label>
+          </div>
           <button
             type="submit"
             disabled={saving}

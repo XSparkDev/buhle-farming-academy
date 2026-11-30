@@ -9,10 +9,11 @@ type Profile = Database["public"]["Tables"]["profiles"]["Row"];
 const DEPARTMENTS = [
   { id: "finance", name: "Finance" },
   { id: "operations", name: "Operations" },
-  { id: "farm", name: "Commercial Farming" },
+  { id: "farm", name: "Farmer Support" },
   { id: "hr", name: "Human Resources" },
   { id: "marketing", name: "Marketing" },
-  { id: "alumni", name: "Alumni" },
+  { id: "alumni", name: "Training & Alumni" },
+  { id: "business_development", name: "Business Development" },
 ] as const;
 const DEPT_IDS: string[] = DEPARTMENTS.map((d) => d.id);
 const deptName = (id: string) => DEPARTMENTS.find((d) => d.id === id)?.name ?? id;
@@ -58,6 +59,12 @@ async function functionError(error: Error): Promise<string> {
   }
   return error.message;
 }
+
+/** Until migration 0011 has run, the database refuses Business Development. */
+const friendly = (message: string) =>
+  /check constraint|unknown department/i.test(message)
+    ? "The database does not accept Business Development yet. Run supabase/migrations/0011_business_development.sql and redeploy the admin-create-user function."
+    : message;
 
 function TempPasswordNotice({ credential, onDone }: { credential: Credential; onDone: () => void }) {
   const [copied, setCopied] = useState(false);
@@ -113,8 +120,7 @@ export function UserManagement() {
     });
 
   return (
-    <section className="flex flex-col gap-4">
-      <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-soft/50">Users &amp; Roles</h2>
+    <div className="flex flex-col gap-4">
       {removed && (
         <p role="status" className="rounded-3xl border border-ink/10 bg-white px-4 py-3 text-sm text-ink">
           Removed {removed}. They can no longer sign in.{" "}
@@ -131,7 +137,7 @@ export function UserManagement() {
       />
       {error && <p role="alert" className="text-xs text-rose-700">{error}</p>}
       <div className="card-surface overflow-x-auto rounded-3xl border border-ink/10 shadow-sm">
-        <table className="w-full text-left text-sm">
+        <table className="w-full min-w-[56rem] text-left text-sm">
           <thead className="border-b border-ink/10 bg-ink/[0.03] text-xs uppercase text-ink-soft/40">
             <tr>
               <th className="px-4 py-2.5 font-medium">Name</th>
@@ -163,7 +169,7 @@ export function UserManagement() {
           </tbody>
         </table>
       </div>
-    </section>
+    </div>
   );
 }
 
@@ -239,7 +245,7 @@ function UserRow({
     setError(null);
     const { data, error } = await supabase.from("profiles").update(values).eq("id", profile.id).select().single();
     setSaving(false);
-    if (error) return setError(error.message);
+    if (error) return setError(friendly(error.message));
     setPendingLevel(null);
     onSaved(data);
   }
@@ -253,7 +259,7 @@ function UserRow({
     );
     setBusy(false);
     setConfirm(null);
-    if (error) return setError(await functionError(error));
+    if (error) return setError(friendly(await functionError(error)));
     if (action === "delete-user") return data?.deleted ? onRemoved() : setError("Could not remove the user.");
     if (!data?.tempPassword) return setError("Could not reset the password.");
     onReset(data.tempPassword);
@@ -362,13 +368,21 @@ function UserRow({
 }
 
 function AddUserForm({ onCreated, onOpen }: { onCreated: (p: Profile, password: string) => void; onOpen: () => void }) {
-  const [open, setOpen] = useState(false);
+  // Which button opened the form; null while it is closed.
+  const [open, setOpen] = useState<"user" | "admin" | null>(null);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [level, setLevel] = useState<Level>("staff");
   const [departments, setDepartments] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  function start(kind: "user" | "admin") {
+    setLevel(kind === "admin" ? "admin" : "staff");
+    setError(null);
+    setOpen(kind);
+    onOpen();
+  }
 
   function reset() {
     setName("");
@@ -392,31 +406,37 @@ function AddUserForm({ onCreated, onOpen }: { onCreated: (p: Profile, password: 
       { body: { name: name.trim(), email: email.trim(), role: values.role, departments: values.departments } },
     );
     setSaving(false);
-    if (error) return setError(await functionError(error));
+    if (error) return setError(friendly(await functionError(error)));
     if (!data?.profile) return setError(data?.error ?? "Could not create the user.");
     onCreated(data.profile, data.tempPassword);
     reset();
-    setOpen(false);
+    setOpen(null);
   }
 
   return (
     <div className="flex flex-col gap-3">
       {!open ? (
-        <div>
+        <div className="flex flex-wrap gap-2">
           <button
             type="button"
             className="rounded-full bg-ink px-4 py-2 text-sm font-medium text-white"
-            onClick={() => {
-              setOpen(true);
-              onOpen();
-            }}
+            onClick={() => start("user")}
           >
             + Add user
+          </button>
+          <button
+            type="button"
+            className="rounded-full border border-ink/20 bg-white px-4 py-2 text-sm font-medium text-ink hover:bg-ink/5"
+            onClick={() => start("admin")}
+          >
+            + Add administrator
           </button>
         </div>
       ) : (
         <form onSubmit={submit} className="card-surface flex flex-col gap-4 rounded-3xl border border-ink/10 p-5 shadow-sm">
-          <h3 className="text-sm font-semibold text-ink">Add a user</h3>
+          <h3 className="text-sm font-semibold text-ink">
+            {level === "admin" ? "Add an administrator" : "Add a user"}
+          </h3>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="flex flex-col gap-1 text-xs text-ink-soft/70">
               Full name
@@ -464,17 +484,23 @@ function AddUserForm({ onCreated, onOpen }: { onCreated: (p: Profile, password: 
               />
             </div>
           )}
+          {level === "admin" && (
+            <p className="rounded-2xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              Administrators can add, change and remove users, including other administrators. Only give this to
+              people you trust.
+            </p>
+          )}
           {error && <p role="alert" className="text-xs text-rose-700">{error}</p>}
           <div className="flex gap-2">
             <button type="submit" disabled={saving} className="rounded-full bg-ink px-4 py-2 text-sm font-medium text-white disabled:opacity-40">
-              {saving ? "Creating…" : "Create user"}
+              {saving ? "Creating…" : level === "admin" ? "Create administrator" : "Create user"}
             </button>
             <button
               type="button"
               className="px-2 text-sm text-ink-soft/60 underline"
               onClick={() => {
                 reset();
-                setOpen(false);
+                setOpen(null);
               }}
             >
               Cancel

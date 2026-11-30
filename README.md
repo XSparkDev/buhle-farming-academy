@@ -9,6 +9,8 @@ Data, sign-in and access rules live in Supabase (project `vyfxolqtmqvgkpxyxzuj`)
 2. Any hosted build (Render, GitHub Pages, …) needs the same two variables set **at build time** in the
    host's environment settings — Vite bakes them into the bundle. Without them the app will not start (the console names the missing variable).
 3. Database schema, RLS policies and demo seed data are in `supabase/migrations/` (in order).
+   `0011_business_development.sql` was applied to the live project on 30 November 2026, with the `admin-create-user`
+   Edge Function redeployed. It was run as SQL, so it is not listed in Supabase's migration history.
    `node scripts/dump-seed.mjs` regenerates the seed file from the live database.
 
 ### Accounts
@@ -18,12 +20,17 @@ The database was cleared for go-live: the only account is the administrator `adm
 `public.profiles.role` and only an admin can change it. New sign-ups get no role and cannot use the app until an
 admin assigns one.
 
-### No sample data
+### What uses the database
 
-KPIs only appear once figures exist: Finance and HR from their data-entry forms, other departments from published
-KPI snapshots. Until then pages say "No figures have been entered yet". Early-warning risks are raised only from
-KPIs that are amber or red (`risksFromKpis` in `src/data/useLiveKpis.ts`). The sample values in
-`src/data/demoData.ts` are used only as KPI definitions (names, owners, targets and limits).
+The app is the `bussinessdev` application with Supabase connected for **sign-in and user accounts only**
+(`profiles`, Supabase Auth and the `admin-create-user` Edge Function). Everything else (department submissions and
+drafts, corrective action status, thresholds, due dates, the audit log) is held in memory by
+`src/data/DataStoreContext.tsx` and resets when the page is refreshed. The other tables in `supabase/migrations/`
+are not read or written by this version. There are no tables yet for several kinds of submission (for example
+Business Development leads and projects, or Marketing records).
+
+An earlier interface that did save some figures to these tables is kept on the local branch
+`backup/supabase-before-restore`.
 
 ### Adding users and departments
 
@@ -33,36 +40,20 @@ Anyone given a temporary password (new user or reset) is shown a **Choose your p
 
 A person's access is their main role plus every department in `profiles.departments`; the database rules check both (`private.current_app_roles()`, migration 0007). Departments of existing users can be changed in the same table by clicking the department chips.
 
-### Live updates
+### Sample and real data
 
-Signed-in users receive other users' changes through Supabase Realtime. KPIs, thresholds and corrective
-actions update in place; on pages with data-entry forms a notice offers "Show latest" instead, so a half-typed
-form is never replaced without warning (and a save from an older view only sends the rows that user changed).
+Administrators switch between them in Settings. The choice is kept in that browser (`localStorage`,
+`buhle.dataMode`). "Real" keeps KPI definitions and datasets but no sample figures or records
+(`src/data/dataMode.ts`). Neither mode saves submissions to the database yet.
 
-HR and Finance KPIs shown to roles that can't read the raw records (e.g. Board) come from `kpi_snapshots`,
-which are republished by the browser of an HR, Finance or admin user after their data changes.
+### Page access
 
-### Corrective actions
+`src/auth/profileUser.ts` turns a profile into the pages a person may open: administrators everything, executives
+all but Administration, board members Overview, Risk Centre and Reports, and department staff and managers their
+departments plus Risk Centre, Actions, Reports and Data.
 
-Status changes are saved for everyone and logged in `corrective_action_history` (who, from, to, when).
-A department role can update its own department's actions; executive and admin can update any.
-
-An unfinished action whose due date has passed is shown as **Overdue** everywhere, based on today's date
-(`src/data/actionStatus.ts`); "due soon" means within 14 days.
-
-### Notifications (🔔)
-
-The bell counts what needs the signed-in user's attention and lists it: data submissions their department owes
-and corrective actions that are overdue or due soon. Monthly figures (Finance entries, HR attendance, payroll) are
-due on the 10th of the next month; quarterly HR figures on the 15th of the month after the quarter. The schedule
-is `SUBMISSION_SCHEDULE` in `src/data/notifications.ts`. A reminder clears once that period's figures are entered.
-This is in-app only — nothing is emailed.
-
-### Data rules
-
-Forms reject impossible or future periods (months `YYYY-MM`, quarters `YYYY-Qn`), negative numbers, and parts
-larger than their totals (e.g. correct payroll transactions above the total). The database enforces the same rules
-(migration 0009), so they hold for any client.
+`src/auth/AuthContext.tsx` and `src/pages/Login.tsx` are the demo sign-in used by the automated tests; the app
+itself uses `SupabaseAuthProvider.tsx` and `src/pages/SignIn.tsx`. Tests: `npm test`.
 
 ### Checking access rules
 

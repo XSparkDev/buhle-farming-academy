@@ -8,8 +8,8 @@
 // password really changes).
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
-const ROLES = ["board", "executive", "department_manager", "finance", "operations", "farm", "hr", "marketing", "alumni", "admin"];
-const DEPARTMENTS = ["finance", "operations", "farm", "hr", "marketing", "alumni"];
+const ROLES = ["board", "executive", "department_manager", "finance", "operations", "farm", "hr", "marketing", "alumni", "business_development", "admin"];
+const DEPARTMENTS = ["finance", "operations", "farm", "hr", "marketing", "alumni", "business_development"];
 const DEPARTMENT_NAMES: Record<string, string> = {
   finance: "Finance",
   operations: "Operations",
@@ -17,6 +17,7 @@ const DEPARTMENT_NAMES: Record<string, string> = {
   hr: "Human Resources",
   marketing: "Marketing",
   alumni: "Alumni",
+  business_development: "Business Development",
 };
 
 const cors = {

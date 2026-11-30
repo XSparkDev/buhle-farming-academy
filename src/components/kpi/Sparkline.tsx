@@ -5,6 +5,9 @@ const stroke: Record<RagStatus, string> = {
   green: "#059669",
   amber: "#d97706",
   red: "#e11d48",
+  no_data: "#9ca3af",
+  not_available: "#d1d5db",
+  threshold_unset: "#e0b02f",
 };
 
 export function Sparkline({ data, status }: { data: { period: string; value: number }[]; status: RagStatus }) {

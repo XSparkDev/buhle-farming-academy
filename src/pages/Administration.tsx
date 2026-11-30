@@ -1,136 +1,1635 @@
-import { useState } from "react";
-import { getKpiThresholds, saveKpiThreshold, type KpiThreshold } from "../data/storage";
-import { useLiveKpis } from "../data/useLiveKpis";
-import type { Kpi } from "../types";
-import { UserManagement } from "../components/admin/UserManagement";
+import { lazy, Suspense } from "react";
+import { useAuth } from "../auth/AuthContext";
+import { UsersAccess } from "../components/admin/UsersAccess";
+import { AdminSection } from "../components/admin/AdminSection";
+import { DataModeSwitch } from "../components/admin/DataModeSwitch";
+import { LEAD_STATUS_CONVERTED, LEAD_STATUS_PROPOSAL, REQUIRED_PROPOSAL_STAGES } from "../data/businessDevelopmentSeed";
+import { FilteredTable } from "../components/dashboard/FilteredTable";
+import { ConfirmRemoveButton } from "../components/dashboard/ConfirmDialog";
+import { useRef, useState } from "react";
+import { useDataStore } from "../data/DataStoreContext";
+import {
+  COST_CENTRES,
+  DEPARTMENTS,
+  ENTERPRISE_CODES,
+  FUNDER_CODES,
+  TO_CONFIRM_REGISTER,
+  departmentDisplayName,
+  type EvidenceStatus,
+  type MasterRecord,
+} from "../data/masterData";
+import type { Department, ReportingFrequency } from "../types";
+import type {
+  CampaignChannel,
+  EnquiryChannel,
+  EnquiryOutcome,
+  PartnershipType,
+} from "../types/marketing";
+import type { FarmingConfig } from "../types/farming";
+import type { AlumniConfig } from "../types/alumni";
+import { FINANCE_WORKBOOK_DEPENDENCY } from "../types/finance";
+import { FinanceWorkbookDependencyNotice } from "../components/dashboard/finance/FinanceSectionChrome";
+import { Tooltip } from "../components/common/Tooltip";
+import { useToast } from "../components/common/ToastContext";
 
+const PANELS = [
+  "users", "master", "kpis", "hr", "finance", "operations", "marketing", "farming", "alumni", "bd",
+  "audit", "escalation", "confirm",
+];
 
-export function Administration() {
-  const kpis = useLiveKpis(true); // every KPI, so targets can be set before any figures exist
+const APPROVAL_NOTE: Record<"confirmed" | "proposed", string> = {
+  confirmed:
+    "Confirmed - this target/threshold comes from a real Buhle document supplied during discovery (e.g. the HR KPI Calc workbook's own 2026 goals).",
+  proposed:
+    "Proposed - a starting point from the discovery brief, not yet Board-approved (see Section 19 of the brief).",
+};
 
+// Same short labels the top nav already uses per department (permissions.ts
+// NAV_ITEMS) - reused here rather than inventing new department wording.
+const KPI_DEPARTMENT_TABS: { label: string; department: Department | "all" }[] = [
+  { label: "All", department: "all" },
+  { label: "Finance", department: "Finance" },
+  { label: "Operations", department: "Operations" },
+  { label: "Farmer Support", department: "Commercial Farming" },
+  { label: "HR", department: "Human Resources" },
+  { label: "Marketing", department: "Marketing" },
+  { label: "Academy", department: "Academy" },
+  { label: "Alumni", department: "Alumni" },
+  { label: "Business Development", department: "Business Development" },
+];
+
+const evidenceStyles: Record<EvidenceStatus, string> = {
+  confirmed: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  proposed: "bg-butter/30 text-ink border-butter-dark/40",
+  to_confirm: "bg-rose-50 text-rose-700 border-rose-200",
+};
+
+const evidenceLabel: Record<EvidenceStatus, string> = {
+  confirmed: "Confirmed",
+  proposed: "Proposed",
+  to_confirm: "To Confirm",
+};
+
+const UserManagement = lazy(() =>
+  import("../components/admin/UserManagement").then((m) => ({ default: m.UserManagement })),
+);
+
+function EvidenceBadge({ status }: { status: EvidenceStatus }) {
   return (
-    <div className="flex flex-col gap-8">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-ink">Administration</h1>
-        <p className="text-sm text-ink-soft/60">
-          System configuration — KPI thresholds, users and escalation rules. Changes here do not require a code
-          change (Section 9 of the product brief).
-        </p>
+    <span className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${evidenceStyles[status]}`}>
+      {evidenceLabel[status]}
+    </span>
+  );
+}
+
+function MasterDataList({ title, items }: { title: string; items: MasterRecord[] }) {
+  return (
+    <div className="card-surface rounded-3xl border border-ink/10 p-5 shadow-sm">
+      <h3 className="mb-3 text-sm font-semibold text-ink">{title}</h3>
+      <div className="flex flex-col gap-2">
+        {items.map((item) => (
+          <div
+            key={item.code}
+            tabIndex={item.note ? 0 : undefined}
+            className="group relative flex items-center justify-between gap-2 rounded-xl bg-ink/[0.03] px-3 py-2 outline-none focus-visible:ring-2 focus-visible:ring-butter-dark"
+          >
+            <span className="text-sm text-ink-soft/80">{item.label}</span>
+            <EvidenceBadge status={item.status} />
+            {item.note && (
+              <div className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 w-64 -translate-x-1/2 rounded-2xl bg-ink px-3 py-2 text-xs leading-snug text-butter opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100">
+                {item.note}
+                <div className="absolute left-1/2 top-full h-2 w-2 -translate-x-1/2 -translate-y-1 rotate-45 bg-ink" />
+              </div>
+            )}
+          </div>
+        ))}
       </div>
-
-      <section>
-        <h2 className="mb-1 text-sm font-semibold uppercase tracking-wide text-ink-soft/50">KPI Thresholds</h2>
-        <p className="mb-3 text-xs text-ink-soft/50">
-          Saved changes apply to every signed-in user straight away. For KPIs where lower is better,
-          “Green” and “Amber” are upper limits.
-        </p>
-        <div className="card-surface overflow-x-auto rounded-3xl border border-ink/10 shadow-sm">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-ink/10 bg-ink/[0.03] text-xs uppercase text-ink-soft/40">
-              <tr>
-                <th className="px-4 py-2.5 font-medium">KPI</th>
-                <th className="px-4 py-2.5 font-medium">Owner</th>
-                <th className="px-4 py-2.5 font-medium">Frequency</th>
-                <th className="px-4 py-2.5 font-medium">Target</th>
-                <th className="px-4 py-2.5 font-medium">Green ≥</th>
-                <th className="px-4 py-2.5 font-medium">Amber ≥</th>
-                <th className="px-4 py-2.5 font-medium"><span className="sr-only">Actions</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              {kpis.map((k) => (
-                <ThresholdRow key={k.id} kpi={k} />
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <UserManagement />
-
-      <section className="card-surface rounded-3xl border border-ink/10 p-6 shadow-sm">
-        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-ink-soft/50">Escalation Rules</h2>
-        <p className="text-sm text-ink-soft/70">Green → Monitor. Amber → Department Manager + Corrective Action. Red → Executive Management → Board → Immediate Intervention.</p>
-        <p className="mt-2 text-xs text-ink-soft/40">
-          Escalation recipients are configurable per department in a production build; this demo uses fixed
-          role-based routing shown above.
-        </p>
-      </section>
     </div>
   );
 }
 
-const FIELDS: { key: keyof KpiThreshold; label: string }[] = [
-  { key: "target", label: "Target" },
-  { key: "greenThreshold", label: "Green threshold" },
-  { key: "amberThreshold", label: "Amber threshold" },
-];
+// Cadences an HR reporting cycle can realistically run at. Held here rather
+// than in the cycle engine so the option set is configuration, not a constant.
+const HR_FREQUENCY_OPTIONS = [
+  "Weekly",
+  "Monthly",
+  "Quarterly",
+  "Annually",
+  "Per Cohort",
+  "Per Season",
+] as const satisfies readonly ReportingFrequency[];
 
-function ThresholdRow({ kpi }: { kpi: Kpi }) {
-  const current: KpiThreshold = { target: kpi.target, greenThreshold: kpi.greenThreshold, amberThreshold: kpi.amberThreshold };
-  const [draft, setDraft] = useState<Record<keyof KpiThreshold, string> | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const overridden = getKpiThresholds().has(kpi.id);
+// The Finance cycle is monthly in practice (the Budget Monitor workbook is
+// updated monthly), so the option set stays close to that rather than offering
+// every cadence the type allows.
+const FINANCE_FREQUENCY_OPTIONS = [
+  "Weekly",
+  "Monthly",
+  "Quarterly",
+  "Per Season",
+] as const satisfies readonly ReportingFrequency[];
 
-  const shown = draft ?? { target: String(current.target), greenThreshold: String(current.greenThreshold), amberThreshold: String(current.amberThreshold) };
-  const parsed = FIELDS.map((f) => Number(shown[f.key]));
-  const valid = FIELDS.every((f, i) => shown[f.key].trim() !== "" && Number.isFinite(parsed[i]));
-  const dirty = draft !== null && FIELDS.some((f, i) => parsed[i] !== current[f.key]);
+// Operations is per-cohort in practice: enrolment, attendance, completion and
+// dropout are all term-level facts, so a monthly cycle would report the same
+// cohort four times and make a completion rate look like it moved when nothing
+// about the cohort changed. The option set stays close to that.
+const OPERATIONS_FREQUENCY_OPTIONS = [
+  "Per Cohort",
+  "Per Season",
+  "Monthly",
+  "Quarterly",
+  "Per Batch",
+] as const satisfies readonly ReportingFrequency[];
 
-  async function save(value: KpiThreshold | null) {
-    setSaving(true);
-    setError(null);
-    const err = await saveKpiThreshold(kpi.id, value);
-    setSaving(false);
-    if (err) setError(err);
-    else setDraft(null);
+/** Tracer studies run against a cohort rather than a calendar period, so the
+ *  options differ from the operational ones. */
+const ALUMNI_FREQUENCY_OPTIONS = [
+  "6 Months After Graduation",
+  "Per Cohort",
+] as const satisfies readonly ReportingFrequency[];
+
+/** A renameable list of approved categories. Finance's category structure comes
+ *  from the workbook and the organisation's chart of accounts, so it is
+ *  editable here rather than compiled in - Section 6 and Section 21 both require
+ *  that. */
+function CategoryList({
+  title,
+  description,
+  items,
+  onRename,
+  onAdd,
+  onRemove,
+  lockedLabels = [],
+}: {
+  /** Values the app depends on: shown, but not renamable or removable. */
+  lockedLabels?: readonly string[];
+  title: string;
+  description: string;
+  items: readonly { label: string }[];
+  onRename: (index: number, label: string) => void;
+  /** Optional so existing rename-only lists keep working unchanged. */
+  onAdd?: () => void;
+  onRemove?: (index: number) => void;
+}) {
+  return (
+    <div>
+      <p className="text-xs font-semibold text-ink-soft/60">{title}</p>
+      <p className="mt-1 text-[11px] text-ink-soft/40">{description}</p>
+      <div className="mt-2 grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+        {items.map((item, index) => (
+          <div key={index} className="flex items-center gap-1">
+            <input
+              aria-label={`${title} ${index + 1}`}
+              readOnly={lockedLabels.includes(item.label)}
+              className="min-w-0 flex-1 rounded-xl border border-ink/10 bg-white px-3 py-1.5 text-xs text-ink read-only:bg-ink/[0.04] read-only:text-ink-soft/60"
+              value={item.label}
+              onChange={(e) => onRename(index, e.target.value)}
+            />
+            {onRemove && !lockedLabels.includes(item.label) && (
+              <ConfirmRemoveButton
+                label={`Remove ${item.label}`}
+                name={`"${item.label || "this entry"}"`}
+                onConfirm={() => onRemove(index)}
+                className="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50"
+              >
+                ✕
+              </ConfirmRemoveButton>
+            )}
+          </div>
+        ))}
+      </div>
+      {onAdd && (
+        <button
+          type="button"
+          onClick={onAdd}
+          className="mt-2 rounded-full border border-ink/15 px-3 py-1 text-xs font-semibold text-ink-soft/70 hover:bg-ink/5"
+        >
+          + Add
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function Administration() {
+  // With real sign-in the users live in the database.
+  const { managed } = useAuth();
+  const {
+    kpis,
+    updateKpiThresholds,
+    hrConfig,
+    updateHrConfig,
+    financeConfig,
+    updateFinanceConfig,
+    operationsConfig,
+    updateOperationsConfig,
+    marketingConfig,
+    updateMarketingConfig,
+    marketingReports,
+    farmingConfig,
+    updateFarmingConfig,
+    alumniConfig,
+    updateAlumniConfig,
+    bdConfig,
+    updateBdConfig,
+    bdReports,
+    auditLog,
+  } =
+    useDataStore();
+  const [kpiDeptFilter, setKpiDeptFilter] = useState<Department | "all">("all");
+  const toast = useToast();
+
+  function bdValueInUse(list: "leadStatuses" | "proposalStages", value: string) {
+    return bdReports.some((report) =>
+      report.leads.leads.some((lead) => (list === "leadStatuses" ? lead.status : lead.proposalStage) === value)
+    );
   }
 
+  /** A value saved leads still use cannot be renamed away from under them. */
+  function renameBdValue(list: "leadStatuses" | "proposalStages", index: number, label: string) {
+    const current = bdConfig[list][index];
+    if (bdValueInUse(list, current)) {
+      toast.error(`${current} is used by saved leads. Edit those leads before renaming it.`);
+      return;
+    }
+    updateBdConfig({ [list]: bdConfig[list].map((c, i) => (i === index ? label : c)) });
+  }
+
+  function removeBdValue(list: "leadStatuses" | "proposalStages", value: string) {
+    if (bdValueInUse(list, value)) {
+      toast.error(`${value} is used by saved leads. Edit those leads before removing it.`);
+      return;
+    }
+    updateBdConfig({ [list]: bdConfig[list].filter((c) => c !== value) });
+  }
+
+  /** Removes a Marketing list value only when no saved row still uses it.
+   *  "Website form" is never removable because the website reconciliation in
+   *  the engine and validation looks for that exact label. */
+  function removeMarketingValue(list: "enquiryChannels" | "programmes" | "courses" | "campaignChannels", value: string) {
+    if (list === "enquiryChannels" && value === "Website form") {
+      toast.error("Website form is used to reconcile website enquiries and cannot be removed.");
+      return;
+    }
+    const inUse = marketingReports.some((report) => {
+      if (list === "enquiryChannels") return report.enquiries.records.some((r) => r.channel === value);
+      if (list === "programmes") return report.enquiries.records.some((r) => r.programmeInterest === value);
+      if (list === "courses") return report.enquiries.records.some((r) => r.courseOfInterest === value);
+      return report.campaigns.records.some((r) => r.channel === value);
+    });
+    if (inUse) {
+      toast.error(`${value} is used by saved rows. Edit those rows before removing it.`);
+      return;
+    }
+    if (list === "enquiryChannels") {
+      updateMarketingConfig({ enquiryChannels: marketingConfig.enquiryChannels.filter((c) => c !== value) });
+    } else if (list === "programmes") {
+      updateMarketingConfig({ programmes: marketingConfig.programmes.filter((c) => c !== value) });
+    } else if (list === "courses") {
+      updateMarketingConfig({ courses: marketingConfig.courses.filter((c) => c !== value) });
+    } else {
+      updateMarketingConfig({ campaignChannels: marketingConfig.campaignChannels.filter((c) => c !== value) });
+    }
+  }
+
+  // Threshold inputs fire onChange per keystroke (so live cross-role display
+  // stays in sync as before) but the confirmation toast should only fire
+  // once, when the user actually finishes editing a field - tracked here and
+  // fired on blur, not on every keystroke.
+  const dirtyThresholds = useRef<Set<string>>(new Set());
+
+  function updateThreshold(
+    id: string,
+    field: "greenThreshold" | "amberThreshold" | "target",
+    value: number | null
+  ) {
+    dirtyThresholds.current.add(`${id}-${field}`);
+    updateKpiThresholds(id, { [field]: value });
+  }
+
+  function confirmThresholdEdit(id: string, field: string) {
+    const key = `${id}-${field}`;
+    if (!dirtyThresholds.current.has(key)) return;
+    dirtyThresholds.current.delete(key);
+    toast.success("KPI threshold updated successfully");
+  }
+
+  // Users is what administrators come here for most, so it starts open.
+  const [openPanels, setOpenPanels] = useState<Set<string>>(() => new Set(["users"]));
+  const allOpen = PANELS.every((id) => openPanels.has(id));
+  const panel = (id: string) => ({
+    open: openPanels.has(id),
+    onToggle: () =>
+      setOpenPanels((current) => {
+        const next = new Set(current);
+        if (!next.delete(id)) next.add(id);
+        return next;
+      }),
+  });
+
+  const filteredKpis = kpiDeptFilter === "all" ? kpis : kpis.filter((k) => k.department === kpiDeptFilter);
+
   return (
-    <tr className="border-b border-ink/5 last:border-0">
-      <td className="px-4 py-2 font-medium text-ink">
-        {kpi.name}
-        {error && <p role="alert" className="mt-1 text-xs font-normal text-rose-700">{error}</p>}
-      </td>
-      <td className="px-4 py-2 text-ink-soft/70">{kpi.owner}</td>
-      <td className="px-4 py-2 capitalize text-ink-soft/70">{kpi.measurementFrequency}</td>
-      {FIELDS.map((f) => (
-        <td key={f.key} className="px-4 py-2">
-          <input
-            type="number"
-            aria-label={`${f.label} for ${kpi.name}`}
-            className="w-28 rounded-full border border-ink/10 bg-white px-3 py-1"
-            value={shown[f.key]}
-            onChange={(e) => setDraft({ ...shown, [f.key]: e.target.value })}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && dirty && valid) save({ target: parsed[0], greenThreshold: parsed[1], amberThreshold: parsed[2] });
-              if (e.key === "Escape") setDraft(null);
-            }}
-          />
-        </td>
-      ))}
-      <td className="whitespace-nowrap px-4 py-2 text-xs">
-        {dirty ? (
-          <>
-            <button
-              type="button"
-              disabled={!valid || saving}
-              className="rounded-full bg-ink px-3 py-1 font-medium text-white disabled:opacity-40"
-              onClick={() => save({ target: parsed[0], greenThreshold: parsed[1], amberThreshold: parsed[2] })}
-            >
-              {saving ? "Saving…" : "Save"}
-            </button>
-            <button type="button" className="ml-2 text-ink-soft/60 underline" onClick={() => setDraft(null)}>
-              Cancel
-            </button>
-          </>
-        ) : overridden ? (
-          <button type="button" disabled={saving} className="text-ink-soft/60 underline" onClick={() => save(null)}>
-            Reset to default
-          </button>
-        ) : null}
-      </td>
-    </tr>
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+        <h1 className="text-2xl font-bold tracking-tight text-ink">Administration</h1>
+        <p className="text-sm text-ink-soft/60">
+          System configuration - master data, KPI thresholds, users and escalation rules. Changes here do not
+          require a code change.
+        </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setOpenPanels(allOpen ? new Set() : new Set(PANELS))}
+          className="rounded-full border border-ink/15 bg-white px-4 py-2 text-xs font-semibold text-ink hover:bg-ink/5"
+        >
+          {allOpen ? "Collapse all" : "Expand all"}
+        </button>
+      </div>
+
+      <DataModeSwitch />
+
+      <div className="flex flex-col gap-3">
+        <AdminSection
+          title={managed ? "Users & Roles" : "Users & Access"}
+          note={managed ? "Add people and administrators, and choose what they can open" : "Who can open each page"}
+          {...panel("users")}
+        >
+          {managed ? (
+            <Suspense fallback={<p className="text-sm text-ink-soft/40">Loading users…</p>}>
+              <UserManagement />
+            </Suspense>
+          ) : (
+            <UsersAccess />
+          )}
+        </AdminSection>
+
+        <AdminSection
+          title="Master Data"
+          note="Shared reference codes used across departments"
+          {...panel("master")}
+        >
+          <div className="grid grid-cols-1 gap-x-6 gap-y-5 md:grid-cols-2">
+            <MasterDataList title="Departments" items={DEPARTMENTS} />
+            <MasterDataList title="Cost Centres" items={COST_CENTRES} />
+            <MasterDataList title="Funder / Project Codes" items={FUNDER_CODES} />
+            <MasterDataList title="Enterprise Codes" items={ENTERPRISE_CODES} />
+          </div>
+        </AdminSection>
+
+        <AdminSection
+          title="KPI Thresholds"
+          note="Targets and the limits behind each status"
+          count={kpis.length}
+          {...panel("kpis")}
+        >
+
+          <div className="mb-3 flex flex-wrap items-center gap-1 overflow-x-auto rounded-full border border-ink/10 bg-white/80 p-1.5 shadow-sm">
+            {KPI_DEPARTMENT_TABS.map((tab) => (
+              <button
+                key={tab.label}
+                type="button"
+                onClick={() => setKpiDeptFilter(tab.department)}
+                aria-pressed={kpiDeptFilter === tab.department}
+                className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-medium transition ${
+                  kpiDeptFilter === tab.department
+                    ? "bg-ink text-white shadow-sm"
+                    : "text-ink-soft/70 hover:bg-ink/5 hover:text-ink"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="card-surface overflow-x-auto rounded-3xl border border-ink/10 shadow-sm">
+            {filteredKpis.length === 0 ? (
+              <p className="p-4 text-sm text-ink-soft/40">No KPI thresholds configured for this department.</p>
+            ) : (
+            <FilteredTable rows={filteredKpis} searchLabel="Search KPI thresholds" textOf={(k) => `${k.name} ${k.sourceSystem ?? ""}`} ownerOf={(k) => k.owner}>
+  {(visible) => (
+  <table className="w-full text-left text-sm">
+              <thead className="border-b border-ink/10 bg-ink/[0.03] text-xs uppercase text-ink-soft/40">
+                <tr>
+                  <th className="px-4 py-2.5 font-medium">KPI</th>
+                  <th className="px-4 py-2.5 font-medium">Owner</th>
+                  <th className="px-4 py-2.5 font-medium">Source</th>
+                  <th className="px-4 py-2.5 font-medium">Approval</th>
+                  <th className="px-4 py-2.5 font-medium">Target</th>
+                  <th className="px-4 py-2.5 font-medium">Green ≥</th>
+                  <th className="px-4 py-2.5 font-medium">Amber ≥</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visible.map((k) => (
+                  <tr key={k.id} className="border-b border-ink/5 last:border-0">
+                    <td className="px-4 py-2 font-medium text-ink">
+                      <Tooltip text={k.insight}>{k.name}</Tooltip>
+                    </td>
+                    <td className="px-4 py-2 text-ink-soft/70">{k.owner}</td>
+                    <td className="px-4 py-2 text-xs text-ink-soft/50">{k.sourceSystem ?? "TO CONFIRM"}</td>
+                    <td className="px-4 py-2">
+                      <Tooltip
+                        text={APPROVAL_NOTE[k.thresholdApproval === "confirmed" ? "confirmed" : "proposed"]}
+                      >
+                        <EvidenceBadge status={k.thresholdApproval === "confirmed" ? "confirmed" : "proposed"} />
+                      </Tooltip>
+                    </td>
+                    <td className="px-4 py-2">
+                      <input
+                        type="number"
+                        className="w-24 rounded-full border border-ink/10 bg-white px-3 py-1"
+                        value={k.target}
+                        onChange={(e) => updateThreshold(k.id, "target", Number(e.target.value))}
+                        onBlur={() => confirmThresholdEdit(k.id, "target")}
+                      />
+                    </td>
+                    <td className="px-4 py-2">
+                      <input
+                        type="number"
+                        className="w-24 rounded-full border border-ink/10 bg-white px-3 py-1"
+                        value={k.greenThreshold ?? ""}
+                        placeholder="Not set"
+                        onChange={(e) => updateThreshold(k.id, "greenThreshold", e.target.value === "" ? null : Number(e.target.value))}
+                        onBlur={() => confirmThresholdEdit(k.id, "greenThreshold")}
+                      />
+                    </td>
+                    <td className="px-4 py-2">
+                      <input
+                        type="number"
+                        className="w-24 rounded-full border border-ink/10 bg-white px-3 py-1"
+                        value={k.amberThreshold ?? ""}
+                        placeholder="Not set"
+                        onChange={(e) => updateThreshold(k.id, "amberThreshold", e.target.value === "" ? null : Number(e.target.value))}
+                        onBlur={() => confirmThresholdEdit(k.id, "amberThreshold")}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+  )}
+  </FilteredTable>
+            )}
+          </div>
+          <p className="mt-2 text-xs text-ink-soft/40">
+            "Confirmed" means the target/threshold comes from a real Buhle document supplied during discovery (e.g.
+            the HR KPI Calc workbook's own 2026 goals). "Proposed" means it is a starting point from the discovery
+            brief, not yet Board-approved - see Section 19 of the brief.
+          </p>
+        </AdminSection>
+
+        <AdminSection
+          title="HR Configuration"
+          note="The switches that govern what HR can report"
+          {...panel("hr")}
+        >
+          <div className="card-surface flex flex-col gap-5 rounded-3xl border border-ink/10 p-6 shadow-sm">
+            <label className="flex max-w-sm flex-col gap-1">
+              <span className="text-xs font-medium text-ink-soft/60">HR reporting frequency</span>
+              <select
+                className="rounded-xl border border-ink/10 bg-white px-3 py-2 text-sm text-ink"
+                value={hrConfig.reportingFrequency}
+                onChange={(e) =>
+                  updateHrConfig({ reportingFrequency: e.target.value as typeof hrConfig.reportingFrequency })
+                }
+              >
+                {HR_FREQUENCY_OPTIONS.map((f) => (
+                  <option key={f} value={f}>
+                    {f}
+                  </option>
+                ))}
+              </select>
+              <span className="text-[11px] text-ink-soft/40">
+                Drives the calculated next submission date for every HR cycle. Monthly is the proposed default
+                (HR spec Section 2).
+              </span>
+            </label>
+
+            <label className="flex max-w-sm flex-col gap-1">
+              <span className="text-xs font-medium text-ink-soft/60">Standard working days per month</span>
+              <input
+                type="number"
+                min={1}
+                className="w-32 rounded-xl border border-ink/10 bg-white px-3 py-2 text-sm text-ink"
+                value={hrConfig.standardWorkingDaysPerMonth}
+                onChange={(e) => updateHrConfig({ standardWorkingDaysPerMonth: Number(e.target.value) })}
+              />
+              <span className="text-[11px] text-ink-soft/40">
+                Used to derive expected employee-days when HR leaves that field blank.
+              </span>
+            </label>
+
+            <div className="rounded-2xl border border-dashed border-ink/25 bg-white/40 p-4">
+              <label className="flex cursor-pointer items-start gap-3">
+                <input
+                  type="checkbox"
+                  checked={hrConfig.performanceManagementActive}
+                  onChange={(e) => updateHrConfig({ performanceManagementActive: e.target.checked })}
+                  className="mt-1 h-4 w-4 rounded border-ink/20 accent-ink"
+                />
+                <span>
+                  <span className="text-sm font-semibold text-ink">
+                    Formal performance-management system is active
+                  </span>
+                  <span className="mt-1 block text-xs leading-relaxed text-ink-soft/50">
+                    Leave this <strong>off</strong> until Buhle adopts a formal performance-management process. While
+                    it is off, the HR Performance section reports &quot;Performance Management System Not Yet
+                    Active&quot; and the Staff Performance KPI shows &quot;Not Yet Available&quot; everywhere, including
+                    the Executive Dashboard. No figure is fabricated (HR spec Sections 8, 9 and test 5).
+                  </span>
+                </span>
+              </label>
+            </div>
+          </div>
+        </AdminSection>
+
+        <AdminSection
+          title="Finance Configuration"
+          note="The conventions Finance decides"
+          {...panel("finance")}
+        >
+          <div className="card-surface flex flex-col gap-5 rounded-3xl border border-ink/10 p-6 shadow-sm">
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+              <label className="flex max-w-sm flex-col gap-1">
+                <span className="text-xs font-medium text-ink-soft/60">Finance reporting frequency</span>
+                <select
+                  className="rounded-xl border border-ink/10 bg-white px-3 py-2 text-sm text-ink"
+                  value={financeConfig.reportingFrequency}
+                  onChange={(e) =>
+                    updateFinanceConfig({
+                      reportingFrequency: e.target.value as typeof financeConfig.reportingFrequency,
+                    })
+                  }
+                >
+                  {FINANCE_FREQUENCY_OPTIONS.map((f) => (
+                    <option key={f} value={f}>
+                      {f}
+                    </option>
+                  ))}
+                </select>
+                <span className="text-[11px] text-ink-soft/40">
+                  Drives the calculated next submission date for every Finance cycle. Monthly is the proposed
+                  default (Finance spec Section 4).
+                </span>
+              </label>
+
+              <label className="flex max-w-[120px] flex-col gap-1">
+                <span className="text-xs font-medium text-ink-soft/60">Currency symbol</span>
+                <input
+                  type="text"
+                  maxLength={3}
+                  className="rounded-xl border border-ink/10 bg-white px-3 py-2 text-sm text-ink"
+                  value={financeConfig.currencySymbol}
+                  onChange={(e) => updateFinanceConfig({ currencySymbol: e.target.value })}
+                />
+                <span className="text-[11px] text-ink-soft/40">
+                  Display only. Every amount is entered and stored as a plain number, so changing this changes
+                  presentation and never the figures (Finance spec Section 11).
+                </span>
+              </label>
+            </div>
+
+            <div className="rounded-2xl border border-dashed border-ink/25 bg-white/40 p-4">
+              <label className="flex cursor-pointer items-start gap-3">
+                <input
+                  type="checkbox"
+                  checked={financeConfig.committedCountsAgainstBudget}
+                  onChange={(e) => updateFinanceConfig({ committedCountsAgainstBudget: e.target.checked })}
+                  className="mt-1 h-4 w-4 rounded border-ink/20 accent-ink"
+                />
+                <span>
+                  <span className="text-sm font-semibold text-ink">
+                    Committed expenditure reduces remaining budget
+                  </span>
+                  <span className="mt-1 block text-xs leading-relaxed text-ink-soft/50">
+                    The Budget Monitor workbook has not yet confirmed which convention it uses. This must be set to
+                    match it exactly, because the remaining-budget formula is the workbook&apos;s approved
+                    calculation and must be preserved rather than replaced (Finance spec Section 13). Until then the
+                    conservative reading is used and recorded as an explicit decision, not an assumption.
+                  </span>
+                </span>
+              </label>
+            </div>
+
+            <CategoryList
+              title="Approved revenue categories"
+              description="Section 6 requires these to come from the organisation's approved category structure rather than being hard-coded. The kind drives the Executive roll-up: donor and funder lines feed Executive Donor Funding."
+              items={financeConfig.revenueCategories}
+              onRename={(index, label) =>
+                updateFinanceConfig({
+                  revenueCategories: financeConfig.revenueCategories.map((c, i) =>
+                    i === index ? { ...c, label } : c
+                  ),
+                })
+              }
+            />
+
+            <CategoryList
+              title="Approved operating expense categories"
+              description="Section 21 - the expense structure Finance reports against. Labels are editable; the identity of each category is preserved."
+              items={financeConfig.expenseCategories.map((label) => ({ label }))}
+              onRename={(index, label) =>
+                updateFinanceConfig({
+                  expenseCategories: financeConfig.expenseCategories.map((c, i) => (i === index ? label : c)),
+                })
+              }
+            />
+
+            <div>
+              <p className="text-xs font-semibold text-ink-soft/60">Ageing buckets (days overdue)</p>
+              <p className="mt-1 text-[11px] text-ink-soft/40">
+                Sections 15 and 18 permit configurable ageing periods where the Finance policy differs. The engine
+                reads whatever boundaries are set here; the 90-day warning follows the deepest bucket if no 90-day
+                line exists.
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {financeConfig.ageingBuckets.map((bucket, index) => (
+                  <label key={bucket.label} className="flex items-center gap-2 rounded-xl bg-white px-3 py-1.5">
+                    <span className="text-xs text-ink-soft/60">{bucket.label}</span>
+                    <input
+                      type="number"
+                      min={0}
+                      className="w-20 rounded-lg border border-ink/10 bg-white px-2 py-1 text-xs text-ink"
+                      value={bucket.from}
+                      onChange={(e) =>
+                        updateFinanceConfig({
+                          ageingBuckets: financeConfig.ageingBuckets.map((b, i) =>
+                            i === index ? { ...b, from: Number(e.target.value) } : b
+                          ),
+                        })
+                      }
+                    />
+                    <span className="text-[11px] text-ink-soft/35">days and beyond</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <FinanceWorkbookDependencyNotice dependency={FINANCE_WORKBOOK_DEPENDENCY} />
+          </div>
+        </AdminSection>
+
+        <AdminSection
+          title="Operations Configuration"
+          note="The conventions and approved lists Operations decides"
+          {...panel("operations")}
+        >
+          <div className="card-surface flex flex-col gap-5 rounded-3xl border border-ink/10 p-6 shadow-sm">
+            <div className="rounded-2xl border border-dashed border-ink/25 bg-white/40 p-4">
+              <p className="text-sm font-semibold text-ink">No Operations KPI threshold is configured</p>
+              <p className="mt-1 text-xs leading-relaxed text-ink-soft/50">
+                All twelve Operations KPIs ship with no approved limit, so they report{" "}
+                <span className="font-medium text-ink-soft/70">Threshold not configured</span> instead of a
+                Green/Amber/Red verdict. That is the honest position while Buhle&apos;s learner-facing targets are
+                still being agreed: a made-up target would manufacture warnings, and missing one would manufacture
+                false reassurance. Approving a limit in the KPI threshold table above switches the Early Warning
+                System on for that figure immediately, with no code change.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+              <label className="flex max-w-sm flex-col gap-1">
+                <span className="text-xs font-medium text-ink-soft/60">Operations reporting frequency</span>
+                <select
+                  className="rounded-xl border border-ink/10 bg-white px-3 py-2 text-sm text-ink"
+                  value={operationsConfig.reportingFrequency}
+                  onChange={(e) =>
+                    updateOperationsConfig({
+                      reportingFrequency: e.target.value as typeof operationsConfig.reportingFrequency,
+                    })
+                  }
+                >
+                  {OPERATIONS_FREQUENCY_OPTIONS.map((f) => (
+                    <option key={f} value={f}>
+                      {f}
+                    </option>
+                  ))}
+                </select>
+                <span className="text-[11px] text-ink-soft/40">
+                  Drives the calculated next submission date for every Operations cycle. Per Cohort is the default,
+                  because completion and dropout are cohort-level facts.
+                </span>
+              </label>
+
+              <label className="flex max-w-[120px] flex-col gap-1">
+                <span className="text-xs font-medium text-ink-soft/60">Currency symbol</span>
+                <input
+                  type="text"
+                  maxLength={3}
+                  className="rounded-xl border border-ink/10 bg-white px-3 py-2 text-sm text-ink"
+                  value={operationsConfig.currencySymbol}
+                  onChange={(e) => updateOperationsConfig({ currencySymbol: e.target.value })}
+                />
+                <span className="text-[11px] text-ink-soft/40">
+                  Display only, for asset values. Every amount is stored as a plain number, so changing this changes
+                  presentation and never the figures.
+                </span>
+              </label>
+            </div>
+
+            <div className="rounded-2xl border border-dashed border-ink/25 bg-white/40 p-4">
+              <label className="flex cursor-pointer items-start gap-3">
+                <input
+                  type="checkbox"
+                  checked={operationsConfig.reEnrolmentCountsAsDropout}
+                  onChange={(e) =>
+                    updateOperationsConfig({ reEnrolmentCountsAsDropout: e.target.checked })
+                  }
+                  className="mt-1 h-4 w-4 rounded border-ink/20 accent-ink"
+                />
+                <span>
+                  <span className="text-sm font-semibold text-ink">
+                    A learner who re-enrols still counts as a dropout
+                  </span>
+                  <span className="mt-1 block text-xs leading-relaxed text-ink-soft/50">
+                    Off, a learner who left and then re-enrolled in the same programme is excluded from the dropout
+                    numerator while remaining in the denominator, because the dropout rate answers &quot;did learners
+                    who began this cohort finish it?&quot; rather than &quot;how many times did somebody leave?&quot;.
+                    The two conventions produce materially different rates, so this is recorded here as an explicit
+                    policy decision rather than assumed in the engine.
+                  </span>
+                </span>
+              </label>
+            </div>
+
+            <CategoryList
+              title="Approved programmes"
+              description="The course and programme list every learner, session and completion record must reference. A value outside this list is rejected at submission rather than silently accepted, because an unregistered programme makes a cohort rate meaningless."
+              items={operationsConfig.programmes.map((label) => ({ label }))}
+              onRename={(index, label) =>
+                updateOperationsConfig({
+                  programmes: operationsConfig.programmes.map((c, i) => (i === index ? label : c)),
+                })
+              }
+            />
+
+            <CategoryList
+              title="Approved asset categories"
+              description="The asset register's categories. Asset value, condition and in-service base all come from the register itself, never from a summary someone types."
+              items={operationsConfig.assetCategories.map((label) => ({ label }))}
+              onRename={(index, label) =>
+                updateOperationsConfig({
+                  assetCategories: operationsConfig.assetCategories.map((c, i) => (i === index ? label : c)),
+                })
+              }
+            />
+
+            <div>
+              <p className="text-xs font-semibold text-ink-soft/60">Attendance reporting bands</p>
+              <p className="mt-1 text-[11px] text-ink-soft/40">
+                Present / absent counts per band, for reporting only. The attendance rate itself is derived from the
+                session register and can never be typed, so these bands describe an already-calculated figure rather
+                than being an input to it.
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {operationsConfig.attendanceBands.map((band, index) => (
+                  <label key={band.label} className="flex items-center gap-2 rounded-xl bg-white px-3 py-1.5">
+                    <input
+                      className="w-28 rounded-lg border border-ink/10 bg-white px-2 py-1 text-xs text-ink"
+                      value={band.label}
+                      onChange={(e) =>
+                        updateOperationsConfig({
+                          attendanceBands: operationsConfig.attendanceBands.map((b, i) =>
+                            i === index ? { ...b, label: e.target.value } : b
+                          ),
+                        })
+                      }
+                    />
+                    <span className="text-[11px] text-ink-soft/35">from</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      className="w-20 rounded-lg border border-ink/10 bg-white px-2 py-1 text-xs text-ink"
+                      value={band.minPct}
+                      onChange={(e) =>
+                        updateOperationsConfig({
+                          attendanceBands: operationsConfig.attendanceBands.map((b, i) =>
+                            i === index ? { ...b, minPct: Number(e.target.value) } : b
+                          ),
+                        })
+                      }
+                    />
+                    <span className="text-[11px] text-ink-soft/35">%</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          </div>
+        </AdminSection>
+
+        <AdminSection
+          title="Marketing Configuration"
+          note="What counts, and what may be named"
+          {...panel("marketing")}
+        >
+          <div className="card-surface flex flex-col gap-5 rounded-3xl border border-ink/10 p-6 shadow-sm">
+            <div className="rounded-2xl border border-dashed border-ink/25 bg-white/40 p-4">
+              <p className="text-sm font-semibold text-ink">Six of the eight Marketing KPIs have no approved threshold</p>
+              <p className="mt-1 text-xs leading-relaxed text-ink-soft/50">
+                Only <span className="font-medium text-ink-soft/70">Student (Training) Enquiries</span> and{" "}
+                <span className="font-medium text-ink-soft/70">Enquiry to Enrolment Conversion</span> carry approved
+                limits, because those two were already on the dashboard before this submission existed and the demo data
+                already depends on the enquiry KPI. The six new figures report{" "}
+                <span className="font-medium text-ink-soft/70">Threshold not configured</span> rather than a
+                Green/Amber/Red verdict, because no limit has been approved for a marketing figure yet. Approving one in
+                the KPI threshold table above switches the Early Warning System on for that figure immediately, with no
+                code change.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+              <label className="flex max-w-sm flex-col gap-1">
+                <span className="text-xs font-medium text-ink-soft/60">Marketing reporting frequency</span>
+                <select
+                  className="rounded-xl border border-ink/10 bg-white px-3 py-2 text-sm text-ink"
+                  value={marketingConfig.reportingFrequency}
+                  onChange={(e) =>
+                    updateMarketingConfig({
+                      reportingFrequency: e.target.value as typeof marketingConfig.reportingFrequency,
+                    })
+                  }
+                >
+                  {OPERATIONS_FREQUENCY_OPTIONS.map((f) => (
+                    <option key={f} value={f}>
+                      {f}
+                    </option>
+                  ))}
+                </select>
+                <span className="text-[11px] text-ink-soft/40">
+                  Drives the calculated next submission date for every Marketing cycle. Monthly is the default, because
+                  enquiry volume moves on a timescale of days and a quarterly cadence would report the same pipeline for
+                  three months and make it look stalled.
+                </span>
+              </label>
+
+              <label className="flex max-w-[120px] flex-col gap-1">
+                <span className="text-xs font-medium text-ink-soft/60">Currency symbol</span>
+                <input
+                  type="text"
+                  maxLength={3}
+                  className="rounded-xl border border-ink/10 bg-white px-3 py-2 text-sm text-ink"
+                  value={marketingConfig.currencySymbol}
+                  onChange={(e) => updateMarketingConfig({ currencySymbol: e.target.value })}
+                />
+                <span className="text-[11px] text-ink-soft/40">
+                  Display only, for campaign spend and partnership value. Every amount is stored as a plain number, so
+                  changing this changes presentation and never the figures.
+                </span>
+              </label>
+            </div>
+
+            <div className="rounded-2xl border border-dashed border-ink/25 bg-white/40 p-4">
+              <p className="text-sm font-semibold text-ink">The outcome list is a policy decision, not a label list</p>
+              <p className="mt-1 text-xs leading-relaxed text-ink-soft/50">
+                The enquiry conversion rate is calculated from the outcome list below, so adding{" "}
+                <span className="font-medium text-ink-soft/70">Enrolled</span> to the approved outcomes immediately
+                changes what counts as a conversion, and removing it would drop every historical rate to zero. Only{" "}
+                <span className="font-medium text-ink-soft/70">Enrolled</span> is treated as converted;{" "}
+                <span className="font-medium text-ink-soft/70">Awaiting decision</span> and{" "}
+                <span className="font-medium text-ink-soft/70">Unreachable</span> are recorded outcomes that resolve
+                nothing, so they count in the denominator but not the numerator.{" "}
+                <span className="font-medium text-ink-soft/70">Duplicate</span> is excluded from the denominator
+                entirely, so a conversion rate cannot be improved by recording the same person twice. Duplicate, Awaiting
+                decision and Unreachable are part of the outcome vocabulary precisely so a person has somewhere honest to
+                record a contact they could not reach.
+              </p>
+            </div>
+
+            <CategoryList
+              title="Approved enquiry channels"
+              description="Where an enquiry came from. Drives the per-channel breakdown, so it is a closed list rather than free text."
+              items={marketingConfig.enquiryChannels.map((label) => ({ label }))}
+              onRename={(index, label) =>
+                updateMarketingConfig({
+                  enquiryChannels: marketingConfig.enquiryChannels.map((c, i) => (i === index ? (label as EnquiryChannel) : c)),
+                })
+              }
+              onAdd={() =>
+                updateMarketingConfig({ enquiryChannels: [...marketingConfig.enquiryChannels, "New channel" as EnquiryChannel] })
+              }
+              onRemove={(index) => removeMarketingValue("enquiryChannels", marketingConfig.enquiryChannels[index])}
+            />
+
+            <CategoryList
+              title="Approved enquiry outcomes"
+              description="The conversion rate is derived from this list. Editing it changes what a conversion means for every future submission."
+              items={marketingConfig.enquiryOutcomes.map((label) => ({ label }))}
+              onRename={(index, label) =>
+                updateMarketingConfig({
+                  enquiryOutcomes: marketingConfig.enquiryOutcomes.map((c, i) => (i === index ? (label as EnquiryOutcome) : c)),
+                })
+              }
+            />
+
+            <CategoryList
+              title="Approved campaign channels"
+              description="How a campaign was run. The cost per enquiry comparison only works when every campaign names the channel it ran on."
+              items={marketingConfig.campaignChannels.map((label) => ({ label }))}
+              onRename={(index, label) =>
+                updateMarketingConfig({
+                  campaignChannels: marketingConfig.campaignChannels.map((c, i) => (i === index ? (label as CampaignChannel) : c)),
+                })
+              }
+              onAdd={() =>
+                updateMarketingConfig({
+                  campaignChannels: [...marketingConfig.campaignChannels, "New campaign channel" as CampaignChannel],
+                })
+              }
+              onRemove={(index) => removeMarketingValue("campaignChannels", marketingConfig.campaignChannels[index])}
+            />
+
+            <CategoryList
+              title="Approved partnership types"
+              description="What kind of relationship a partner represents. A cash contribution with no recorded value is rejected at submission, because it quietly understates partnership value."
+              items={marketingConfig.partnershipTypes.map((label) => ({ label }))}
+              onRename={(index, label) =>
+                updateMarketingConfig({
+                  partnershipTypes: marketingConfig.partnershipTypes.map((c, i) => (i === index ? (label as PartnershipType) : c)),
+                })
+              }
+            />
+
+            <CategoryList
+              title="Approved programmes"
+              description="The programmes an enquiry can be interested in. A value outside this list is rejected rather than silently accepted."
+              items={marketingConfig.programmes.map((label) => ({ label }))}
+              onRename={(index, label) =>
+                updateMarketingConfig({
+                  programmes: marketingConfig.programmes.map((c, i) => (i === index ? label : c)),
+                })
+              }
+              onAdd={() => updateMarketingConfig({ programmes: [...marketingConfig.programmes, "New programme"] })}
+              onRemove={(index) => removeMarketingValue("programmes", marketingConfig.programmes[index])}
+            />
+
+            <CategoryList
+              title="Approved courses"
+              description="Course-level choices for an enquiry. The list starts empty until the client supplies it; add courses here."
+              items={marketingConfig.courses.map((label) => ({ label }))}
+              onRename={(index, label) =>
+                updateMarketingConfig({ courses: marketingConfig.courses.map((c, i) => (i === index ? label : c)) })
+              }
+              onAdd={() => updateMarketingConfig({ courses: [...marketingConfig.courses, "New course"] })}
+              onRemove={(index) => removeMarketingValue("courses", marketingConfig.courses[index])}
+            />
+
+            <CategoryList
+              title="Approved provinces"
+              description="Where an enquiry came from. A closed list, so the geographic read is comparable between months rather than depending on spelling."
+              items={marketingConfig.provinces.map((label) => ({ label }))}
+              onRename={(index, label) =>
+                updateMarketingConfig({
+                  provinces: marketingConfig.provinces.map((c, i) => (i === index ? label : c)),
+                })
+              }
+            />
+          </div>
+        </AdminSection>
+
+        <AdminSection
+          title="Farmer Support Configuration"
+          note="What counts, and what may be named"
+          {...panel("farming")}
+        >
+          <div className="card-surface flex flex-col gap-5 rounded-3xl border border-ink/10 p-6 shadow-sm">
+            <div className="rounded-2xl border border-dashed border-ink/25 bg-white/40 p-4">
+              <p className="text-sm font-semibold text-ink">Seven of the nine Farmer Support figures have no approved threshold</p>
+              <p className="mt-1 text-xs leading-relaxed text-ink-soft/50">
+                Only <span className="font-medium text-ink-soft/70">Livestock Mortality Rate</span> carries confirmed
+                limits, because a Board-level escalation is open against it and the limits that triggered it must survive.
+                <span className="font-medium text-ink-soft/70"> Commercial Farm Revenue</span> carries a proposed target
+                only. The remaining figures report{" "}
+                <span className="font-medium text-ink-soft/70">Threshold not configured</span> rather than a
+                Green/Amber/Red verdict, because no limit has been approved for a farming figure yet. Approving one in the
+                KPI threshold table above switches the Early Warning System on for that figure immediately, with no code
+                change.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+              <label className="flex max-w-sm flex-col gap-1">
+                <span className="text-xs font-medium text-ink-soft/60">Farmer Support reporting frequency</span>
+                <select
+                  className="rounded-xl border border-ink/10 bg-white px-3 py-2 text-sm text-ink"
+                  value={farmingConfig.reportingFrequency}
+                  onChange={(e) =>
+                    updateFarmingConfig({
+                      reportingFrequency: e.target.value as typeof farmingConfig.reportingFrequency,
+                    })
+                  }
+                >
+                  {OPERATIONS_FREQUENCY_OPTIONS.map((f) => (
+                    <option key={f} value={f}>
+                      {f}
+                    </option>
+                  ))}
+                </select>
+                <span className="text-[11px] text-ink-soft/40">
+                  Drives the calculated next submission date for every Farmer Support cycle. Per Season is the default, because a
+                  crop cycle and a livestock cycle are both seasonal: a monthly cycle would report the same standing herd
+                  and the same standing water meter reading twelve times and make them look like they moved.
+                </span>
+              </label>
+
+              <label className="flex max-w-[120px] flex-col gap-1">
+                <span className="text-xs font-medium text-ink-soft/60">Currency symbol</span>
+                <input
+                  type="text"
+                  maxLength={3}
+                  className="rounded-xl border border-ink/10 bg-white px-3 py-2 text-sm text-ink"
+                  value={farmingConfig.currencySymbol}
+                  onChange={(e) => updateFarmingConfig({ currencySymbol: e.target.value })}
+                />
+                <span className="text-[11px] text-ink-soft/40">
+                  Display only, for sales value and cost lines. Every amount is stored as a plain number, so changing
+                  this changes presentation and never the figures.
+                </span>
+              </label>
+            </div>
+
+            <div className="rounded-2xl border border-dashed border-ink/25 bg-white/40 p-4">
+              <p className="text-sm font-semibold text-ink">Whether suspected deaths count is a policy decision</p>
+              <p className="mt-1 text-xs leading-relaxed text-ink-soft/50">
+                The mortality rate is deaths over stock on hand, and a suspected or disputed death moves it materially.
+                Switching this on includes every recorded death in the rate; switched off, only deaths marked confirmed for
+                the rate are counted, and the rest stay on the register as a record without inflating the figure the
+                Board sees. Individual records can always be excluded regardless of this setting.
+              </p>
+              <label className="mt-3 flex max-w-sm flex-col gap-1">
+                <span className="text-xs font-medium text-ink-soft/60">Count suspected deaths in the mortality rate</span>
+                <select
+                  className="rounded-xl border border-ink/10 bg-white px-3 py-2 text-sm text-ink"
+                  value={farmingConfig.mortalityCountsSuspected ? "yes" : "no"}
+                  onChange={(e) => updateFarmingConfig({ mortalityCountsSuspected: e.target.value === "yes" })}
+                >
+                  <option value="no">No, confirmed deaths only</option>
+                  <option value="yes">Yes, include suspected deaths</option>
+                </select>
+              </label>
+            </div>
+
+            <div className="rounded-2xl border border-dashed border-ink/25 bg-white/40 p-4">
+              <p className="text-sm font-semibold text-ink">An empty register is a gap, never a completed section</p>
+              <p className="mt-1 text-xs leading-relaxed text-ink-soft/50">
+                All seven Farmer Support registers are typed in, so a submission with nothing in a register would otherwise
+                validate as finished and report every figure as no data. Each register therefore has to hold at least one
+                row, or be explicitly marked Not Applicable. A month with genuinely no disease is recorded as Not
+                Applicable, which is a deliberate exclusion rather than missing evidence, and the two are never conflated.
+              </p>
+            </div>
+
+            <CategoryList
+              title="Approved crops and enterprises"
+              description="What is grown on the farm. Drives the per-crop production breakdown, so it is a closed list rather than free text."
+              items={farmingConfig.crops.map((label) => ({ label }))}
+              onRename={(index, label) =>
+                updateFarmingConfig({ crops: farmingConfig.crops.map((c, i) => (i === index ? label : c)) })
+              }
+            />
+
+            <CategoryList
+              title="Approved plots and areas"
+              description="Where a harvest was recorded. Closing this list keeps area figures comparable between seasons."
+              items={farmingConfig.plots.map((label) => ({ label }))}
+              onRename={(index, label) =>
+                updateFarmingConfig({ plots: farmingConfig.plots.map((c, i) => (i === index ? label : c)) })
+              }
+            />
+
+            <CategoryList
+              title="Approved livestock groups"
+              description="Species groups. The mortality and disease rates are both divided by stock on hand from this list, so a group that changes name changes what the rate is measured against."
+              items={farmingConfig.livestockCategories.map((label) => ({ label }))}
+              onRename={(index, label) =>
+                updateFarmingConfig({
+                  livestockCategories: farmingConfig.livestockCategories.map((c, i) =>
+                    i === index ? (label as FarmingConfig["livestockCategories"][number]) : c
+                  ),
+                })
+              }
+            />
+
+            <CategoryList
+              title="Approved mortality causes"
+              description="Why an animal died. A closed list so causes aggregate into the same category next season, and so biosecurity reporting stays consistent."
+              items={farmingConfig.mortalityCauses.map((label) => ({ label }))}
+              onRename={(index, label) =>
+                updateFarmingConfig({
+                  mortalityCauses: farmingConfig.mortalityCauses.map((c, i) =>
+                    i === index ? (label as FarmingConfig["mortalityCauses"][number]) : c
+                  ),
+                })
+              }
+            />
+
+            <CategoryList
+              title="Approved diseases"
+              description="Disease names taken from the veterinary record. Editing this changes what a case counts as in the incidence rate."
+              items={farmingConfig.diseases.map((label) => ({ label }))}
+              onRename={(index, label) =>
+                updateFarmingConfig({ diseases: farmingConfig.diseases.map((c, i) => (i === index ? label : c)) })
+              }
+            />
+
+            <CategoryList
+              title="Approved water sources"
+              description="Where water was drawn from. Recorded as read on the meter, in the meter's own unit rather than converted."
+              items={farmingConfig.waterSources.map((label) => ({ label }))}
+              onRename={(index, label) =>
+                updateFarmingConfig({
+                  waterSources: farmingConfig.waterSources.map((c, i) =>
+                    i === index ? (label as FarmingConfig["waterSources"][number]) : c
+                  ),
+                })
+              }
+            />
+
+            <CategoryList
+              title="Approved sales channels"
+              description="Where produce was sold. A closed list so channel revenue is comparable between seasons."
+              items={farmingConfig.salesChannels.map((label) => ({ label }))}
+              onRename={(index, label) =>
+                updateFarmingConfig({ salesChannels: farmingConfig.salesChannels.map((c, i) => (i === index ? label : c)) })
+              }
+            />
+
+            <CategoryList
+              title="Approved cost categories"
+              description="What the money was spent on. The feed cost ratio is derived from the Feed line in this list, so removing Feed changes what that figure reports."
+              items={farmingConfig.costCategories.map((label) => ({ label }))}
+              onRename={(index, label) =>
+                updateFarmingConfig({
+                  costCategories: farmingConfig.costCategories.map((c, i) =>
+                    i === index ? (label as FarmingConfig["costCategories"][number]) : c
+                  ),
+                })
+              }
+            />
+
+            <CategoryList
+              title="Approved cost centres"
+              description="Which part of the farm carried the cost, so a cost total can be split between crops and livestock."
+              items={farmingConfig.costCentres.map((label) => ({ label }))}
+              onRename={(index, label) =>
+                updateFarmingConfig({ costCentres: farmingConfig.costCentres.map((c, i) => (i === index ? label : c)) })
+              }
+            />
+          </div>
+        </AdminSection>
+
+        <AdminSection
+          title="Alumni Configuration"
+          note="Who counts, and who may be named"
+          {...panel("alumni")}
+        >
+          <div className="card-surface flex flex-col gap-5 rounded-3xl border border-ink/10 p-6 shadow-sm">
+            <div className="rounded-2xl border border-dashed border-ink/25 bg-white/40 p-4">
+              <p className="text-sm font-semibold text-ink">Twelve of the thirteen Alumni KPIs have no approved threshold</p>
+              <p className="mt-1 text-xs leading-relaxed text-ink-soft/50">
+                Only <span className="font-medium text-ink-soft/70">Alumni Economically Active Rate</span> carries
+                approved limits, because it was already on the dashboard before this tracer study existed. The twelve new
+                figures report <span className="font-medium text-ink-soft/70">Threshold not configured</span> rather than a
+                Green/Amber/Red verdict, because no limit has been approved for an Alumni figure yet. Approving one in the
+                KPI threshold table above switches the Early Warning System on for that figure immediately, with no code
+                change.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+              <label className="flex max-w-sm flex-col gap-1">
+                <span className="text-xs font-medium text-ink-soft/60">Alumni reporting frequency</span>
+                <select
+                  className="rounded-xl border border-ink/10 bg-white px-3 py-2 text-sm text-ink"
+                  value={alumniConfig.reportingFrequency}
+                  onChange={(e) =>
+                    updateAlumniConfig({
+                      reportingFrequency: e.target.value as typeof alumniConfig.reportingFrequency,
+                    })
+                  }
+                >
+                  {ALUMNI_FREQUENCY_OPTIONS.map((f) => (
+                    <option key={f} value={f}>
+                      {f}
+                    </option>
+                  ))}
+                </select>
+                <span className="text-[11px] text-ink-soft/40">
+                  Drives the calculated next submission date for every Alumni cycle. Tracer studies run after graduates
+                  have had time to settle, so 6 Months After Graduation is the default rather than a monthly cycle that
+                  would re-ask the same people about the same placement.
+                </span>
+              </label>
+
+              <label className="flex max-w-[120px] flex-col gap-1">
+                <span className="text-xs font-medium text-ink-soft/60">Currency symbol</span>
+                <input
+                  type="text"
+                  maxLength={3}
+                  className="rounded-xl border border-ink/10 bg-white px-3 py-2 text-sm text-ink"
+                  value={alumniConfig.currencySymbol}
+                  onChange={(e) => updateAlumniConfig({ currencySymbol: e.target.value })}
+                />
+                <span className="text-[11px] text-ink-soft/40">
+                  Display only, for market revenue and loan balances. Every amount is stored as a plain number, so
+                  changing this changes presentation and never the figures.
+                </span>
+              </label>
+            </div>
+
+            <div className="rounded-2xl border border-dashed border-ink/25 bg-white/40 p-4">
+              <p className="text-sm font-semibold text-ink">Which statuses count as economically active</p>
+              <p className="mt-1 text-xs leading-relaxed text-ink-soft/50">
+                The headline Alumni rate counts anyone in an approved active status, so adding a status to the employment
+                list immediately changes the headline figure for every future study.{" "}
+                <span className="font-medium text-ink-soft/70">Unemployed - seeking</span> and{" "}
+                <span className="font-medium text-ink-soft/70">In further education</span> are recorded states that are
+                deliberately not counted as active, because counting them would let a programme raise its own result by
+                recording graduates who have not started work.{" "}
+                <span className="font-medium text-ink-soft/70">Unknown</span> exists in the vocabulary so somebody who
+                could not be reached has an honest place to be recorded rather than being guessed at.
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-dashed border-ink/25 bg-white/40 p-4">
+              <p className="text-sm font-semibold text-ink">A thin sample is reported, not refused</p>
+              <p className="mt-1 text-xs leading-relaxed text-ink-soft/50">
+                The minimum response rate below is a reporting threshold rather than a KPI threshold: it raises no Early
+                Warning, it decides whether a study is flagged as thin on the dashboard and on the review page. Lowering it
+                makes thin studies read as adequate, so it is set where the department can defend it. A cohort that is hard
+                to reach still gets reported, because that is the cohort whose situation most needs reporting.
+              </p>
+              <label className="mt-3 flex max-w-[160px] flex-col gap-1">
+                <span className="text-xs font-medium text-ink-soft/60">Minimum response rate</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  step={1}
+                  className="rounded-xl border border-ink/10 bg-white px-3 py-2 text-sm text-ink"
+                  value={alumniConfig.minimumResponseRatePct}
+                  onChange={(e) => updateAlumniConfig({ minimumResponseRatePct: Number(e.target.value) })}
+                />
+                <span className="text-[11px] text-ink-soft/40">
+                  Percent of the cohort that has to be traced before a study is treated as representative. Studies below
+                  this are flagged, not blocked.
+                </span>
+              </label>
+            </div>
+
+            <CategoryList
+              title="Approved employment statuses"
+              description="What a traced graduate is doing. The headline economically active rate is derived from this list, so editing it changes what counts as active."
+              items={alumniConfig.employmentStatuses.map((label) => ({ label }))}
+              onRename={(index, label) =>
+                updateAlumniConfig({
+                  employmentStatuses: alumniConfig.employmentStatuses.map((c, i) =>
+                    i === index ? (label as AlumniConfig["employmentStatuses"][number]) : c
+                  ),
+                })
+              }
+            />
+
+            <CategoryList
+              title="Approved tracing methods"
+              description="How a graduate was reached. Recorded because the method changes who is easy to find, which is exactly the bias a tracer study has to disclose."
+              items={alumniConfig.tracingMethods.map((label) => ({ label }))}
+              onRename={(index, label) =>
+                updateAlumniConfig({
+                  tracingMethods: alumniConfig.tracingMethods.map((c, i) =>
+                    i === index ? (label as AlumniConfig["tracingMethods"][number]) : c
+                  ),
+                })
+              }
+            />
+
+            <CategoryList
+              title="Approved business sectors"
+              description="What sector a traced business operates in, which is what makes the survival rate comparable between cohorts."
+              items={alumniConfig.businessSectors.map((label) => ({ label }))}
+              onRename={(index, label) =>
+                updateAlumniConfig({
+                  businessSectors: alumniConfig.businessSectors.map((c, i) =>
+                    i === index ? (label as AlumniConfig["businessSectors"][number]) : c
+                  ),
+                })
+              }
+            />
+
+            <CategoryList
+              title="Approved crops"
+              description="What is grown on a traced farm. Yield per hectare is only comparable between crops if the crop list is closed."
+              items={alumniConfig.crops.map((label) => ({ label }))}
+              onRename={(index, label) =>
+                updateAlumniConfig({
+                  crops: alumniConfig.crops.map((c, i) =>
+                    i === index ? (label as AlumniConfig["crops"][number]) : c
+                  ),
+                })
+              }
+            />
+
+            <CategoryList
+              title="Approved mass units"
+              description="The unit a harvest was weighed in. Recorded as measured and never converted, because a converted total is a claim nobody on the farm can check."
+              items={alumniConfig.massUnits.map((label) => ({ label }))}
+              onRename={(index, label) =>
+                updateAlumniConfig({
+                  massUnits: alumniConfig.massUnits.map((c, i) =>
+                    i === index ? (label as AlumniConfig["massUnits"][number]) : c
+                  ),
+                })
+              }
+            />
+
+            <CategoryList
+              title="Approved livestock categories"
+              description="Species groups on a traced farm. Used to separate crop yield from livestock output rather than adding unlike quantities together."
+              items={alumniConfig.livestockCategories.map((label) => ({ label }))}
+              onRename={(index, label) =>
+                updateAlumniConfig({
+                  livestockCategories: alumniConfig.livestockCategories.map((c, i) =>
+                    i === index ? (label as AlumniConfig["livestockCategories"][number]) : c
+                  ),
+                })
+              }
+            />
+
+            <CategoryList
+              title="Approved loan statuses"
+              description="Where a loan sits. The repayment rate is derived from this list, and In Arrears is deliberately part of it so arrears are recorded rather than avoided."
+              items={alumniConfig.loanStatuses.map((label) => ({ label }))}
+              onRename={(index, label) =>
+                updateAlumniConfig({
+                  loanStatuses: alumniConfig.loanStatuses.map((c, i) =>
+                    i === index ? (label as AlumniConfig["loanStatuses"][number]) : c
+                  ),
+                })
+              }
+            />
+
+            <CategoryList
+              title="Approved referral channels"
+              description="How a referred graduate heard about the programme. A closed list keeps referral conversion comparable between cohorts."
+              items={alumniConfig.referralChannels.map((label) => ({ label }))}
+              onRename={(index, label) =>
+                updateAlumniConfig({
+                  referralChannels: alumniConfig.referralChannels.map((c, i) =>
+                    i === index ? (label as AlumniConfig["referralChannels"][number]) : c
+                  ),
+                })
+              }
+            />
+
+            <CategoryList
+              title="Approved referral outcomes"
+              description="What a referral became. Only the enrolled outcomes count in the conversion rate, so this list is a policy decision rather than a label list."
+              items={alumniConfig.referralOutcomes.map((label) => ({ label }))}
+              onRename={(index, label) =>
+                updateAlumniConfig({
+                  referralOutcomes: alumniConfig.referralOutcomes.map((c, i) =>
+                    i === index ? (label as AlumniConfig["referralOutcomes"][number]) : c
+                  ),
+                })
+              }
+            />
+
+            <CategoryList
+              title="Approved market types"
+              description="The kind of market a graduate sells through. Market participation counts anyone who sold, so this list decides what counts as participating."
+              items={alumniConfig.marketTypes.map((label) => ({ label }))}
+              onRename={(index, label) =>
+                updateAlumniConfig({
+                  marketTypes: alumniConfig.marketTypes.map((c, i) =>
+                    i === index ? (label as AlumniConfig["marketTypes"][number]) : c
+                  ),
+                })
+              }
+            />
+
+            <CategoryList
+              title="Approved sale frequencies"
+              description="How often a graduate sells. Separates a one-off cash sale from a trading business, which are very different claims about market participation."
+              items={alumniConfig.saleFrequencies.map((label) => ({ label }))}
+              onRename={(index, label) =>
+                updateAlumniConfig({
+                  saleFrequencies: alumniConfig.saleFrequencies.map((c, i) =>
+                    i === index ? (label as AlumniConfig["saleFrequencies"][number]) : c
+                  ),
+                })
+              }
+            />
+
+            <CategoryList
+              title="Approved engagement activities"
+              description="What counts as staying engaged. The engagement rate is derived from this list, so widening it raises the rate without anybody doing anything."
+              items={alumniConfig.engagementActivities.map((label) => ({ label }))}
+              onRename={(index, label) =>
+                updateAlumniConfig({
+                  engagementActivities: alumniConfig.engagementActivities.map((c, i) =>
+                    i === index ? (label as AlumniConfig["engagementActivities"][number]) : c
+                  ),
+                })
+              }
+            />
+          </div>
+        </AdminSection>
+
+        <AdminSection
+          title="Business Development Configuration"
+          note="The choices BD owns"
+          {...panel("bd")}
+        >
+          <div className="card-surface flex flex-col gap-5 rounded-3xl border border-ink/10 p-6 shadow-sm">
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+              <label className="flex max-w-sm flex-col gap-1">
+                <span className="text-xs font-medium text-ink-soft/60">BD reporting frequency</span>
+                <select
+                  className="rounded-xl border border-ink/10 bg-white px-3 py-2 text-sm text-ink"
+                  value={bdConfig.reportingFrequency}
+                  onChange={(e) => updateBdConfig({ reportingFrequency: e.target.value as typeof bdConfig.reportingFrequency })}
+                >
+                  {OPERATIONS_FREQUENCY_OPTIONS.map((f) => (
+                    <option key={f} value={f}>
+                      {f}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex max-w-[140px] flex-col gap-1">
+                <span className="text-xs font-medium text-ink-soft/60">Minimum contacts per quarter</span>
+                <input
+                  type="number"
+                  min={1}
+                  className="rounded-xl border border-ink/10 bg-white px-3 py-2 text-sm text-ink"
+                  value={bdConfig.minContactsPerQuarter}
+                  onChange={(e) => updateBdConfig({ minContactsPerQuarter: Number(e.target.value) })}
+                />
+              </label>
+              <label className="flex max-w-[140px] flex-col gap-1">
+                <span className="text-xs font-medium text-ink-soft/60">Awaiting funding limit (days)</span>
+                <input
+                  type="number"
+                  min={1}
+                  className="rounded-xl border border-ink/10 bg-white px-3 py-2 text-sm text-ink"
+                  value={bdConfig.awaitingFundingMaxDays}
+                  onChange={(e) => updateBdConfig({ awaitingFundingMaxDays: Number(e.target.value) })}
+                />
+              </label>
+            </div>
+
+            <CategoryList
+              title="Lead statuses"
+              description="The Status dropdown on a lead, in this order. Proposal and Converted drive the proposal stage and project creation, so they cannot be renamed or removed."
+              items={bdConfig.leadStatuses.map((label) => ({ label }))}
+              lockedLabels={[LEAD_STATUS_PROPOSAL, LEAD_STATUS_CONVERTED]}
+              onRename={(index, label) => renameBdValue("leadStatuses", index, label)}
+              onAdd={() => updateBdConfig({ leadStatuses: [...bdConfig.leadStatuses, "New status"] })}
+              onRemove={(index) => removeBdValue("leadStatuses", bdConfig.leadStatuses[index])}
+            />
+            <CategoryList
+              title="Proposal stages"
+              description="The second dropdown, shown while a lead is at Proposal. The proposal figures use Not set, Drafted, Won and Lost, so those cannot be renamed or removed."
+              items={bdConfig.proposalStages.map((label) => ({ label }))}
+              lockedLabels={REQUIRED_PROPOSAL_STAGES}
+              onRename={(index, label) => renameBdValue("proposalStages", index, label)}
+              onAdd={() => updateBdConfig({ proposalStages: [...bdConfig.proposalStages, "New stage"] })}
+              onRemove={(index) => removeBdValue("proposalStages", bdConfig.proposalStages[index])}
+            />
+            <CategoryList
+              title="Lead next actions"
+              description="Choices on the Next action dropdown for a lead."
+              items={bdConfig.nextActions.map((label) => ({ label }))}
+              onRename={(index, label) =>
+                updateBdConfig({ nextActions: bdConfig.nextActions.map((c, i) => (i === index ? label : c)) })
+              }
+              onAdd={() => updateBdConfig({ nextActions: [...bdConfig.nextActions, "New next action"] })}
+              onRemove={(index) => updateBdConfig({ nextActions: bdConfig.nextActions.filter((_, i) => i !== index) })}
+            />
+            <CategoryList
+              title="Project statuses"
+              description="The badge on an Active Project record. Separate from the funding stage: a funded project can still be Parked."
+              items={bdConfig.projectStatuses.map((label) => ({ label }))}
+              onRename={(index, label) =>
+                updateBdConfig({ projectStatuses: bdConfig.projectStatuses.map((c, i) => (i === index ? label : c)) })
+              }
+              onAdd={() => updateBdConfig({ projectStatuses: [...bdConfig.projectStatuses, "New project status"] })}
+              onRemove={(index) =>
+                updateBdConfig({ projectStatuses: bdConfig.projectStatuses.filter((_, i) => i !== index) })
+              }
+            />
+            <CategoryList
+              title="Contact channels"
+              description="Channels a project contact can be recorded against."
+              items={bdConfig.contactChannels.map((label) => ({ label }))}
+              onRename={(index, label) =>
+                updateBdConfig({ contactChannels: bdConfig.contactChannels.map((c, i) => (i === index ? label : c)) })
+              }
+              onAdd={() => updateBdConfig({ contactChannels: [...bdConfig.contactChannels, "New channel"] })}
+              onRemove={(index) => updateBdConfig({ contactChannels: bdConfig.contactChannels.filter((_, i) => i !== index) })}
+            />
+            <CategoryList
+              title="Project report frequencies"
+              description="Cadences available when setting a project's reporting schedule."
+              items={bdConfig.reportFrequencies.map((label) => ({ label }))}
+              onRename={(index, label) =>
+                updateBdConfig({ reportFrequencies: bdConfig.reportFrequencies.map((c, i) => (i === index ? label : c)) })
+              }
+              onAdd={() => updateBdConfig({ reportFrequencies: [...bdConfig.reportFrequencies, "New frequency"] })}
+              onRemove={(index) => updateBdConfig({ reportFrequencies: bdConfig.reportFrequencies.filter((_, i) => i !== index) })}
+            />
+            <CategoryList
+              title="Report types"
+              description="Report types available when generating a project's reporting schedule."
+              items={bdConfig.reportTypes.map((label) => ({ label }))}
+              onRename={(index, label) =>
+                updateBdConfig({ reportTypes: bdConfig.reportTypes.map((c, i) => (i === index ? label : c)) })
+              }
+              onAdd={() => updateBdConfig({ reportTypes: [...bdConfig.reportTypes, "New report type"] })}
+              onRemove={(index) => updateBdConfig({ reportTypes: bdConfig.reportTypes.filter((_, i) => i !== index) })}
+            />
+          </div>
+        </AdminSection>
+
+        <AdminSection
+          title="Audit Log"
+          note="Who changed what, and when"
+          count={auditLog.length}
+          {...panel("audit")}
+        >
+          <p className="mb-3 text-xs text-ink-soft/40">
+            Kept for this demo session only. Status and stage changes are recorded here, not only on the row.
+          </p>
+          <div className="card-surface overflow-hidden rounded-3xl border border-ink/10 shadow-sm">
+            {auditLog.length === 0 ? (
+              <p className="p-4 text-sm text-ink-soft/40">
+                Nothing recorded yet. Submissions, threshold changes and due-date overrides are logged here.
+              </p>
+            ) : (
+              <FilteredTable rows={[...auditLog].reverse()} searchLabel="Search audit log" textOf={(a) => `${a.summary} ${departmentDisplayName(a.department)}`} ownerOf={(a) => a.actor} dateOf={(a) => a.timestamp.slice(0, 10)}>
+  {(visible) => (
+  <table className="w-full text-left text-sm">
+                <thead className="border-b border-ink/10 bg-ink/[0.03] text-xs uppercase text-ink-soft/40">
+                  <tr>
+                    <th className="px-4 py-2.5 font-medium">When</th>
+                    <th className="px-4 py-2.5 font-medium">Who</th>
+                    <th className="px-4 py-2.5 font-medium">Department</th>
+                    <th className="px-4 py-2.5 font-medium">Change</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visible.map((a) => (
+                    <tr key={a.id} className="border-b border-ink/5 last:border-0">
+                      <td className="px-4 py-2 text-xs text-ink-soft/50">
+                        {new Date(a.timestamp).toLocaleString("en-ZA")}
+                      </td>
+                      <td className="px-4 py-2 text-ink-soft/70">{a.actor}</td>
+                      <td className="px-4 py-2 text-ink-soft/70">{departmentDisplayName(a.department)}</td>
+                      <td className="px-4 py-2 text-ink-soft/80">{a.summary}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+  )}
+  </FilteredTable>
+            )}
+          </div>
+        </AdminSection>
+
+        <AdminSection
+          title="Escalation Rules"
+          note="Who is told when a figure turns amber or red"
+          {...panel("escalation")}
+        >
+          <div className="card-surface rounded-3xl border border-ink/10 p-6 shadow-sm">
+            <p className="text-sm text-ink-soft/70">Green → Monitor. Amber → Department Manager + Corrective Action. Red → Executive Management → Board → Immediate Intervention.</p>
+            <p className="mt-2 text-xs text-ink-soft/40">
+              Escalation recipients are configurable per department in a production build; this demo uses fixed
+              role-based routing shown above.
+            </p>
+          </div>
+        </AdminSection>
+
+        <AdminSection
+          title="To Confirm Register"
+          note="Open items, not yet resolved"
+          count={TO_CONFIRM_REGISTER.length}
+          {...panel("confirm")}
+        >
+          <div className="rounded-3xl border border-dashed border-ink/20 bg-white/40 p-6">
+            <ul className="flex flex-col gap-2">
+              {TO_CONFIRM_REGISTER.map((item, i) => (
+                <li key={i} className="text-sm text-ink-soft/70">
+                  <span className="font-medium text-ink-soft/90">{item.item}</span>
+                  {item.note && <span className="text-ink-soft/50"> - {item.note}</span>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </AdminSection>
+      </div>
+    </div>
   );
 }

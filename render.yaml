@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: buhle-dashboard-staging
+    runtime: static
+    repo: https://github.com/SaphoM/buhle-dashboard
+    branch: staging
+    buildCommand: npm ci && npm run build
+    startCommand: echo "static"
+    staticPublishPath: ./dist
+    envVars:
+      - key: VITE_BASE_PATH
+        value: /

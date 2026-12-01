@@ -204,3 +204,42 @@ describe("every register", () => {
     expect([...visited].length, [...visited].join(", ")).toBe(registers);
   });
 });
+
+describe("campaign cards", () => {
+  const LABELS = ["Channel", "Status", "Start", "End", "Budget", "Spend", "Reach"];
+
+  async function openCampaigns() {
+    const user = userEvent.setup();
+    open(MarketingSubmitDataModal);
+    await user.click(screen.getByRole("button", { name: /^Campaigns/ }));
+    return user;
+  }
+
+  it("labels the same fields in the same order on every closed card", async () => {
+    await openCampaigns();
+    const cards = screen.getAllByTestId("campaign-card");
+    expect(cards.length).toBeGreaterThan(1);
+    for (const card of cards) {
+      const row = within(card).getByTestId("campaign-fields");
+      expect(viewLabels(row)).toEqual(LABELS);
+      expect(row.className).toContain("grid-cols-2");
+      expect(row.className).toContain("sm:grid-cols-4");
+      expect(field(row, "Start")).toMatch(/^(\d{4}\/\d{2}\/\d{2}|-)$/);
+      expect(field(row, "Budget")).toMatch(/^(R\s[\d\s]+|-)$/);
+    }
+    const heading = within(cards[0]).getByTestId("campaign-fields").querySelector("dt")!.className;
+    expect(heading).toContain("uppercase");
+    expect(leftovers()).toEqual([]);
+  });
+
+  it("shows each status once, and drops the row while the card is open", async () => {
+    const user = await openCampaigns();
+    const card = screen.getAllByTestId("campaign-card")[0];
+    const status = field(within(card).getByTestId("campaign-fields"), "Status")!;
+    expect(within(card).getAllByText(status)).toHaveLength(1);
+    await user.click(within(card).getByRole("button", { name: /^Expand record: / }));
+    expect(within(card).queryByTestId("campaign-fields")).toBeNull();
+    expect(repeated(viewLabels(card))).toEqual([]);
+  });
+});
+

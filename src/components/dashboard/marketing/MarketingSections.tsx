@@ -1,3 +1,4 @@
+import { CampaignFieldRow } from "./CampaignFieldRow";
 import { formatMoney } from "../../../data/format";
 import { formatDate } from "../../../data/format";
 import { useToast } from "../../common/ToastContext";
@@ -767,12 +768,16 @@ export function CampaignSection({
                     // An open card takes the full width so its fields have room.
                     <div key={row.id} data-testid="campaign-card" className={expanded ? "lg:col-span-2" : ""}>
                     <RecordBlock<CampaignRecord>
-                      card={<CampaignBars campaign={source} />}
-                      badge={row.channel ? <StatusChip status={row.channel} tone="blue" compact /> : null}
+                      card={
+                        <>
+                          {/* Open, the card lists every field, so the summary row steps aside. */}
+                          {!expanded && <CampaignFieldRow campaign={row} currencySymbol={config.currencySymbol} />}
+                          <CampaignBars campaign={source} />
+                        </>
+                      }
                       row={source}
                       index={index}
                       summaryColumns={summaryColumns}
-                      status={row.status}
                       highlight={editor.highlightId === row.id}
                       expanded={expanded}
                       editing={isEditing}

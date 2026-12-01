@@ -29,7 +29,7 @@ export function RecordHeaderRow<T>({
     <div
       aria-hidden="true"
       data-testid="record-header"
-      className={`${ROW.frame} sticky top-0 z-10 hidden rounded-xl border border-ink/10 bg-white py-2 text-[10px] font-semibold uppercase tracking-wide text-ink-soft/50 sm:flex`}
+      className={`${ROW.frame} sticky top-0 z-10 hidden rounded-xl border border-ink/10 bg-white py-2 ${ROW.heading} sm:flex`}
     >
       <span className={ROW.main}>
         <span className={ROW.chevron} />
@@ -151,7 +151,9 @@ export function RecordBlock<T extends { id: string }>({
         highlight ? "border-butter-dark ring-2 ring-butter-dark/40" : "border-ink/10"
       }`}
     >
-      <div className={`${ROW.frame} ${ROW.wrap} py-2 hover:bg-ink/[0.02]`}>
+      <div
+        className={`${ROW.frame} ${badge !== undefined || status !== undefined ? ROW.wrap : ""} py-2 hover:bg-ink/[0.02]`}
+      >
         <button
           type="button"
           aria-label={`${expanded ? "Collapse" : "Expand"} record: ${recordName}`}

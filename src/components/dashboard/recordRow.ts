@@ -7,8 +7,8 @@ import type { SummaryColumn } from "./RecordBlock";
 export const ROW = {
   frame: "flex items-center gap-2 px-3",
   /** On a phone the name takes the first line; chips and pencil go under it. */
-  wrap: "max-sm:flex-wrap",
-  main: "flex min-w-0 flex-1 items-center gap-3 max-sm:basis-full",
+  wrap: "max-sm:flex-wrap max-sm:[&>button:first-child]:basis-full",
+  main: "flex min-w-0 flex-1 items-center gap-3",
   chevron: "w-3.5 shrink-0",
   first: "min-w-0 flex-[1.4]",
   /** Later columns drop out as the screen narrows. */
@@ -17,6 +17,8 @@ export const ROW = {
   status: "flex w-28 shrink-0 justify-start overflow-hidden max-sm:w-auto sm:w-40",
   pencil: "flex w-7 shrink-0 justify-center max-sm:ml-auto",
   right: "text-right tabular-nums",
+  /** The look of a column heading, wherever one is drawn. */
+  heading: "text-[10px] font-semibold uppercase tracking-wide text-ink-soft/50",
 } as const;
 
 /** At most this many columns show in a collapsed row. */

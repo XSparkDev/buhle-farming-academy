@@ -7,6 +7,7 @@ import { DEFAULT_TRACKED_PROJECTS, type TrackedProject } from "./projectTracker"
 import { computeNextDueDate, deriveNextReportingPeriod } from "./cycleEngine";
 import { getStatusForValue } from "./kpiEngine";
 import { nextActionStep } from "./actionFlow";
+import { isLate, REPORT_AUDIT, reportAuditId, reportAuditSummary, type ReportAuditEvent } from "./reportSubmission";
 import { realCycles, withoutFigures, type DataMode } from "./dataMode";
 import { reconcileRiskForKpi, createActionForRisk, type EwsAlert } from "./ewsEngine";
 import {
@@ -294,6 +295,8 @@ export interface DataStoreValue {
   /** Audits status changes already saved into a working draft. Safe to repeat. */
   recordMarketingStatusChanges: (report: MarketingReport, actor: string) => void;
   recordBdStatusChanges: (report: BdReport, actor: string) => void;
+  /** Audits a project report being submitted, or that being undone. */
+  recordReportAudit: (event: ReportAuditEvent, actor: string) => void;
   saveMarketingDraft: (report: MarketingReport, actor: string) => void;
   /** The full Marketing chain, identical in shape to the other departments:
    *  validate -> save -> calculate KPIs -> RAG -> evaluate EWS -> create/update
@@ -1406,6 +1409,21 @@ export function DataStoreProvider({
       },
       recordMarketingStatusChanges: (report, actor) => setAuditLog((prev) => marketingStatusAudit(prev, report, actor)),
       recordBdStatusChanges: (report, actor) => setAuditLog((prev) => bdStatusAudit(prev, report, actor)),
+      recordReportAudit: (event, actor) =>
+        setAuditLog((prev) => {
+          const id = reportAuditId(event);
+          if (prev.some((entry) => entry.id === id)) return prev;
+          const entry = auditEntry(actor, REPORT_AUDIT[event.kind].action, "Business Development", reportAuditSummary(event), {
+            action: REPORT_AUDIT[event.kind].label,
+            project: event.projectName,
+            report: `${event.reportType} (${event.period})`,
+            dueDate: event.dueDate,
+            submittedDate: event.submittedDate,
+            actionAt: event.at,
+            timing: isLate(event) ? "Late" : "On time",
+          });
+          return [...prev, { ...entry, id }];
+        }),
       saveMarketingDraft: (report, actor) => {
         const stamped: MarketingReport = { ...report, status: "Draft", savedAt: new Date().toISOString() };
         setMarketingReports((prev) => [...prev.filter((r) => r.id !== report.id), stamped]);

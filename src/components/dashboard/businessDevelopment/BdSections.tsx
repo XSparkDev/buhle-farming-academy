@@ -1,3 +1,4 @@
+import { enteredReportDates, type ReportAuditEvent } from "../../../data/reportSubmission";
 import { useOptionalDataStore } from "../../../data/DataStoreContext";
 import { formatTimestamp } from "../../../data/format";
 import { SectionControlsContext } from "../sectionChromeContext";
@@ -64,11 +65,9 @@ import {
 import { validateBdReport } from "../../../data/businessDevelopmentValidation";
 import {
   contactsThisQuarter,
-  localDate,
   projectPercent,
   stageForPercent,
   STAGE_PERCENT,
-  withSubmission,
   generateBdSectionCommentary,
   leadAttention,
   overdueReports,
@@ -633,6 +632,12 @@ export function LeadSection({
 // Section 2 - Active Projects
 // ---------------------------------------------------------------------------
 
+interface ReportSubmissionHandlers {
+  onQuickSubmit?: (projectId: string, rowId: string) => void;
+  /** Dates typed into the report table, once the record is saved. */
+  onReportDatesEntered?: (events: ReportAuditEvent[]) => void;
+}
+
 export function OpportunitySection({
   report,
   data,
@@ -648,7 +653,9 @@ export function OpportunitySection({
   edit,
   setEdit,
   editRef,
-}: SectionProps<BdOpportunitiesData> & RegisterEditProps<Opportunity>) {
+  onQuickSubmit,
+  onReportDatesEntered,
+}: SectionProps<BdOpportunitiesData> & RegisterEditProps<Opportunity> & ReportSubmissionHandlers) {
   const ownerSuggestions = useOwnerSuggestions();
   const change = useSectionChange(data, onChange);
   const summary = summariseOpportunities(report, config);
@@ -698,7 +705,11 @@ export function OpportunitySection({
       validateBdReport({ ...report, opportunities: { ...data, opportunities: [draft] } }, { config })
         .issues.filter((issue) => issue.section === "opportunities")
         .map((issue) => issue.message.replace(/^Project 1 - /, "")),
-    commit: (id, draft) => update(id, draft),
+    commit: (id, draft) => {
+      const entered = enteredReportDates(data.opportunities.find((r) => r.id === id), draft, new Date().toISOString());
+      update(id, draft);
+      if (entered.length > 0) onReportDatesEntered?.(entered);
+    },
     dropRow: (id) => change({ opportunities: data.opportunities.filter((r) => r.id !== id) }),
   });
   const { patchDraft } = editor;
@@ -777,16 +788,7 @@ export function OpportunitySection({
     >
       <ReportsDueStrip
         projects={data.opportunities}
-        onQuickSubmit={(projectId, rowId) => {
-          const today = localDate();
-          const project = data.opportunities.find((o) => o.id === projectId);
-          if (!project?.reporting) return;
-          update(projectId, { reporting: withSubmission(project.reporting, rowId, today) });
-          // An open edit of the same project must not undo this when saved.
-          if (edit?.id === projectId && edit.draft.reporting) {
-            patchDraft({ reporting: withSubmission(edit.draft.reporting, rowId, today) });
-          }
-        }}
+        onQuickSubmit={(projectId, rowId) => onQuickSubmit?.(projectId, rowId)}
       />
       <SectionPanel
   summary={<SectionCommentary storageKey="Opportunity summary"

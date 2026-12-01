@@ -12,6 +12,8 @@ export type ToastKind = "success" | "warning" | "error" | "info";
 export interface ToastAction {
   label: string;
   onClick: () => void;
+  /** How long the button stays available. */
+  durationMs?: number;
 }
 
 interface ToastItem {
@@ -22,7 +24,10 @@ interface ToastItem {
 }
 
 interface ToastContextValue {
-  success: (message: string, action?: ToastAction) => void;
+  /** Returns the toast's id, for dismiss. */
+  success: (message: string, action?: ToastAction) => string;
+  /** Takes a toast away early, e.g. when its Undo no longer applies. */
+  dismiss: (id: string) => void;
   error: (message: string) => void;
   warning: (message: string) => void;
   info: (message: string) => void;
@@ -81,8 +86,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     (kind: ToastKind, message: string, action?: ToastAction) => {
       const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       setToasts((prev) => [...prev, { id, kind, message, action }].slice(-MAX_VISIBLE));
-      const timer = setTimeout(() => dismiss(id), action ? ACTION_DURATION : DURATION[kind]);
+      const timer = setTimeout(() => dismiss(id), action ? action.durationMs ?? ACTION_DURATION : DURATION[kind]);
       timers.current.set(id, timer);
+      return id;
     },
     [dismiss]
   );
@@ -90,17 +96,19 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const value = useMemo<ToastContextValue>(
     () => ({
       success: (message, action) => push("success", message, action),
+      dismiss,
       error: (message) => push("error", message),
       warning: (message) => push("warning", message),
       info: (message) => push("info", message),
     }),
-    [push]
+    [push, dismiss]
   );
 
   return (
     <ToastContext.Provider value={value}>
       {children}
-      <div className="pointer-events-none fixed top-4 right-4 z-50 flex flex-col gap-2">
+      {/* Above every dialog (z-50), so a confirmation raised inside one is seen. */}
+      <div data-toast-region className="pointer-events-none fixed top-4 right-4 z-[100] flex flex-col gap-2">
         {toasts.map((t) => (
           <div
             key={t.id}

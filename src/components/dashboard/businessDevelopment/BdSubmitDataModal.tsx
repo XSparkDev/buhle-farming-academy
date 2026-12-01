@@ -1,3 +1,6 @@
+import { quickSubmitToast, reportPeriod, type ReportAuditEvent } from "../../../data/reportSubmission";
+import { QUICK_SUBMIT_UNDO_MS, withoutSubmission } from "./quickSubmit";
+import { localDate, reportRowsFor, withSubmission } from "../../../data/businessDevelopmentEngine";
 import { useDataNote } from "../../../data/useDataNote";
 import { useCloseKeepingDraft } from "../useCloseKeepingDraft";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -80,7 +83,7 @@ export function BdSubmitDataModal({ open, onClose,
   /** The step to start on, when a dashboard card opened the submission. */
   initialStep?: string;
 }) {
-  const { cycles, kpis, bdConfig, bdReports, submitBdReport, saveBdDraft, recordBdStatusChanges } = useDataStore();
+  const { cycles, kpis, bdConfig, bdReports, submitBdReport, saveBdDraft, recordBdStatusChanges, recordReportAudit } = useDataStore();
   const { user } = useAuth();
   const { note: dataNote } = useDataNote();
   const toast = useToast();
@@ -180,6 +183,81 @@ export function BdSubmitDataModal({ open, onClose,
     });
   }
 
+  // ---- project reports ---------------------------------------------------
+  // The Undo button outlives the render it was made in, so it reads the latest
+  // draft, and every change builds on the latest draft rather than a copy.
+  const latestWorking = useRef(working);
+  useEffect(() => {
+    latestWorking.current = working;
+  });
+  const undoToasts = useRef<string[]>([]);
+  const dismissUndo = () => {
+    undoToasts.current.forEach(toast.dismiss);
+    undoToasts.current = [];
+  };
+
+  function setReportSchedule(
+    projectId: string,
+    next: (reporting: NonNullable<Opportunity["reporting"]>) => NonNullable<Opportunity["reporting"]>
+  ) {
+    const apply = (project: Opportunity) =>
+      project.reporting ? { ...project, reporting: next(project.reporting) } : project;
+    revise((current) => ({
+      ...current,
+      opportunities: {
+        ...current.opportunities,
+        opportunities: current.opportunities.opportunities.map((p) => (p.id === projectId ? apply(p) : p)),
+      },
+    }));
+    // An open edit of the same project must not undo this when it is saved.
+    setProjectEdit((edit) => (edit?.id === projectId ? { ...edit, draft: apply(edit.draft) } : edit));
+  }
+
+  const savedReport = (projectId: string, rowId: string) => {
+    const project = latestWorking.current?.opportunities.opportunities.find((p) => p.id === projectId);
+    return { project, row: reportRowsFor(project?.reporting).find((r) => r.id === rowId) };
+  };
+
+  function quickSubmit(projectId: string, rowId: string) {
+    const { project, row } = savedReport(projectId, rowId);
+    if (!project?.reporting || !row || row.submittedDate) return;
+    const at = new Date();
+    const event: ReportAuditEvent = {
+      kind: "quick",
+      projectId,
+      projectName: project.opportunityName || project.client || "Untitled project",
+      rowId,
+      reportType: row.reportType,
+      period: reportPeriod(project.reporting.frequency, row.dueDate),
+      dueDate: row.dueDate,
+      submittedDate: localDate(at),
+      at: at.toISOString(),
+    };
+    const before = project.reporting;
+    setReportSchedule(projectId, (reporting) => withSubmission(reporting, rowId, event.submittedDate));
+    recordReportAudit(event, actorName);
+    undoToasts.current.push(
+      toast.success(quickSubmitToast(event), {
+        label: "Undo",
+        durationMs: QUICK_SUBMIT_UNDO_MS,
+        onClick: () => undoQuickSubmit.current(event, before),
+      })
+    );
+  }
+
+  const undoQuickSubmit = useRef((_event: ReportAuditEvent, _before: NonNullable<Opportunity["reporting"]>) => {});
+  useEffect(() => {
+    undoQuickSubmit.current = (event, before) => {
+      // A date changed by hand since then is left alone.
+      if (savedReport(event.projectId, event.rowId).row?.submittedDate !== event.submittedDate) {
+        toast.error("This report has changed since it was submitted, so it was not undone.");
+        return;
+      }
+      setReportSchedule(event.projectId, (reporting) => withoutSubmission(reporting, event.rowId, event.submittedDate, before));
+      recordReportAudit({ ...event, kind: "undo" }, actorName);
+    };
+  });
+
   function convertLead(lead: Lead) {
     const project = working && projectForConvertedLead(working, lead);
     if (!project) return;
@@ -265,6 +343,8 @@ export function BdSubmitDataModal({ open, onClose,
 
   async function handleSubmit() {
     if (!working) return;
+    // What is being sent can no longer be undone from a confirmation.
+    dismissUndo();
     const outcome = await submitBdReport(working, user?.name ?? "Unknown");
     if (!outcome.ok) {
       setIssues(outcome.issues);
@@ -286,6 +366,7 @@ export function BdSubmitDataModal({ open, onClose,
   }
 
   function handleClose() {
+    dismissUndo();
     setReport(null);
     setShowReview(false);
     setIssues([]);
@@ -424,6 +505,8 @@ export function BdSubmitDataModal({ open, onClose,
                   setEdit={setProjectEdit}
                   editRef={projectEditRef}
                   onReturnToLeads={returnProjectToLeads}
+                  onQuickSubmit={quickSubmit}
+                  onReportDatesEntered={(events) => events.forEach((event) => recordReportAudit(event, actorName))}
                   onJumpToProject={openProject}
                   highlightId={highlightId}
                   onHighlightDone={() => setHighlightId(null)}

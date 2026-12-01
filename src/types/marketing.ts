@@ -214,6 +214,8 @@ export interface CampaignRecord {
   likes?: number | null;
   comments?: number | null;
   shares?: number | null;
+  /** Each saved change of status, for the audit log. */
+  statusChanges?: { from: string; to: string; at: string; by: string }[];
   notes: string;
 }
 
@@ -250,6 +252,8 @@ export interface PartnershipRecord {
   /** Cash value of the contribution in rand, where it has one. */
   value: number | null;
   contactPerson: string;
+  /** Each saved change of status, for the audit log. */
+  statusChanges?: { from: string; to: string; at: string; by: string }[];
   notes: string;
 }
 

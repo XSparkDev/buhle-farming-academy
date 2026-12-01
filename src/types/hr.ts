@@ -410,6 +410,7 @@ export type AuditAction =
   | "bd_lead_status_changed"
   | "bd_proposal_stage_changed"
   | "bd_project_stage_changed"
+  | "bd_project_status_changed"
   | "user_access_updated";
 
 export interface AuditEntry {

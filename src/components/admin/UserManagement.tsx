@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { supabase } from "../../lib/supabase";
 import type { Database } from "../../lib/database.types";
 import { useAuth } from "../../auth/AuthContext";
+import { ConfirmDialog } from "../dashboard/ConfirmDialog";
 
 type Profile = Database["public"]["Tables"]["profiles"]["Row"];
 
@@ -33,6 +34,22 @@ function levelOf(p: Profile): Level | "" {
   if (!p.role) return "";
   if (DEPT_IDS.includes(p.role)) return "staff";
   return p.role as Level;
+}
+
+const levelName = (level: Level | "") => LEVELS.find((l) => l.id === level)?.label ?? "No access";
+
+/** Whether moving from one access level to another takes anything away. */
+function losesAccess(from: Level | "", to: Level): boolean {
+  if (!from || from === to || to === "admin") return false;
+  if (from === "admin" || from === "executive") return true;
+  // Staff and managers see the same pages; a Board member sees no department.
+  return to === "board";
+}
+
+interface Revocation {
+  title: string;
+  message: string;
+  apply: () => void;
 }
 
 /** Turns the admin's choices into the profile columns. Null = choices are incomplete. */
@@ -105,6 +122,7 @@ export function UserManagement() {
   const [error, setError] = useState<string | null>(null);
   const [credential, setCredential] = useState<Credential | null>(null);
   const [removed, setRemoved] = useState<string | null>(null);
+  const [revoking, setRevoking] = useState<Revocation | null>(null);
 
   useEffect(() => {
     supabase.from("profiles").select("*").order("name").then(({ data, error }) => {
@@ -159,6 +177,7 @@ export function UserManagement() {
                   setCredential({ email: p.email, password, kind: "reset" });
                   replace({ ...p, must_change_password: true });
                 }}
+                onAsk={setRevoking}
                 onRemoved={() => {
                   setCredential(null);
                   setRemoved(p.email);
@@ -169,6 +188,17 @@ export function UserManagement() {
           </tbody>
         </table>
       </div>
+      {/* Outside the table's card, whose blur would trap the dialog inside it. */}
+      <ConfirmDialog
+        open={revoking !== null}
+        title={revoking?.title ?? ""}
+        message={revoking?.message ?? ""}
+        onClose={() => setRevoking(null)}
+        actions={[
+          { label: "Cancel", tone: "quiet", onClick: () => {} },
+          { label: "Yes, remove access", tone: "danger", onClick: () => revoking?.apply() },
+        ]}
+      />
     </div>
   );
 }
@@ -178,11 +208,14 @@ function DepartmentPicker({
   onChange,
   disabled,
   label,
+  removable = false,
 }: {
   value: string[];
   onChange: (next: string[]) => void;
   disabled?: boolean;
   label: string;
+  /** Granted departments are tags with a cross, to show they can be taken away. */
+  removable?: boolean;
 }) {
   return (
     <fieldset className="flex flex-wrap gap-1.5" disabled={disabled}>
@@ -203,6 +236,11 @@ function DepartmentPicker({
               onChange={() => onChange(on ? value.filter((x) => x !== d.id) : [...value, d.id])}
             />
             {d.name}
+            {removable && on && !disabled && (
+              <span aria-hidden="true" className="ml-1.5 font-bold text-white/70">
+                ×
+              </span>
+            )}
           </label>
         );
       })}
@@ -216,8 +254,11 @@ function UserRow({
   onSaved,
   onReset,
   onRemoved,
+  onAsk,
 }: {
   profile: Profile;
+  /** Asks before a change that takes access away. */
+  onAsk: (question: Revocation) => void;
   isSelf: boolean;
   onSaved: (p: Profile) => void;
   onReset: (password: string) => void;
@@ -248,6 +289,39 @@ function UserRow({
     if (error) return setError(friendly(error.message));
     setPendingLevel(null);
     onSaved(data);
+  }
+
+  function changeLevel(next: Level) {
+    if (usesDepartments(next) && departments.length === 0) {
+      setPendingLevel(next);
+      setError("Now tick at least one department to save this change.");
+      return;
+    }
+    const who = profile.name || profile.email;
+    if (losesAccess(savedLevel, next)) {
+      onAsk({
+        title: "Remove access?",
+        message: `${who} will change from ${levelName(savedLevel)} to ${levelName(next)} and lose some of what they can open.`,
+        apply: () => void save(next, departments),
+      });
+      return;
+    }
+    void save(next, departments);
+  }
+
+  function changeDepartments(next: string[]) {
+    const nextLevel = level === "" ? "staff" : level;
+    const removed = departments.filter((id) => !next.includes(id));
+    // With none left nothing can be saved, and save() says so.
+    if (removed.length === 0 || !toProfile(nextLevel, next)) {
+      void save(nextLevel, next);
+      return;
+    }
+    onAsk({
+      title: "Remove access?",
+      message: `${profile.name || profile.email} will no longer be able to open ${removed.map(deptName).join(", ")}.`,
+      apply: () => void save(nextLevel, next),
+    });
   }
 
   async function run(action: "reset-password" | "delete-user") {
@@ -286,15 +360,7 @@ function UserRow({
           value={level}
           disabled={locked}
           title={isSelf ? "You cannot change your own access" : undefined}
-          onChange={(e) => {
-            const next = e.target.value as Level;
-            if (usesDepartments(next) && departments.length === 0) {
-              setPendingLevel(next);
-              setError("Now tick at least one department to save this change.");
-              return;
-            }
-            save(next, departments);
-          }}
+          onChange={(e) => changeLevel(e.target.value as Level)}
         >
           {level === "" && <option value="">No access</option>}
           {LEVELS.map((l) => (
@@ -320,7 +386,8 @@ function UserRow({
             label={`Departments for ${profile.email}`}
             value={departments}
             disabled={locked}
-            onChange={(next) => save(level === "" ? "staff" : level, next)}
+            removable
+            onChange={changeDepartments}
           />
         ) : (
           <span className="text-xs text-ink-soft/50">{level === "board" ? "Summary only" : "All departments"}</span>

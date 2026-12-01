@@ -384,6 +384,7 @@ export function MarketingSubmitDataModal({ open, onClose,
               )}
               {step === "campaigns" && (
                 <CampaignSection
+                  actor={user?.name ?? "Unknown"}
                   report={working}
                   data={working.campaigns}
                   onChange={(campaigns) => update({ campaigns })}
@@ -396,6 +397,7 @@ export function MarketingSubmitDataModal({ open, onClose,
               )}
               {step === "partnerships" && (
                 <PartnershipSection
+                  actor={user?.name ?? "Unknown"}
                   report={working}
                   data={working.partnerships}
                   onChange={(partnerships) => update({ partnerships })}

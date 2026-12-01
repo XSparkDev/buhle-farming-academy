@@ -493,11 +493,23 @@ function marketingStatusAudit(prev: AuditEntry[], report: MarketingReport, actor
     report.id,
     "Marketing",
     "marketing_status_changed",
-    report.enquiries.records.map((r) => ({
-      key: r.id,
-      reference: [r.firstName, r.surname].filter(Boolean).join(" ") || r.handledBy || r.id,
-      changes: r.statusChanges ?? [],
-    })),
+    [
+      ...report.enquiries.records.map((r) => ({
+        key: r.id,
+        reference: [r.firstName, r.surname].filter(Boolean).join(" ") || r.handledBy || r.id,
+        changes: r.statusChanges ?? [],
+      })),
+      ...report.campaigns.records.map((r) => ({
+        key: `campaign-${r.id}`,
+        reference: `Campaign ${r.name || r.id}`,
+        changes: r.statusChanges ?? [],
+      })),
+      ...report.partnerships.records.map((r) => ({
+        key: `partnership-${r.id}`,
+        reference: `Partnership ${r.partner || r.id}`,
+        changes: r.statusChanges ?? [],
+      })),
+    ],
     actor
   );
 }
@@ -530,6 +542,18 @@ function bdStatusAudit(prev: AuditEntry[], report: BdReport, actor: string): Aud
     "Business Development",
     "bd_proposal_stage_changed",
     report.leads.leads.map((r) => ({ key: r.id, reference: r.organisation || r.id, changes: r.proposalStageChanges ?? [] })),
+    actor
+  );
+  next = appendStatusAudit(
+    next,
+    report.reportId,
+    "Business Development",
+    "bd_project_status_changed",
+    report.opportunities.opportunities.map((r) => ({
+      key: r.id,
+      reference: `${r.opportunityName || r.id} (project status)`,
+      changes: r.projectStatusChanges ?? [],
+    })),
     actor
   );
   return next;

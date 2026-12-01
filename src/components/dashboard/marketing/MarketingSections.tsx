@@ -233,6 +233,18 @@ function draftIssues<T>(
 // Section 1 - Enquiries
 // ---------------------------------------------------------------------------
 
+/** A saved record with its status change, if any, noted for the audit log. */
+function withStatusChange<T extends { status: string; statusChanges?: CampaignRecord["statusChanges"] }>(
+  record: T,
+  patch: Partial<T>,
+  actor: string
+): T {
+  const next = { ...record, ...patch };
+  if (patch.status === undefined || patch.status === record.status) return next;
+  const change = { from: record.status, to: patch.status, at: new Date().toISOString(), by: actor };
+  return { ...next, statusChanges: [...(record.statusChanges ?? []), change] };
+}
+
 export function EnquirySection({
   report,
   data,
@@ -558,7 +570,9 @@ export function CampaignSection({
   edit,
   setEdit,
   editRef,
+  actor = "Unknown",
 }: {
+  actor?: string;
   report: MarketingReport;
   data: MarketingCampaignData;
   onChange: (data: MarketingCampaignData) => void;
@@ -568,7 +582,7 @@ export function CampaignSection({
   const change = useSectionChange(data, onChange);
   const summary = summariseCampaigns(report);
   const update = (id: string, patch: Partial<CampaignRecord>) =>
-    change({ records: data.records.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
+    change({ records: data.records.map((r) => (r.id === id ? withStatusChange(r, patch, actor) : r)) });
 
   const filterFields = [
     { key: "channel", label: "Channel", options: config.campaignChannels as string[] },
@@ -887,7 +901,9 @@ export function PartnershipSection({
   edit,
   setEdit,
   editRef,
+  actor = "Unknown",
 }: {
+  actor?: string;
   report: MarketingReport;
   data: MarketingPartnershipData;
   onChange: (data: MarketingPartnershipData) => void;
@@ -898,7 +914,7 @@ export function PartnershipSection({
   const change = useSectionChange(data, onChange);
   const summary = summarisePartnerships(report, today);
   const update = (id: string, patch: Partial<PartnershipRecord>) =>
-    change({ records: data.records.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
+    change({ records: data.records.map((r) => (r.id === id ? withStatusChange(r, patch, actor) : r)) });
 
   const filter = useRegisterFilter(data.records, {
     searchKeys: ["partner", "contactPerson", "notes"],
@@ -1255,7 +1271,7 @@ export function WebsiteSection({
               </div>
               {report.dataSource.failedAt && (
                 <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700">
-                  Last import failed on {new Date(report.dataSource.failedAt).toLocaleString("en-ZA")}:{" "}
+                  Last import failed on {formatTimestamp(report.dataSource.failedAt)}:{" "}
                   {report.dataSource.failureReason ?? "No reason recorded."}
                 </p>
               )}

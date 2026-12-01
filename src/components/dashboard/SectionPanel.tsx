@@ -94,7 +94,7 @@ function FloatablePreview({ children }: { children: ReactNode }) {
         aria-label={label}
         title={label}
         onClick={() => setFloating(!floating)}
-        className={`absolute right-3 top-2.5 flex h-8 w-8 items-center justify-center rounded-full outline-none transition-colors focus-visible:ring-2 focus-visible:ring-butter ${
+        className={`absolute right-3 top-2.5 z-10 flex h-8 w-8 items-center justify-center rounded-full outline-none transition-colors focus-visible:ring-2 focus-visible:ring-butter ${
           floating ? "bg-butter text-ink" : "bg-white/10 text-white/70 hover:bg-white/20 hover:text-white"
         }`}
       >

@@ -4,6 +4,7 @@ import { useToast } from "../common/ToastContext";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { RegisterDraftContext } from "./registerDraftStore";
 import { PreviewPinContext } from "./sectionChromeContext";
+import { newPreviewSession, PreviewSessionContext } from "./previewSession";
 import type { RegisterEditHandle } from "./useRegisterEditor";
 
 export interface OpenRecord {
@@ -28,6 +29,7 @@ export function SubmissionModal({
   const handles = useRef(new Map<string, RegisterEditHandle>());
   const [confirming, setConfirming] = useState(false);
   const [pinned, setPinned] = useState(false);
+  const [previewSession] = useState(newPreviewSession);
   const keys = Object.keys(drafts);
   const openLabels = [...alsoOpen.map((entry) => entry.label), ...keys];
 
@@ -48,7 +50,9 @@ export function SubmissionModal({
   return (
     <RegisterDraftContext.Provider value={{ drafts, setDrafts, handles }}>
       <Modal {...props} onClose={requestClose} lockBackdrop={openLabels.length > 0}>
-        <PreviewPinContext.Provider value={{ pinned, setPinned }}>{children}</PreviewPinContext.Provider>
+        <PreviewPinContext.Provider value={{ pinned, setPinned }}>
+          <PreviewSessionContext.Provider value={previewSession}>{children}</PreviewSessionContext.Provider>
+        </PreviewPinContext.Provider>
       </Modal>
       <ConfirmDialog
         open={confirming}

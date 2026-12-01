@@ -1,3 +1,4 @@
+import { EarlyWarningPanel } from "../EarlyWarningPanel";
 import { useInSectionPanel } from "../panelContext";
 import { PanelFigure } from "../PanelFigure";
 import { StatusBadge } from "../../kpi/StatusBadge";
@@ -30,46 +31,49 @@ export function FinanceWarningPreview({
   if (rows.length === 0) return null;
 
   return (
-    <div className="rounded-2xl bg-ink p-4 text-white">
-      <p className="text-xs font-semibold uppercase tracking-wide text-white/50">Early Warning preview</p>
-      <div className="mt-3 flex flex-col gap-3">
-        {rows.map(({ kpi, value, emptyNote, label }) => {
-          if (!kpi) return null;
-          const { status, thresholdNote } = previewFinanceStatus(kpi, value);
-          const derived = value !== null;
-          return (
-            <div key={kpi.id} className="flex flex-col gap-1">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-white/90">{label ?? kpi.name}</p>
-                  <p className="text-xs text-white/50">
-                    {derived ? (
-                      <>
-                        {formatPreviewValue(kpi, value!, currencySymbol)}
-                        {kpi.target !== 0 && <> · Target {formatTarget(kpi)}</>}
-                        {kpi.greenThreshold !== null && kpi.amberThreshold !== null ? (
-                          <> · Amber at {kpi.greenThreshold.toLocaleString("en-ZA")}</>
-                        ) : null}
-                      </>
-                    ) : (
-                      emptyNote
-                    )}
-                  </p>
+    <EarlyWarningPanel
+      rows={rows.flatMap(({ kpi, value, emptyNote, label }) => {
+        if (!kpi) return [];
+        const { status, thresholdNote } = previewFinanceStatus(kpi, value);
+        const derived = value !== null;
+        return [
+          {
+            id: `${kpi.id}${label ? `:${label}` : ""}`,
+            status,
+            content: (
+              <div className="flex flex-col gap-1">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-white/90">{label ?? kpi.name}</p>
+                    <p className="text-xs text-white/50">
+                      {derived ? (
+                        <>
+                          {formatPreviewValue(kpi, value!, currencySymbol)}
+                          {kpi.target !== 0 && <> · Target {formatTarget(kpi)}</>}
+                          {kpi.greenThreshold !== null && kpi.amberThreshold !== null ? (
+                            <> · Amber at {kpi.greenThreshold.toLocaleString("en-ZA")}</>
+                          ) : null}
+                        </>
+                      ) : (
+                        emptyNote
+                      )}
+                    </p>
+                  </div>
+                  <StatusBadge status={status} />
                 </div>
-                <StatusBadge status={status} />
+                {thresholdNote && <p className="text-[11px] leading-snug text-butter/80">{thresholdNote}</p>}
+                {(status === "amber" || status === "red") && (
+                  <p className="text-[11px] leading-snug text-white/60">
+                    This will raise an Early Warning, create a Risk record and stage a Corrective Action on
+                    submission.
+                  </p>
+                )}
               </div>
-              {thresholdNote && <p className="text-[11px] leading-snug text-butter/80">{thresholdNote}</p>}
-              {(status === "amber" || status === "red") && (
-                <p className="text-[11px] leading-snug text-white/60">
-                  This will raise an Early Warning, create a Risk record and stage a Corrective Action on
-                  submission.
-                </p>
-              )}
-            </div>
-          );
-        })}
-      </div>
-    </div>
+            ),
+          },
+        ];
+      })}
+    />
   );
 }
 

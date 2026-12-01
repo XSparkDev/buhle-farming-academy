@@ -1,3 +1,4 @@
+import { EarlyWarningPanel } from "../EarlyWarningPanel";
 import { StatusBadge } from "../../kpi/StatusBadge";
 import type { Kpi, RagStatus } from "../../../types";
 import { formatTarget } from "../../../data/kpiEngine";
@@ -21,46 +22,49 @@ export function HrWarningPreview({
   if (rows.length === 0) return null;
 
   return (
-    <div className="rounded-2xl bg-ink p-4 text-white">
-      <p className="text-xs font-semibold uppercase tracking-wide text-white/50">Early Warning preview</p>
-      <div className="mt-3 flex flex-col gap-3">
-        {rows.map(({ kpi, value, emptyNote }) => {
-          if (!kpi) return null;
-          const { status, thresholdNote } = previewStatus(kpi, value);
-          const derived = value !== null;
-          return (
-            <div key={kpi.id} className="flex flex-col gap-1">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-white/90">{kpi.name}</p>
-                  <p className="text-xs text-white/50">
-                    {derived ? (
-                      <>
-                        {formatPreviewValue(kpi, value!)}
-                        {kpi.target !== 0 && <> · Target {formatTarget(kpi)}</>}
-                        {kpi.greenThreshold !== null && kpi.amberThreshold !== null ? (
-                          <> · Amber at {kpi.amberThreshold}</>
-                        ) : null}
-                      </>
-                    ) : (
-                      emptyNote
-                    )}
-                  </p>
+    <EarlyWarningPanel
+      rows={rows.flatMap(({ kpi, value, emptyNote }) => {
+        if (!kpi) return [];
+        const { status, thresholdNote } = previewStatus(kpi, value);
+        const derived = value !== null;
+        return [
+          {
+            id: kpi.id,
+            status: status as RagStatus,
+            content: (
+              <div className="flex flex-col gap-1">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-white/90">{kpi.name}</p>
+                    <p className="text-xs text-white/50">
+                      {derived ? (
+                        <>
+                          {formatPreviewValue(kpi, value!)}
+                          {kpi.target !== 0 && <> · Target {formatTarget(kpi)}</>}
+                          {kpi.greenThreshold !== null && kpi.amberThreshold !== null ? (
+                            <> · Amber at {kpi.amberThreshold}</>
+                          ) : null}
+                        </>
+                      ) : (
+                        emptyNote
+                      )}
+                    </p>
+                  </div>
+                  <StatusBadge status={status as RagStatus} />
                 </div>
-                <StatusBadge status={status as RagStatus} />
+                {thresholdNote && <p className="text-[11px] leading-snug text-butter/80">{thresholdNote}</p>}
+                {(status === "amber" || status === "red") && (
+                  <p className="text-[11px] leading-snug text-white/60">
+                    This will raise an Early Warning, create a Risk record and stage a Corrective Action on
+                    submission.
+                  </p>
+                )}
               </div>
-              {thresholdNote && <p className="text-[11px] leading-snug text-butter/80">{thresholdNote}</p>}
-              {(status === "amber" || status === "red") && (
-                <p className="text-[11px] leading-snug text-white/60">
-                  This will raise an Early Warning, create a Risk record and stage a Corrective Action on
-                  submission.
-                </p>
-              )}
-            </div>
-          );
-        })}
-      </div>
-    </div>
+            ),
+          },
+        ];
+      })}
+    />
   );
 }
 

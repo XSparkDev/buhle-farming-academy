@@ -2,7 +2,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentType } from "react";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { AuthProvider } from "../../auth/AuthContext";
 import { DataStoreProvider } from "../../data/DataStoreContext";
 import { ToastProvider } from "../common/ToastContext";
@@ -21,7 +21,6 @@ const REMOVED_ROWS = [
   "Headline KPI",
   "Risk Pulse",
   "Corrective Actions",
-  "Early Warning preview",
 ];
 
 function renderModal(Modal: ComponentType<{ open: boolean; onClose: () => void }>) {
@@ -165,5 +164,85 @@ describe("Early Warning preview", () => {
 
     await user.click(screen.getByRole("button", { name: "Stop floating the preview" }));
     expect(preview.className).not.toMatch(/sticky/);
+  });
+});
+
+describe("collapsible Early Warning preview", () => {
+  beforeEach(() => sessionStorage.clear());
+
+  const header = () => screen.getByRole("button", { name: /^(Expand|Collapse) Early Warning preview$/ });
+  const body = () => document.getElementById(header().getAttribute("aria-controls")!) as HTMLElement;
+  const chip = () => screen.getByTestId("preview-summary").textContent;
+
+  it.each(DEPARTMENTS)("starts collapsed with a summary in the %s submission", async (name, Modal) => {
+    renderModal(Modal);
+    // Alumni opens on the cohort step, which has no KPI to preview.
+    if (name === "Alumni") await userEvent.setup().click(screen.getByRole("button", { name: /^Employment/ }));
+    expect(screen.getByTestId("early-warning"), name).toBeTruthy();
+    expect(header().getAttribute("aria-expanded")).toBe("false");
+    expect(body().hidden).toBe(true);
+    expect(chip()).toMatch(/^\d+ (critical|emerging|on target|not set|no data)/);
+    cleanup();
+  });
+
+  it("expands and collapses from the keyboard", async () => {
+    const user = userEvent.setup();
+    renderModal(BdSubmitDataModal);
+    header().focus();
+    await user.keyboard("{Enter}");
+    expect(header().getAttribute("aria-expanded")).toBe("true");
+    expect(body().hidden).toBe(false);
+    await user.keyboard(" ");
+    expect(header().getAttribute("aria-expanded")).toBe("false");
+    expect(body().hidden).toBe(true);
+  });
+
+  it("counts what the rows show", () => {
+    renderModal(BdSubmitDataModal);
+    const shown = within(body()).queryAllByText(/^(Critical|Emerging Risk|On Target|Threshold Not Set|No Data)$/);
+    const count = (label: string) => shown.filter((node) => node.textContent === label).length;
+    const expected = [
+      [count("Critical"), "critical"],
+      [count("Emerging Risk"), "emerging"],
+      [count("On Target"), "on target"],
+      [count("Threshold Not Set"), "not set"],
+      [count("No Data"), "no data"],
+    ]
+      .filter(([n]) => n)
+      .map(([n, word]) => `${n} ${word}`)
+      .join(" · ");
+    expect(shown.length).toBeGreaterThan(1);
+    expect(chip()).toBe(expected);
+  });
+
+  it("remembers the user's choice when the section is left and reopened", async () => {
+    const user = userEvent.setup();
+    renderModal(BdSubmitDataModal);
+    await user.click(header());
+    await user.click(screen.getByRole("button", { name: /^Active Projects/ }));
+    expect(header().getAttribute("aria-expanded")).toBe("false");
+    await user.click(screen.getByRole("button", { name: /^Leads/ }));
+    expect(header().getAttribute("aria-expanded")).toBe("true");
+    cleanup();
+    renderModal(BdSubmitDataModal);
+    expect(header().getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("pins while collapsed, showing only its header, and while expanded", async () => {
+    const user = userEvent.setup();
+    renderModal(BdSubmitDataModal);
+    const preview = screen.getByTestId("early-warning");
+
+    await user.click(screen.getByRole("button", { name: "Float the preview while scrolling" }));
+    expect(preview.className).toMatch(/sticky/);
+    expect(body().hidden).toBe(true);
+    expect(chip()).not.toBe("");
+
+    await user.click(header());
+    expect(preview.className).toMatch(/sticky/);
+    expect(body().hidden).toBe(false);
+    await user.click(screen.getByRole("button", { name: "Stop floating the preview" }));
+    expect(preview.className).not.toMatch(/sticky/);
+    expect(body().hidden).toBe(false);
   });
 });

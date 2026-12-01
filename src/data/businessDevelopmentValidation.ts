@@ -5,7 +5,7 @@ import {
   type BdReport,
   type BdSectionKey,
 } from "../types/businessDevelopment";
-import { STAGE_PERCENT } from "./businessDevelopmentEngine";
+import { localDate, reportRowsFor, STAGE_PERCENT } from "./businessDevelopmentEngine";
 
 /**
  * ============================================================================
@@ -54,6 +54,14 @@ export interface ValidateBdOptions {
 const isBlank = (v: string | null | undefined) => v === null || v === undefined || String(v).trim() === "";
 const isFuture = (iso: string | null | undefined, today: Date) =>
   Boolean(iso) && new Date(iso as string).getTime() > today.getTime();
+/** A real calendar date, written yyyy-mm-dd. 2026-02-30 is not one. */
+export function isValidDate(value: string): boolean {
+  const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!parts) return false;
+  const [year, month, day] = [Number(parts[1]), Number(parts[2]), Number(parts[3])];
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
 const isNegative = (v: number | null | undefined) => typeof v === "number" && v < 0;
 
 function missing(section: BdSectionKey, field: string): BdValidationIssue {
@@ -180,10 +188,25 @@ function validateOpportunities(report: BdReport, options: ValidateBdOptions): Bd
       } else if (!config.reportFrequencies.includes(r.reporting.frequency)) {
         issues.push(notApproved("opportunities", `${n} - Reporting frequency`, r.reporting.frequency, "report frequency"));
       }
+      // A schedule runs ahead, so a due date may be in the future. It must
+      // still be a real date.
       r.reporting.dueDates.forEach((date, i) => {
         if (isBlank(date)) issues.push(missing("opportunities", `${n} - Report due date ${i + 1}`));
-        else if (isFuture(date, today)) {
-          issues.push(inconsistent("opportunities", `${n} - Report due date ${i + 1}`, "Report due date is in the future"));
+        else if (!isValidDate(date)) {
+          issues.push(inconsistent("opportunities", `${n} - Report due date ${i + 1}`, "Report due date is not a valid date"));
+        }
+      });
+      // A report may be waiting to be submitted, but cannot have been
+      // submitted on a day that has not arrived. Compared as local dates, so
+      // today is never mistaken for tomorrow.
+      reportRowsFor(r.reporting).forEach((row, i) => {
+        const submitted = row.submittedDate;
+        if (!submitted) return;
+        const field = `${n} - Report ${i + 1} submitted date`;
+        if (!isValidDate(submitted)) {
+          issues.push(inconsistent("opportunities", field, "Submitted date is not a valid date"));
+        } else if (submitted > localDate(today)) {
+          issues.push(inconsistent("opportunities", field, "Submitted date is in the future"));
         }
       });
       r.reporting.submissions.forEach((submission, i) => {

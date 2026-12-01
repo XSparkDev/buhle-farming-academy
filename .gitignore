@@ -33,3 +33,9 @@ CHANGE_PRESENTATION.md
 Finance_Submission/
 HR_Submissons/
 discovery-questionnaires/
+
+# Documents kept on this computer only: exports, the presentation script, and
+# the lock files Word creates while a document is open
+docs/presentation/
+docs/user-manual/*.pdf
+~$*

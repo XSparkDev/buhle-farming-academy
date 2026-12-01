@@ -26,6 +26,7 @@ export function ReportsDueStrip({
   const overdue = due.filter((row) => row.state === "Overdue").length;
   const [leaving, setLeaving] = useState<DueReport[]>([]);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const panel = useRef<HTMLElement>(null);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
   const dueKeys = new Set(due.map(keyOf));
@@ -37,10 +38,20 @@ export function ReportsDueStrip({
     timers.current.push(
       setTimeout(() => setLeaving((current) => current.filter((r) => keyOf(r) !== keyOf(row))), DONE_ROW_MS)
     );
+    // The button is about to be switched off, which would drop keyboard focus.
+    // The panel keeps it, and the next Tab goes to Undo.
+    panel.current?.focus();
     onQuickSubmit(row.projectId, row.rowId);
   }
   return (
-    <section data-testid="reports-due" aria-label="Reports due" className="rounded-2xl border border-ink/10 bg-white/70 p-4">
+    <section
+      ref={panel}
+      tabIndex={-1}
+      data-tab-to-toast
+      data-testid="reports-due"
+      aria-label="Reports due"
+      className="rounded-2xl border border-ink/10 bg-white/70 p-4 outline-none focus-visible:ring-2 focus-visible:ring-butter-dark"
+    >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-soft/50">Reports due</h3>
         <p className="text-xs text-ink-soft/60">

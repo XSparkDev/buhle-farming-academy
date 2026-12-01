@@ -73,7 +73,20 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const timers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
 
+  /** Where focus was before it moved onto a confirmation. */
+  const cameFrom = useRef<HTMLElement | null>(null);
+
   const dismiss = useCallback((id: string) => {
+    // A confirmation that goes while it holds focus hands focus back, however
+    // it goes: Undo, its close button, or running out of time.
+    const holder = document.querySelector(`[data-toast-id="${id}"]`);
+    if (holder?.contains(document.activeElement)) {
+      const back = cameFrom.current;
+      setTimeout(() => {
+        const usable = back?.isConnected && !back.matches(":disabled");
+        (usable ? back : document.querySelector<HTMLElement>('[role="dialog"]'))?.focus();
+      }, 0);
+    }
     setToasts((prev) => prev.filter((t) => t.id !== id));
     const timer = timers.current.get(id);
     if (timer) {
@@ -108,10 +121,17 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={value}>
       {children}
       {/* Above every dialog (z-50), so a confirmation raised inside one is seen. */}
-      <div data-toast-region className="pointer-events-none fixed top-4 right-4 z-[100] flex flex-col gap-2">
+      <div
+        data-toast-region
+        onFocus={(event) => {
+          const from = event.relatedTarget as HTMLElement | null;
+          if (from && !event.currentTarget.contains(from)) cameFrom.current = from;
+        }}
+        className="pointer-events-none fixed top-4 right-4 z-[100] flex flex-col gap-2">
         {toasts.map((t) => (
           <div
             key={t.id}
+            data-toast-id={t.id}
             role={kindRole[t.kind]}
             aria-live={t.kind === "error" || t.kind === "warning" ? "assertive" : "polite"}
             className={`pointer-events-auto flex max-w-sm items-start gap-2 rounded-2xl border px-4 py-3 shadow-lg ${kindStyles[t.kind]}`}
@@ -121,6 +141,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             {t.action && (
               <button
                 type="button"
+                data-toast-action
                 onClick={() => {
                   t.action?.onClick();
                   dismiss(t.id);

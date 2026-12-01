@@ -211,3 +211,68 @@ describe("nothing due", () => {
     expect(screen.getByText(/0 to submit/)).toBeTruthy();
   });
 });
+
+describe("Undo from the keyboard", () => {
+  const undo = () => screen.getByRole("button", { name: "Undo" });
+  const dialog = () => screen.getByRole("dialog");
+
+  async function quickSubmitByKeyboard() {
+    const user = await openProjects();
+    quickButton().focus();
+    await user.keyboard("{Enter}");
+    return user;
+  }
+
+  it("is one Tab away after a Quick submit, and Enter takes it", async () => {
+    const user = await quickSubmitByKeyboard();
+    expect(document.activeElement).toBe(strip());
+    await user.tab();
+    expect(document.activeElement).toBe(undo());
+    await user.keyboard("{Enter}");
+    expect(strip().textContent).toMatch(/1 to submit/);
+    // Focus goes back to where it was, still inside the open window.
+    await waitFor(() => expect(document.activeElement).toBe(strip()));
+    expect(reportAudit().map((e) => e.action)).toEqual([
+      "bd_report_quick_submitted",
+      "bd_report_quick_submit_undone",
+    ]);
+  });
+
+  it("lets Tab and Shift+Tab move through the confirmation and back into the window", async () => {
+    const user = await quickSubmitByKeyboard();
+    await user.tab();
+    await user.tab();
+    const close = screen.getByRole("button", { name: "Dismiss notification" });
+    expect(document.activeElement).toBe(close);
+    await user.tab();
+    expect(dialog().contains(document.activeElement)).toBe(true);
+    await user.tab({ shift: true });
+    expect(document.activeElement).toBe(close);
+    await user.tab({ shift: true });
+    expect(document.activeElement).toBe(undo());
+    await user.tab({ shift: true });
+    expect(dialog().contains(document.activeElement)).toBe(true);
+  });
+
+  it("returns focus when the confirmation is closed instead", async () => {
+    const user = await quickSubmitByKeyboard();
+    await user.tab();
+    await user.tab();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(document.activeElement).toBe(strip()));
+    expect(strip().textContent).toMatch(/0 to submit/);
+  });
+
+  it("announces a success as a status and a refusal as an alert", async () => {
+    const user = await openProjects("2026-10-09T10:15:00");
+    await user.click(quickButton());
+    expect(screen.getByText(/^Report submitted: /).closest("[data-toast-id]")!.getAttribute("role")).toBe("status");
+    await user.click(recordButton("Edit", 1));
+    const date = screen.getByLabelText("Report 2 submitted on");
+    await user.clear(date);
+    await user.type(date, "2026-10-03");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(undo());
+    expect(screen.getByText(/so it was not undone/).closest("[data-toast-id]")!.getAttribute("role")).toBe("alert");
+  });
+});

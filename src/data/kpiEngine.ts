@@ -1,3 +1,4 @@
+import { formatMoney } from "./format";
 import type { Kpi, RagStatus, TrendDirection } from "../types";
 
 /**
@@ -50,7 +51,7 @@ export function getVariancePct(kpi: Kpi): number {
 export function formatValue(kpi: Kpi): string {
   switch (kpi.unit) {
     case "currency":
-      return `R${kpi.currentValue.toLocaleString("en-ZA", { maximumFractionDigits: 0 })}`;
+      return formatMoney(kpi.currentValue);
     case "percent":
       return `${kpi.currentValue.toFixed(1)}%`;
     case "days":
@@ -65,7 +66,7 @@ export function formatValue(kpi: Kpi): string {
 export function formatTarget(kpi: Kpi): string {
   switch (kpi.unit) {
     case "currency":
-      return `R${kpi.target.toLocaleString("en-ZA", { maximumFractionDigits: 0 })}`;
+      return formatMoney(kpi.target);
     case "percent":
       return `${kpi.target.toFixed(1)}%`;
     case "days":

@@ -1,3 +1,4 @@
+import { formatDate } from "./format";
 import type { Kpi } from "../types";
 import { getStatusForValue } from "./kpiEngine";
 import {
@@ -452,11 +453,7 @@ export function daysBetween(fromIso: string, toIso: string): number | null {
   return Math.round((to.getTime() - from.getTime()) / 86400000);
 }
 
-function formatShortDate(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString("en-ZA", { day: "numeric", month: "short" });
-}
+const formatShortDate = (iso: string): string => formatDate(iso);
 
 /** Every Amber/Red KPI the manager is expected to explain (Section 23). */
 export function kpisNeedingExplanation(

@@ -11,7 +11,7 @@ import {
   FinTextField,
 } from "./FinanceFields";
 import { EditableRegister } from "../EditableRegister";
-import { ReadOnlyField, type SummaryColumn } from "../RecordBlock";
+import type { SummaryColumn } from "../RecordBlock";
 import { formatTimestamp } from "../../../data/format";
 import {
   FinanceDataQualityNote,
@@ -70,8 +70,8 @@ export function ProfitabilitySection({
     { key: "category", label: "Category", render: (row) => categoryName(row.categoryId) },
     { key: "costType", label: "Cost type", render: (row) => row.costType || "Overhead" },
     { key: "department", label: "Department", render: (row) => departmentDisplayName(row.department) || "-" },
-    { key: "budget", label: "Budget", render: (row) => money(row.budget) },
-    { key: "actual", label: "Actual", render: (row) => money(row.actual) },
+    { key: "budget", align: "right", label: "Budget", render: (row) => money(row.budget) },
+    { key: "actual", align: "right", label: "Actual", render: (row) => money(row.actual) },
     { key: "createdAt", label: "Created", render: (row) => formatTimestamp(row.createdAt) },
   ];
 
@@ -212,13 +212,13 @@ export function ProfitabilitySection({
               if (draft.actual === null) issues.push("Actual expenditure is required.");
               return issues;
             }}
-            editFields={(source, patch) => (
-              <>
-                <div className="sm:col-span-3 flex flex-col gap-2">
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">Expense</p>
-                  <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
-                    <FinSelectField label="Category" value={source.categoryId} options={config.expenseCategories.map((c) => ({ value: c, label: c }))} onChange={(categoryId) => patch({ categoryId })} required />
-                    <FinSelectField
+            layout={(source, patch) => [
+{ title: "Expense", fields: [
+{ label: "Category", view: categoryName(source.categoryId), edit: (
+<FinSelectField label="Category" value={source.categoryId} options={config.expenseCategories.map((c) => ({ value: c, label: c }))} onChange={(categoryId) => patch({ categoryId })} required />
+) },
+{ label: "Cost type", view: source.costType || "Overhead", edit: (
+<FinSelectField
                       label="Cost type"
                       value={source.costType}
                       options={[{ value: "Direct", label: "Direct" }, { value: "Indirect", label: "Indirect" }]}
@@ -226,37 +226,40 @@ export function ProfitabilitySection({
                       placeholder="Unclassified (counted as overhead)"
                       hint="Direct costs feed gross profit. Unclassified lines count as overhead."
                     />
-                    <FinTextField label="Description" value={source.description} onChange={(description) => patch({ description })} required />
-                    <FinTextField label="Cost centre" value={source.costCentre} onChange={(costCentre) => patch({ costCentre })} />
-                    <FinSelectField label="Department" value={source.department} options={departmentOptions} onChange={(department) => patch({ department })} />
-                    <FinTextField label="Project" value={source.project} onChange={(project) => patch({ project })} />
-                  </div>
-                </div>
-                <div className="sm:col-span-3 flex flex-col gap-2">
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">Figures and notes</p>
-                  <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
-                    <FinNumberField label="Budget" value={source.budget} onChange={(budget) => patch({ budget })} prefix={config.currencySymbol} />
-                    <FinNumberField label="Actual" value={source.actual} onChange={(actual) => patch({ actual })} prefix={config.currencySymbol} required />
-                    <FinNumberField label="Previous period" value={source.previousPeriod} onChange={(previousPeriod) => patch({ previousPeriod })} prefix={config.currencySymbol} />
-                    <FinCheckbox label="Internal transfer" checked={source.isTransfer} onChange={(isTransfer) => patch({ isTransfer })} hint="Excluded from the core operations result." />
-                    <FinTextField label="Notes" value={source.notes} onChange={(notes) => patch({ notes })} />
-                  </div>
-                </div>
-              </>
-            )}
-            readOnly={(source) => (
-              <>
-                <ReadOnlyField label="Cost type" value={source.costType || "Overhead"} />
-                <ReadOnlyField label="Cost centre" value={source.costCentre || "-"} />
-                <ReadOnlyField label="Department" value={departmentDisplayName(source.department) || "-"} />
-                <ReadOnlyField label="Project" value={source.project || "-"} />
-                <ReadOnlyField label="Budget" value={money(source.budget)} />
-                <ReadOnlyField label="Actual" value={money(source.actual)} />
-                <ReadOnlyField label="Previous period" value={money(source.previousPeriod)} />
-                <ReadOnlyField label="Internal transfer" value={source.isTransfer ? "Yes" : "No"} />
-                <ReadOnlyField label="Notes" value={source.notes || "-"} />
-              </>
-            )}
+) },
+{ label: "Description", view: source.description || "-", edit: (
+<FinTextField label="Description" value={source.description} onChange={(description) => patch({ description })} required />
+) },
+{ label: "Cost centre", view: source.costCentre || "-", edit: (
+<FinTextField label="Cost centre" value={source.costCentre} onChange={(costCentre) => patch({ costCentre })} />
+) },
+{ label: "Department", view: departmentDisplayName(source.department) || "-", edit: (
+<FinSelectField label="Department" value={source.department} options={departmentOptions} onChange={(department) => patch({ department })} />
+) },
+{ label: "Project", view: source.project || "-", edit: (
+<FinTextField label="Project" value={source.project} onChange={(project) => patch({ project })} />
+) }
+] },
+{ title: "Figures", fields: [
+{ label: "Budget", view: money(source.budget), edit: (
+<FinNumberField label="Budget" value={source.budget} onChange={(budget) => patch({ budget })} prefix={config.currencySymbol} />
+) },
+{ label: "Actual", view: money(source.actual), edit: (
+<FinNumberField label="Actual" value={source.actual} onChange={(actual) => patch({ actual })} prefix={config.currencySymbol} required />
+) },
+{ label: "Previous period", view: money(source.previousPeriod), edit: (
+<FinNumberField label="Previous period" value={source.previousPeriod} onChange={(previousPeriod) => patch({ previousPeriod })} prefix={config.currencySymbol} />
+) },
+{ label: "Internal transfer", view: source.isTransfer ? "Yes" : "No", edit: (
+<FinCheckbox label="Internal transfer" checked={source.isTransfer} onChange={(isTransfer) => patch({ isTransfer })} hint="Excluded from the core operations result." />
+) }
+] },
+{ title: "Record", fields: [
+{ label: "Notes", view: source.notes || "-", edit: (
+<FinTextField label="Notes" value={source.notes} onChange={(notes) => patch({ notes })} />
+) }
+] }
+]}
             derived={(source) => (
               <div className="sm:col-span-3">
                 <LineReadout

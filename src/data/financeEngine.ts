@@ -1,3 +1,4 @@
+import { formatMoney } from "./format";
 import type { Kpi } from "../types";
 import { getStatusForValue } from "./kpiEngine";
 import {
@@ -848,5 +849,5 @@ export function kpisNeedingExplanation(
 
 export function formatCurrency(value: number | null | undefined, symbol = "R"): string {
   if (value === null || value === undefined) return "-";
-  return `${symbol}${Math.round(value).toLocaleString("en-ZA")}`;
+  return formatMoney(value, symbol);
 }

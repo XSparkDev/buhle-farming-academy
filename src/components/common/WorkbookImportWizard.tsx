@@ -1,3 +1,4 @@
+import { formatTimestamp } from "../../data/format";
 import { useMemo, useState } from "react";
 import { useToast } from "./ToastContext";
 import { readWorkbookWithNames, suggestMapping } from "../../data/workbookImport";
@@ -364,7 +365,7 @@ export function WorkbookImportWizard<T extends string, Run extends ImportRunLike
               <li key={run.id} className="text-[11px] text-ink-soft/60">
                 <span className="font-semibold text-ink">{run.fileName}</span> · {run.sheetName} ·{" "}
                 {run.rowsAccepted} accepted, {run.rowsRejected} rejected ·{" "}
-                {new Date(run.importedAt).toLocaleString("en-ZA")} ·{" "}
+                {formatTimestamp(run.importedAt)} ·{" "}
                 <span className={run.status === "Failed" ? "text-rose-600" : ""}>{run.status}</span>
                 {run.notes ? ` - ${run.notes}` : ""}
               </li>

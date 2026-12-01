@@ -10,7 +10,7 @@ import {
   FinTextField,
 } from "./FinanceFields";
 import { EditableRegister } from "../EditableRegister";
-import { ReadOnlyField, type SummaryColumn } from "../RecordBlock";
+import type { SummaryColumn } from "../RecordBlock";
 import { formatTimestamp } from "../../../data/format";
 import {
   FinanceDataQualityNote,
@@ -63,8 +63,8 @@ export function BudgetsSection({
     { key: "budgetLine", label: "Budget line", render: (row) => row.budgetLine || row.category || "-" },
     { key: "department", label: "Department", render: (row) => departmentDisplayName(row.department) || "-" },
     { key: "status", label: "Status", render: (row) => row.status || "-" },
-    { key: "approvedBudget", label: "Approved", render: (row) => money(row.approvedBudget) },
-    { key: "actualExpenditure", label: "Actual", render: (row) => money(row.actualExpenditure) },
+    { key: "approvedBudget", align: "right", label: "Approved", render: (row) => money(row.approvedBudget) },
+    { key: "actualExpenditure", align: "right", label: "Actual", render: (row) => money(row.actualExpenditure) },
     { key: "createdAt", label: "Created", render: (row) => formatTimestamp(row.createdAt) },
   ];
 
@@ -203,53 +203,62 @@ export function BudgetsSection({
               }
               return issues;
             }}
-            editFields={(source, patch) => (
-              <>
-                <div className="sm:col-span-3 flex flex-col gap-2">
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">Budget identity</p>
-                  <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
-                    <FinTextField label="Budget ID" value={source.budgetId} onChange={(budgetId) => patch({ budgetId })} required />
-                    <FinTextField label="Financial year" value={source.financialYear} onChange={(financialYear) => patch({ financialYear })} hint="e.g. 2026/27. Keeps two years in one export apart." />
-                    <FinTextField label="Period" value={source.period} onChange={(period) => patch({ period })} hint="Blank means the reporting period of this submission." />
-                    <FinTextField label="Budget line" value={source.budgetLine} onChange={(budgetLine) => patch({ budgetLine })} required />
-                    <FinTextField label="Category" value={source.category} onChange={(category) => patch({ category })} />
-                    <FinSelectField label="Department" value={source.department} options={departmentOptions} onChange={(department) => patch({ department })} />
-                    <FinTextField label="Cost centre" value={source.costCentre} onChange={(costCentre) => patch({ costCentre })} />
-                    <FinTextField label="Project" value={source.project} onChange={(project) => patch({ project })} />
-                    <FinTextField label="Funder" value={source.funder} onChange={(funder) => patch({ funder })} />
-                    <FinSelectField label="Status" value={source.status} options={STATUSES} onChange={(status) => patch({ status })} placeholder="Not stated" />
-                  </div>
-                </div>
-                <div className="sm:col-span-3 flex flex-col gap-2">
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">Figures</p>
-                  <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
-                    <FinNumberField label="Approved budget" value={source.approvedBudget} onChange={(approvedBudget) => patch({ approvedBudget })} prefix={config.currencySymbol} />
-                    <FinNumberField label="Revised budget" value={source.revisedBudget} onChange={(revisedBudget) => patch({ revisedBudget })} prefix={config.currencySymbol} hint="Takes precedence over the approved figure." />
-                    <FinNumberField label="Actual expenditure" value={source.actualExpenditure} onChange={(actualExpenditure) => patch({ actualExpenditure })} prefix={config.currencySymbol} required />
-                    <FinNumberField label="Committed expenditure" value={source.committedExpenditure} onChange={(committedExpenditure) => patch({ committedExpenditure })} prefix={config.currencySymbol} hint="Purchase orders and contracts signed but not yet invoiced." />
-                    <FinNumberField label="Forecast expenditure" value={source.forecastExpenditure} onChange={(forecastExpenditure) => patch({ forecastExpenditure })} prefix={config.currencySymbol} />
-                    <FinTextField label="Notes" value={source.notes} onChange={(notes) => patch({ notes })} />
-                  </div>
-                </div>
-              </>
-            )}
-            readOnly={(source) => (
-              <>
-                <ReadOnlyField label="Financial year" value={source.financialYear || "-" } />
-                <ReadOnlyField label="Period" value={source.period || "-" } />
-                <ReadOnlyField label="Category" value={source.category || "-" } />
-                <ReadOnlyField label="Department" value={departmentDisplayName(source.department) || "-"} />
-                <ReadOnlyField label="Cost centre" value={source.costCentre || "-" } />
-                <ReadOnlyField label="Project" value={source.project || "-" } />
-                <ReadOnlyField label="Funder" value={source.funder || "-" } />
-                <ReadOnlyField label="Approved budget" value={money(source.approvedBudget)} />
-                <ReadOnlyField label="Revised budget" value={money(source.revisedBudget)} />
-                <ReadOnlyField label="Actual expenditure" value={money(source.actualExpenditure)} />
-                <ReadOnlyField label="Committed expenditure" value={money(source.committedExpenditure)} />
-                <ReadOnlyField label="Forecast expenditure" value={money(source.forecastExpenditure)} />
-                <ReadOnlyField label="Notes" value={source.notes || "-"} />
-              </>
-            )}
+            layout={(source, patch) => [
+{ title: "Budget identity", fields: [
+{ label: "Budget ID", view: source.budgetId || "-", edit: (
+<FinTextField label="Budget ID" value={source.budgetId} onChange={(budgetId) => patch({ budgetId })} required />
+) },
+{ label: "Financial year", view: source.financialYear || "-" , edit: (
+<FinTextField label="Financial year" value={source.financialYear} onChange={(financialYear) => patch({ financialYear })} hint="e.g. 2026/27. Keeps two years in one export apart." />
+) },
+{ label: "Period", view: source.period || "-" , edit: (
+<FinTextField label="Period" value={source.period} onChange={(period) => patch({ period })} hint="Blank means the reporting period of this submission." />
+) },
+{ label: "Budget line", view: source.budgetLine || "-", edit: (
+<FinTextField label="Budget line" value={source.budgetLine} onChange={(budgetLine) => patch({ budgetLine })} required />
+) },
+{ label: "Category", view: source.category || "-" , edit: (
+<FinTextField label="Category" value={source.category} onChange={(category) => patch({ category })} />
+) },
+{ label: "Department", view: departmentDisplayName(source.department) || "-", edit: (
+<FinSelectField label="Department" value={source.department} options={departmentOptions} onChange={(department) => patch({ department })} />
+) },
+{ label: "Cost centre", view: source.costCentre || "-" , edit: (
+<FinTextField label="Cost centre" value={source.costCentre} onChange={(costCentre) => patch({ costCentre })} />
+) },
+{ label: "Project", view: source.project || "-" , edit: (
+<FinTextField label="Project" value={source.project} onChange={(project) => patch({ project })} />
+) },
+{ label: "Funder", view: source.funder || "-" , edit: (
+<FinTextField label="Funder" value={source.funder} onChange={(funder) => patch({ funder })} />
+) },
+{ label: "Status", view: source.status || "-", edit: (
+<FinSelectField label="Status" value={source.status} options={STATUSES} onChange={(status) => patch({ status })} placeholder="Not stated" />
+) }
+] },
+{ title: "Figures", fields: [
+{ label: "Approved budget", view: money(source.approvedBudget), edit: (
+<FinNumberField label="Approved budget" value={source.approvedBudget} onChange={(approvedBudget) => patch({ approvedBudget })} prefix={config.currencySymbol} />
+) },
+{ label: "Revised budget", view: money(source.revisedBudget), edit: (
+<FinNumberField label="Revised budget" value={source.revisedBudget} onChange={(revisedBudget) => patch({ revisedBudget })} prefix={config.currencySymbol} hint="Takes precedence over the approved figure." />
+) },
+{ label: "Actual expenditure", view: money(source.actualExpenditure), edit: (
+<FinNumberField label="Actual expenditure" value={source.actualExpenditure} onChange={(actualExpenditure) => patch({ actualExpenditure })} prefix={config.currencySymbol} required />
+) },
+{ label: "Committed expenditure", view: money(source.committedExpenditure), edit: (
+<FinNumberField label="Committed expenditure" value={source.committedExpenditure} onChange={(committedExpenditure) => patch({ committedExpenditure })} prefix={config.currencySymbol} hint="Purchase orders and contracts signed but not yet invoiced." />
+) },
+{ label: "Forecast expenditure", view: money(source.forecastExpenditure), edit: (
+<FinNumberField label="Forecast expenditure" value={source.forecastExpenditure} onChange={(forecastExpenditure) => patch({ forecastExpenditure })} prefix={config.currencySymbol} />
+) }
+] },
+{ title: "Record", fields: [
+{ label: "Notes", view: source.notes || "-", edit: (
+<FinTextField label="Notes" value={source.notes} onChange={(notes) => patch({ notes })} />
+) }
+] }
+]}
             derived={(source) => {
               const derived = calculateBudgets({ ...data, lines: [source] })?.lines[0];
               return (

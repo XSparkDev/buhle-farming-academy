@@ -1,3 +1,4 @@
+import { formatMoney } from "../../../data/format";
 import { quickSubmitToast, reportPeriod, type ReportAuditEvent } from "../../../data/reportSubmission";
 import { QUICK_SUBMIT_UNDO_MS, withoutSubmission } from "./quickSubmit";
 import { localDate, reportRowsFor, withSubmission } from "../../../data/businessDevelopmentEngine";
@@ -643,7 +644,7 @@ function ReviewPanel({
 
   const renderValue = (unit: string, value: number) => {
     if (unit === "percent") return `${value.toFixed(1)}%`;
-    if (unit === "currency") return `R ${Math.round(value).toLocaleString("en-ZA").replace(/,/g, " ")}`;
+    if (unit === "currency") return formatMoney(value);
     if (unit === "days") return `${Math.round(value)} days`;
     return value.toLocaleString("en-ZA");
   };

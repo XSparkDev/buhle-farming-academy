@@ -1,3 +1,4 @@
+import { formatMoney } from "../../../data/format";
 import { EarlyWarningPanel } from "../EarlyWarningPanel";
 import { useInSectionPanel } from "../panelContext";
 import { PanelFigure } from "../PanelFigure";
@@ -80,7 +81,7 @@ export function FinanceWarningPreview({
 function formatPreviewValue(kpi: Kpi, value: number, symbol: string): string {
   switch (kpi.unit) {
     case "currency":
-      return `${symbol}${Math.round(value).toLocaleString("en-ZA")}`;
+      return formatMoney(value, symbol);
     case "percent":
       return `${value.toFixed(1)}%`;
     case "days":

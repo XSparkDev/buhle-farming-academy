@@ -1,3 +1,5 @@
+import { formatDate } from "../../../data/format";
+import { formatMoney } from "../../../data/format";
 import { useMemo } from "react";
 import { useDataStore } from "../../../data/DataStoreContext";
 import { getOpenOperationsCycle } from "../../../data/cycleEngine";
@@ -333,7 +335,7 @@ function describeDataQuality({
 }
 
 function formatOperationsValue(kpi: Kpi, currencySymbol: string): string {
-  if (kpi.unit === "currency") return `${currencySymbol}${Math.round(kpi.currentValue).toLocaleString("en-ZA")}`;
+  if (kpi.unit === "currency") return formatMoney(kpi.currentValue, currencySymbol);
   return formatKpiValue(kpi);
 }
 
@@ -341,5 +343,5 @@ function formatDay(iso: string | undefined): string {
   if (!iso) return "Never";
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleDateString("en-ZA", { year: "numeric", month: "short", day: "numeric" });
+  return formatDate(date.toISOString().slice(0, 10));
 }

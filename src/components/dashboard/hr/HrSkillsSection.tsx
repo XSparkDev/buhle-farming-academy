@@ -1,3 +1,4 @@
+import { formatDate } from "../../../data/format";
 import { EditableSummary } from "../EditableSummary";
 import { useSectionChange } from "../useSectionChange";
 import { departmentDisplayName } from "../../../data/masterData";
@@ -13,7 +14,7 @@ import {
   HrTextField,
 } from "./HrFields";
 import { EditableRegister } from "../EditableRegister";
-import { ReadOnlyField, type SummaryColumn } from "../RecordBlock";
+import type { SummaryColumn } from "../RecordBlock";
 import { formatTimestamp } from "../../../data/format";
 import type {
   HrSkillsData,
@@ -53,8 +54,8 @@ export function HrSkillsSection({
     { key: "programme", label: "Programme", render: (row) => row.programme || "New programme" },
     { key: "provider", label: "Provider", render: (row) => row.provider || "-" },
     { key: "status", label: "Status", render: (row) => row.status },
-    { key: "enrolled", label: "Enrolled", render: (row) => (row.enrolled === null ? "-" : String(row.enrolled)) },
-    { key: "completed", label: "Completed", render: (row) => (row.completed === null ? "-" : String(row.completed)) },
+    { key: "enrolled", align: "right", label: "Enrolled", render: (row) => (row.enrolled === null ? "-" : String(row.enrolled)) },
+    { key: "completed", align: "right", label: "Completed", render: (row) => (row.completed === null ? "-" : String(row.completed)) },
     { key: "createdAt", label: "Created", render: (row) => formatTimestamp(row.createdAt) },
   ];
 
@@ -173,29 +174,31 @@ export function HrSkillsSection({
         owners={[...new Set(data.programmes.map((p) => p.provider).filter(Boolean))]}
         dateKey="startDate"
         extraFields={[{ key: "status", label: "Status", options: STATUSES }]}
-        editFields={(source, patch) => (
-          <div className="sm:col-span-3 flex flex-col gap-2">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">Programme details</p>
-            <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
-              <HrTextField label="Programme" value={source.programme} onChange={(v) => patch({ programme: v })} required />
-              <HrTextField label="Provider" value={source.provider} onChange={(v) => patch({ provider: v })} />
-              <HrSelectField label="Status" value={source.status} options={STATUSES} onChange={(v) => patch({ status: v as TrainingStatus })} />
-              <HrNumberField label="Enrolled" value={source.enrolled} onChange={(v) => patch({ enrolled: v })} />
-              <HrNumberField label="Completed" value={source.completed} onChange={(v) => patch({ completed: v })} />
-              <HrTextField label="Start date" type="date" value={source.startDate} onChange={(v) => patch({ startDate: v })} />
-              <HrTextField label="Completion date" type="date" value={source.completionDate} onChange={(v) => patch({ completionDate: v })} />
-            </div>
-          </div>
-        )}
-        readOnly={(source) => (
-          <>
-            <ReadOnlyField label="Provider" value={source.provider || "-"} />
-            <ReadOnlyField label="Enrolled" value={source.enrolled ?? "-"} />
-            <ReadOnlyField label="Completed" value={source.completed ?? "-"} />
-            <ReadOnlyField label="Start date" value={source.startDate || "-"} />
-            <ReadOnlyField label="Completion date" value={source.completionDate || "-"} />
-          </>
-        )}
+        layout={(source, patch) => [
+{ title: "Programme details", fields: [
+{ label: "Programme", view: source.programme || "-", edit: (
+<HrTextField label="Programme" value={source.programme} onChange={(v) => patch({ programme: v })} required />
+) },
+{ label: "Provider", view: source.provider || "-", edit: (
+<HrTextField label="Provider" value={source.provider} onChange={(v) => patch({ provider: v })} />
+) },
+{ label: "Status", view: source.status, edit: (
+<HrSelectField label="Status" value={source.status} options={STATUSES} onChange={(v) => patch({ status: v as TrainingStatus })} />
+) },
+{ label: "Enrolled", view: source.enrolled ?? "-", edit: (
+<HrNumberField label="Enrolled" value={source.enrolled} onChange={(v) => patch({ enrolled: v })} />
+) },
+{ label: "Completed", view: source.completed ?? "-", edit: (
+<HrNumberField label="Completed" value={source.completed} onChange={(v) => patch({ completed: v })} />
+) },
+{ label: "Start date", view: formatDate(source.startDate), edit: (
+<HrTextField label="Start date" type="date" value={source.startDate} onChange={(v) => patch({ startDate: v })} />
+) },
+{ label: "Completion date", view: formatDate(source.completionDate), edit: (
+<HrTextField label="Completion date" type="date" value={source.completionDate} onChange={(v) => patch({ completionDate: v })} />
+) }
+] }
+]}
         derived={(source) => (
           <div className="sm:col-span-3 rounded-xl bg-ink/[0.03] px-3 py-2 text-[11px] text-ink-soft/60">
             {source.enrolled === null || source.completed === null
@@ -241,43 +244,44 @@ export function HrSkillsSection({
           { key: "department", label: "Department", options: DEPARTMENT_OPTIONS },
           { key: "priority", label: "Priority", options: PRIORITIES },
         ]}
-        editFields={(source, patch) => (
-          <>
-            <div className="sm:col-span-3 flex flex-col gap-2">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">Gap</p>
-              <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
-                <HrSelectField label="Department" value={source.department} options={DEPARTMENT_OPTIONS} onChange={(v) => patch({ department: v as SkillsGap["department"] })} />
-                <HrTextField label="Role" value={source.role} onChange={(v) => patch({ role: v })} required />
-                <HrTextField label="Required skill" value={source.requiredSkill} onChange={(v) => patch({ requiredSkill: v })} required />
-                <HrTextField label="Current level" value={source.currentLevel} onChange={(v) => patch({ currentLevel: v })} />
-                <HrTextField label="Required level" value={source.requiredLevel} onChange={(v) => patch({ requiredLevel: v })} />
-                <HrSelectField label="Priority" value={source.priority} options={PRIORITIES} onChange={(v) => patch({ priority: v as SkillPriority })} />
-              </div>
-            </div>
-            <div className="sm:col-span-3 flex flex-col gap-2">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">Development plan</p>
-              <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
-                <HrTextField
+        layout={(source, patch) => [
+{ title: "Gap", fields: [
+{ label: "Department", view: departmentDisplayName(source.department), edit: (
+<HrSelectField label="Department" value={source.department} options={DEPARTMENT_OPTIONS} onChange={(v) => patch({ department: v as SkillsGap["department"] })} />
+) },
+{ label: "Role", view: source.role || "-", edit: (
+<HrTextField label="Role" value={source.role} onChange={(v) => patch({ role: v })} required />
+) },
+{ label: "Required skill", view: source.requiredSkill || "-", edit: (
+<HrTextField label="Required skill" value={source.requiredSkill} onChange={(v) => patch({ requiredSkill: v })} required />
+) },
+{ label: "Current level", view: source.currentLevel || "-", edit: (
+<HrTextField label="Current level" value={source.currentLevel} onChange={(v) => patch({ currentLevel: v })} />
+) },
+{ label: "Required level", view: source.requiredLevel || "-", edit: (
+<HrTextField label="Required level" value={source.requiredLevel} onChange={(v) => patch({ requiredLevel: v })} />
+) },
+{ label: "Priority", view: source.priority, edit: (
+<HrSelectField label="Priority" value={source.priority} options={PRIORITIES} onChange={(v) => patch({ priority: v as SkillPriority })} />
+) }
+] },
+{ title: "Development plan", fields: [
+{ label: "Development action", view: source.developmentAction || "No plan captured", edit: (
+<HrTextField
                   label="Development action"
                   value={source.developmentAction}
                   onChange={(v) => patch({ developmentAction: v })}
                   hint="Leave blank to flag this gap as having no development plan."
                 />
-                <HrTextField label="Owner" value={source.owner} onChange={(v) => patch({ owner: v })} />
-                <HrTextField label="Target completion" type="date" value={source.targetDate} onChange={(v) => patch({ targetDate: v })} />
-              </div>
-            </div>
-          </>
-        )}
-        readOnly={(source) => (
-          <>
-            <ReadOnlyField label="Department" value={departmentDisplayName(source.department)} />
-            <ReadOnlyField label="Current level" value={source.currentLevel || "-"} />
-            <ReadOnlyField label="Required level" value={source.requiredLevel || "-"} />
-            <ReadOnlyField label="Development action" value={source.developmentAction || "No plan captured"} />
-            <ReadOnlyField label="Target completion" value={source.targetDate || "-"} />
-          </>
-        )}
+) },
+{ label: "Owner", view: source.owner || "-", edit: (
+<HrTextField label="Owner" value={source.owner} onChange={(v) => patch({ owner: v })} />
+) },
+{ label: "Target completion", view: formatDate(source.targetDate), edit: (
+<HrTextField label="Target completion" type="date" value={source.targetDate} onChange={(v) => patch({ targetDate: v })} />
+) }
+] }
+]}
       />
     </div>
   );

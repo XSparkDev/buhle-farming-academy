@@ -1,3 +1,5 @@
+import { formatMoney } from "../../../data/format";
+import { formatDate } from "../../../data/format";
 import { useToast } from "../../common/ToastContext";
 import { SectionNotes } from "./SectionNotes";
 import { tidyCampaign, tidyEnquiry, tidyPartnership } from "../../../data/marketingTidy";
@@ -48,7 +50,7 @@ import { EnquiryInsights } from "./EnquiryInsights";
 import { CampaignOverview } from "./CampaignOverview";
 import { CampaignBars } from "./CampaignBars";
 import { ReadoutStrip } from "../ReadoutStrip";
-import { RecordBlock, ReadOnlyField, type SummaryColumn } from "../RecordBlock";
+import { RecordBlock, RecordHeaderRow, type SummaryColumn } from "../RecordBlock";
 import { RegisterFilterBar } from "../RegisterFilterBar";
 import { StatusChip } from "../StatusChip";
 import { useRegisterFilter } from "../useRegisterFilter";
@@ -96,7 +98,7 @@ const pct = (v: number | null | undefined) =>
 const count = (v: number | null | undefined) =>
   v === null || v === undefined ? "None recorded" : v.toLocaleString("en-ZA");
 const money = (v: number | null | undefined, symbol: string) =>
-  v === null || v === undefined ? "Not derivable yet" : `${symbol}${Math.round(v).toLocaleString("en-ZA")}`;
+  v === null || v === undefined ? "Not derivable yet" : formatMoney(v, symbol);
 
 function Commentary({
   storageKey,
@@ -310,7 +312,7 @@ export function EnquirySection({
     { key: "cell", label: "Cell", render: (row) => row.cell || "-" },
     { key: "programmeInterest", label: "Programme", render: (row) => row.programmeInterest || "-" },
     { key: "channel", label: "Channel", render: (row) => row.channel || "-" },
-    { key: "dateReceived", label: "Received", render: (row) => row.dateReceived || "-" },
+    { key: "dateReceived", label: "Received", render: (row) => formatDate(row.dateReceived) },
     { key: "createdAt", label: "Created", render: (row) => formatTimestamp(row.createdAt) },
   ];
 
@@ -439,6 +441,7 @@ export function EnquirySection({
               }}
             />
             <div className="flex flex-col gap-2">
+              {filter.filtered.length > 0 && <RecordHeaderRow columns={summaryColumns} statusLabel="Status" />}
               {filter.filtered.length === 0 ? (
                 <p className="rounded-xl bg-ink/[0.03] px-3 py-3 text-xs text-ink-soft/50">
                   No enquiries recorded yet. Adjust the filters or add an enquiry.
@@ -464,57 +467,62 @@ export function EnquirySection({
                       onCancel={editor.discardEdit}
                       createdAt={row.createdAt}
                       updatedAt={row.updatedAt}
-                      editFields={
-                        <>
-                          <div className="sm:col-span-3 flex flex-col gap-2">
-                            <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">Person</p>
-                            <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
-                              <TextField label="First name" value={source.firstName ?? ""} required onChange={(v) => patchDraft({ firstName: v })} />
-                              <TextField label="Surname" value={source.surname ?? ""} required onChange={(v) => patchDraft({ surname: v })} />
-                              <TextField label="Cell number" value={source.cell ?? ""} required onChange={(v) => patchDraft({ cell: v })} hint="0XXXXXXXXX or +27XXXXXXXXX" />
-                              <TextField label="Email" value={source.email ?? ""} onChange={(v) => patchDraft({ email: v })} />
-                              <SelectField label="Province" value={source.province} options={config.provinces} onChange={(v) => patchDraft({ province: v })} />
-                            </div>
-                          </div>
-                          <div className="sm:col-span-3 flex flex-col gap-2">
-                            <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">Enquiry</p>
-                            <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
-                              <SelectField label="Channel" value={source.channel} options={config.enquiryChannels} required onChange={(v) => patchDraft({ channel: v })} />
-                              <TextField label="Date received" type="date" value={source.dateReceived} required onChange={(v) => patchDraft({ dateReceived: v })} />
-                              <SelectField label="Programme of interest" value={source.programmeInterest} options={config.programmes} required onChange={(v) => patchDraft({ programmeInterest: v })} />
-                              <SelectField label="Course of interest" value={source.courseOfInterest ?? ""} options={config.courses} blankLabel={config.courses.length === 0 ? "No courses added yet" : "Not set"} blankDisabled={config.courses.length === 0} onChange={(v) => patchDraft({ courseOfInterest: v })} hint="Courses are added in Administration." />
-                              <SelectField label="Status" value={source.status} options={config.enquiryStatuses} required onChange={(v) => patchDraft({ status: v })} />
-                              <SelectField label="Outcome" value={source.outcome} options={config.enquiryOutcomes} onChange={(v) => patchDraft({ outcome: v })} hint="Leave blank while the enquiry is still open." />
-                              <TextField label="Outcome date" type="date" value={source.outcomeDate} onChange={(v) => patchDraft({ outcomeDate: v })} />
-                            </div>
-                          </div>
-                          <div className="sm:col-span-3 flex flex-col gap-2">
-                            <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">Follow-up</p>
-                            <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
-                              <Checkbox label="Contact details verified" checked={source.contactVerified} onChange={(v) => patchDraft({ contactVerified: v })} hint="An unverified contact is excluded from the reportable conversion rate." />
-                              <TextField label="Handled by" value={source.handledBy} onChange={(v) => patchDraft({ handledBy: v })} />
-                              <TextArea label="Notes" value={source.notes} onChange={(v) => patchDraft({ notes: v })} rows={1} placeholder="Name the campaign here if the enquiry came from one" />
-                            </div>
-                          </div>
-                        </>
-                      }
-                      readOnly={
-                        <>
-                          <ReadOnlyField label="Name" value={[source.firstName, source.surname].filter(Boolean).join(" ") || "-"} />
-                          <ReadOnlyField label="Cell" value={source.cell || "-"} />
-                          <ReadOnlyField label="Email" value={source.email || "-"} />
-                          <ReadOnlyField label="Channel" value={source.channel || "-"} />
-                          <ReadOnlyField label="Programme" value={source.programmeInterest || "-"} />
-                          <ReadOnlyField label="Course" value={source.courseOfInterest || "-"} />
-                          <ReadOnlyField label="Province" value={source.province || "-"} />
-                          <ReadOnlyField label="Status" value={<StatusChip status={source.status} compact />} />
-                          <ReadOnlyField label="Outcome" value={source.outcome || "-"} />
-                          <ReadOnlyField label="Outcome date" value={source.outcomeDate || "-"} />
-                          <ReadOnlyField label="Contact verified" value={source.contactVerified ? "Yes" : "No"} />
-                          <ReadOnlyField label="Handled by" value={source.handledBy || "-"} />
-                          <ReadOnlyField label="Notes" value={source.notes || "-"} />
-                        </>
-                      }
+                      layout={[
+{ title: "Person", fields: [
+{ label: "Name", view: [source.firstName, source.surname].filter(Boolean).join(" ") || "-" },
+{ label: "First name", edit: (
+<TextField label="First name" value={source.firstName ?? ""} required onChange={(v) => patchDraft({ firstName: v })} />
+) },
+{ label: "Surname", edit: (
+<TextField label="Surname" value={source.surname ?? ""} required onChange={(v) => patchDraft({ surname: v })} />
+) },
+{ label: "Cell", view: source.cell || "-", edit: (
+<TextField label="Cell number" value={source.cell ?? ""} required onChange={(v) => patchDraft({ cell: v })} hint="0XXXXXXXXX or +27XXXXXXXXX" />
+) },
+{ label: "Email", view: source.email || "-", edit: (
+<TextField label="Email" value={source.email ?? ""} onChange={(v) => patchDraft({ email: v })} />
+) },
+{ label: "Province", view: source.province || "-", edit: (
+<SelectField label="Province" value={source.province} options={config.provinces} onChange={(v) => patchDraft({ province: v })} />
+) }
+] },
+{ title: "Enquiry", fields: [
+{ label: "Channel", view: source.channel || "-", edit: (
+<SelectField label="Channel" value={source.channel} options={config.enquiryChannels} required onChange={(v) => patchDraft({ channel: v })} />
+) },
+{ label: "Date received", view: formatDate(source.dateReceived), edit: (
+<TextField label="Date received" type="date" value={source.dateReceived} required onChange={(v) => patchDraft({ dateReceived: v })} />
+) },
+{ label: "Programme", view: source.programmeInterest || "-", edit: (
+<SelectField label="Programme of interest" value={source.programmeInterest} options={config.programmes} required onChange={(v) => patchDraft({ programmeInterest: v })} />
+) },
+{ label: "Course", view: source.courseOfInterest || "-", edit: (
+<SelectField label="Course of interest" value={source.courseOfInterest ?? ""} options={config.courses} blankLabel={config.courses.length === 0 ? "No courses added yet" : "Not set"} blankDisabled={config.courses.length === 0} onChange={(v) => patchDraft({ courseOfInterest: v })} hint="Courses are added in Administration." />
+) },
+{ label: "Status", view: <StatusChip status={source.status} compact />, edit: (
+<SelectField label="Status" value={source.status} options={config.enquiryStatuses} required onChange={(v) => patchDraft({ status: v })} />
+) },
+{ label: "Outcome", view: source.outcome || "-", edit: (
+<SelectField label="Outcome" value={source.outcome} options={config.enquiryOutcomes} onChange={(v) => patchDraft({ outcome: v })} hint="Leave blank while the enquiry is still open." />
+) },
+{ label: "Outcome date", view: formatDate(source.outcomeDate), edit: (
+<TextField label="Outcome date" type="date" value={source.outcomeDate} onChange={(v) => patchDraft({ outcomeDate: v })} />
+) }
+] },
+{ title: "Follow-up", fields: [
+{ label: "Contact verified", view: source.contactVerified ? "Yes" : "No", edit: (
+<Checkbox label="Contact details verified" checked={source.contactVerified} onChange={(v) => patchDraft({ contactVerified: v })} hint="An unverified contact is excluded from the reportable conversion rate." />
+) },
+{ label: "Handled by", view: source.handledBy || "-", edit: (
+<TextField label="Handled by" value={source.handledBy} onChange={(v) => patchDraft({ handledBy: v })} />
+) }
+] },
+{ title: "Record", fields: [
+{ label: "Notes", view: source.notes || "-", edit: (
+<TextArea label="Notes" value={source.notes} onChange={(v) => patchDraft({ notes: v })} rows={1} placeholder="Name the campaign here if the enquiry came from one" />
+) }
+] }
+]}
                       actions={
                         <ConfirmRemoveButton
                           label="Remove"
@@ -775,64 +783,70 @@ export function CampaignSection({
                       onCancel={editor.discardEdit}
                       createdAt={row.createdAt}
                       updatedAt={row.updatedAt}
-                      editFields={
-                        <>
-                          <div className="sm:col-span-3 flex flex-col gap-2">
-                            <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">Campaign</p>
-                            <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
-                              <TextField label="Campaign name" value={source.name} required onChange={(v) => patchDraft({ name: v })} hint="Referenced by the enquiry register." />
-                              <SelectField label="Channel" value={source.channel} options={config.campaignChannels} required onChange={(v) => patchDraft({ channel: v })} />
-                              <SelectField label="Status" value={source.status} options={config.campaignStatuses} required onChange={(v) => patchDraft({ status: v })} />
-                              <TextField label="Start date" type="date" value={source.startDate} required onChange={(v) => patchDraft({ startDate: v })} />
-                              <TextField label="End date" type="date" value={source.endDate} onChange={(v) => patchDraft({ endDate: v })} hint="Required once the campaign has completed." />
-                            </div>
-                          </div>
-                          <div className="sm:col-span-3 flex flex-col gap-2">
-                            <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">Spend and reach</p>
-                            <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
-                              <NumberField label="Budget" value={source.budget} onChange={(v) => patchDraft({ budget: v })} suffix={config.currencySymbol} />
-                              <NumberField label="Spend" value={source.spend} onChange={(v) => patchDraft({ spend: v })} suffix={config.currencySymbol} hint="Actual, not committed." />
-                              <NumberField label="Reach" value={source.reach} onChange={(v) => patchDraft({ reach: v })} />
-                              <NumberField label="Reach target" value={source.reachTarget ?? null} onChange={(v) => patchDraft({ reachTarget: v })} />
-                              <button
-                                type="button"
-                                onClick={focusReachTarget}
-                                className="self-end rounded-full border border-ink/15 px-3 py-1.5 text-[11px] font-semibold text-ink hover:bg-ink/5"
-                              >
-                                Go to Reach target
-                              </button>
-                            </div>
-                          </div>
-                          <div className="sm:col-span-3 flex flex-col gap-2">
-                            <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">Engagement</p>
-                            <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
-                              <NumberField label="Impressions" value={source.impressions ?? null} onChange={(v) => patchDraft({ impressions: v })} />
-                              <NumberField label="Clicks" value={source.clicks ?? null} onChange={(v) => patchDraft({ clicks: v })} />
-                              <NumberField label="Video views" value={source.videoViews ?? null} onChange={(v) => patchDraft({ videoViews: v })} />
-                              <NumberField label="Followers gained" value={source.followersGained ?? null} onChange={(v) => patchDraft({ followersGained: v })} />
-                              <NumberField label="Likes (total)" value={source.likes ?? null} onChange={(v) => patchDraft({ likes: v })} />
-                              <NumberField label="Comments (total)" value={source.comments ?? null} onChange={(v) => patchDraft({ comments: v })} />
-                              <NumberField label="Retweets / shares (total)" value={source.shares ?? null} onChange={(v) => patchDraft({ shares: v })} />
-                            </div>
-                          </div>
-                        </>
-                      }
-                      readOnly={
-                        <>
-                          <ReadOnlyField label="Channel" value={source.channel || "-"} />
-                          <ReadOnlyField label="Start date" value={source.startDate || "-"} />
-                          <ReadOnlyField label="End date" value={source.endDate || "-"} />
-                          <ReadOnlyField label="Budget" value={panelValue(money(source.budget, config.currencySymbol)).text} />
-                          <ReadOnlyField label="Spend" value={panelValue(money(source.spend, config.currencySymbol)).text} />
-                          <ReadOnlyField label="Reach" value={panelValue(count(source.reach)).text} />
-                          <ReadOnlyField label="Reach target" value={panelValue(count(source.reachTarget)).text} />
-                          <ReadOnlyField label="Impressions" value={panelValue(count(source.impressions)).text} />
-                          <ReadOnlyField label="Clicks" value={panelValue(count(source.clicks)).text} />
-                          <ReadOnlyField label="Likes" value={panelValue(count(source.likes)).text} />
-                          <ReadOnlyField label="Comments" value={panelValue(count(source.comments)).text} />
-                          <ReadOnlyField label="Shares" value={panelValue(count(source.shares)).text} />
-                        </>
-                      }
+                      layout={[
+{ title: "Campaign", fields: [
+{ label: "Campaign name", view: source.name || "-", edit: (
+<TextField label="Campaign name" value={source.name} required onChange={(v) => patchDraft({ name: v })} hint="Referenced by the enquiry register." />
+) },
+{ label: "Channel", view: source.channel || "-", edit: (
+<SelectField label="Channel" value={source.channel} options={config.campaignChannels} required onChange={(v) => patchDraft({ channel: v })} />
+) },
+{ label: "Status", view: source.status ? <StatusChip status={source.status} compact /> : "-", edit: (
+<SelectField label="Status" value={source.status} options={config.campaignStatuses} required onChange={(v) => patchDraft({ status: v })} />
+) },
+{ label: "Start date", view: formatDate(source.startDate), edit: (
+<TextField label="Start date" type="date" value={source.startDate} required onChange={(v) => patchDraft({ startDate: v })} />
+) },
+{ label: "End date", view: formatDate(source.endDate), edit: (
+<TextField label="End date" type="date" value={source.endDate} onChange={(v) => patchDraft({ endDate: v })} hint="Required once the campaign has completed." />
+) }
+] },
+{ title: "Spend and reach", editExtra: (
+<button
+  type="button"
+  onClick={focusReachTarget}
+  className="self-start rounded-full border border-ink/15 px-3 py-1.5 text-[11px] font-semibold text-ink hover:bg-ink/5"
+>
+  Go to Reach target
+</button>
+), fields: [
+{ label: "Budget", view: panelValue(money(source.budget, config.currencySymbol)).text, edit: (
+<NumberField label="Budget" value={source.budget} onChange={(v) => patchDraft({ budget: v })} suffix={config.currencySymbol} />
+) },
+{ label: "Spend", view: panelValue(money(source.spend, config.currencySymbol)).text, edit: (
+<NumberField label="Spend" value={source.spend} onChange={(v) => patchDraft({ spend: v })} suffix={config.currencySymbol} hint="Actual, not committed." />
+) },
+{ label: "Reach", view: panelValue(count(source.reach)).text, edit: (
+<NumberField label="Reach" value={source.reach} onChange={(v) => patchDraft({ reach: v })} />
+) },
+{ label: "Reach target", view: panelValue(count(source.reachTarget)).text, edit: (
+<NumberField label="Reach target" value={source.reachTarget ?? null} onChange={(v) => patchDraft({ reachTarget: v })} />
+) }
+] },
+{ title: "Engagement", fields: [
+{ label: "Impressions", view: panelValue(count(source.impressions)).text, edit: (
+<NumberField label="Impressions" value={source.impressions ?? null} onChange={(v) => patchDraft({ impressions: v })} />
+) },
+{ label: "Clicks", view: panelValue(count(source.clicks)).text, edit: (
+<NumberField label="Clicks" value={source.clicks ?? null} onChange={(v) => patchDraft({ clicks: v })} />
+) },
+{ label: "Video views", view: panelValue(count(source.videoViews)).text, edit: (
+<NumberField label="Video views" value={source.videoViews ?? null} onChange={(v) => patchDraft({ videoViews: v })} />
+) },
+{ label: "Followers gained", view: panelValue(count(source.followersGained)).text, edit: (
+<NumberField label="Followers gained" value={source.followersGained ?? null} onChange={(v) => patchDraft({ followersGained: v })} />
+) },
+{ label: "Likes", view: panelValue(count(source.likes)).text, edit: (
+<NumberField label="Likes (total)" value={source.likes ?? null} onChange={(v) => patchDraft({ likes: v })} />
+) },
+{ label: "Comments", view: panelValue(count(source.comments)).text, edit: (
+<NumberField label="Comments (total)" value={source.comments ?? null} onChange={(v) => patchDraft({ comments: v })} />
+) },
+{ label: "Shares", view: panelValue(count(source.shares)).text, edit: (
+<NumberField label="Retweets / shares (total)" value={source.shares ?? null} onChange={(v) => patchDraft({ shares: v })} />
+) }
+] }
+]}
                       actions={
                         <ConfirmRemoveButton
                           label="Remove"
@@ -912,8 +926,8 @@ export function PartnershipSection({
       ),
     },
     { key: "type", label: "Type", render: (row) => row.type || "-" },
-    { key: "startDate", label: "Started", render: (row) => row.startDate || "-" },
-    { key: "value", label: "Value", render: (row) => panelValue(money(row.value, config.currencySymbol)).text },
+    { key: "startDate", label: "Started", render: (row) => formatDate(row.startDate) },
+    { key: "value", align: "right", label: "Value", render: (row) => panelValue(money(row.value, config.currencySymbol)).text },
     { key: "contribution", label: "Contribution", render: (row) => row.contribution || "-" },
   ];
 
@@ -992,7 +1006,7 @@ export function PartnershipSection({
               <ul className="mt-1 list-inside list-disc text-[11px] text-amber-700">
                 {summary.expired.map((e) => (
                   <li key={e.partner}>
-                    {e.partner}: ended {e.endDate}
+                    {e.partner}: ended {formatDate(e.endDate)}
                   </li>
                 ))}
               </ul>
@@ -1025,6 +1039,7 @@ export function PartnershipSection({
               }}
             />
             <div className="flex flex-col gap-2">
+              {filter.filtered.length > 0 && <RecordHeaderRow columns={summaryColumns} statusLabel="Status" />}
               {filter.filtered.length === 0 ? (
                 <p className="rounded-xl bg-ink/[0.03] px-3 py-3 text-xs text-ink-soft/50">
                   No partnerships recorded yet. Adjust the filters or add a partnership.
@@ -1049,31 +1064,41 @@ export function PartnershipSection({
                       onSave={editor.saveEdit}
                       onCancel={editor.discardEdit}
                       createdAt={row.createdAt}
-                      editFields={
-                        <>
-                          <TextField label="Partner" value={source.partner} required onChange={(v) => patchDraft({ partner: v })} />
-                          <SelectField label="Type" value={source.type} options={config.partnershipTypes} required onChange={(v) => patchDraft({ type: v } as never)} />
-                          <SelectField label="Status" value={source.status} options={config.partnershipStatuses} required onChange={(v) => patchDraft({ status: v } as never)} />
-                          <TextField label="Start date" type="date" value={source.startDate} required onChange={(v) => patchDraft({ startDate: v })} />
-                          <TextField label="End date" type="date" value={source.endDate} onChange={(v) => patchDraft({ endDate: v })} />
-                          <SelectField label="Contribution" value={source.contribution} options={config.partnershipContributions} onChange={(v) => patchDraft({ contribution: v } as never)} />
-                          <NumberField label="Value" value={source.value} suffix={config.currencySymbol} onChange={(v) => patchDraft({ value: v })} />
-                          <TextField label="Contact person" value={source.contactPerson} onChange={(v) => patchDraft({ contactPerson: v })} />
-                          <TextArea label="Notes" value={source.notes} rows={1} onChange={(v) => patchDraft({ notes: v })} />
-                        </>
-                      }
-                      readOnly={
-                        <>
-                          <ReadOnlyField label="Type" value={row.type || "-"} />
-                          <ReadOnlyField label="Status" value={<StatusChip status={row.status} compact />} />
-                          <ReadOnlyField label="Start date" value={row.startDate || "-"} />
-                          <ReadOnlyField label="End date" value={row.endDate || "-"} />
-                          <ReadOnlyField label="Contribution" value={row.contribution || "-"} />
-                          <ReadOnlyField label="Value" value={panelValue(money(row.value, config.currencySymbol)).text} />
-                          <ReadOnlyField label="Contact person" value={row.contactPerson || "-"} />
-                          <ReadOnlyField label="Notes" value={row.notes || "-"} />
-                        </>
-                      }
+                      layout={[
+{ title: "Partnership", fields: [
+{ label: "Partner", view: source.partner || "-", edit: (
+<TextField label="Partner" value={source.partner} required onChange={(v) => patchDraft({ partner: v })} />
+) },
+{ label: "Type", view: source.type || "-", edit: (
+<SelectField label="Type" value={source.type} options={config.partnershipTypes} required onChange={(v) => patchDraft({ type: v } as never)} />
+) },
+{ label: "Status", view: <StatusChip status={source.status} compact />, edit: (
+<SelectField label="Status" value={source.status} options={config.partnershipStatuses} required onChange={(v) => patchDraft({ status: v } as never)} />
+) },
+{ label: "Contribution", view: source.contribution || "-", edit: (
+<SelectField label="Contribution" value={source.contribution} options={config.partnershipContributions} onChange={(v) => patchDraft({ contribution: v } as never)} />
+) }
+] },
+{ title: "Term and value", fields: [
+{ label: "Start date", view: formatDate(source.startDate), edit: (
+<TextField label="Start date" type="date" value={source.startDate} required onChange={(v) => patchDraft({ startDate: v })} />
+) },
+{ label: "End date", view: formatDate(source.endDate), edit: (
+<TextField label="End date" type="date" value={source.endDate} onChange={(v) => patchDraft({ endDate: v })} />
+) },
+{ label: "Value", view: panelValue(money(source.value, config.currencySymbol)).text, edit: (
+<NumberField label="Value" value={source.value} suffix={config.currencySymbol} onChange={(v) => patchDraft({ value: v })} />
+) },
+{ label: "Contact person", view: source.contactPerson || "-", edit: (
+<TextField label="Contact person" value={source.contactPerson} onChange={(v) => patchDraft({ contactPerson: v })} />
+) }
+] },
+{ title: "Record", fields: [
+{ label: "Notes", view: source.notes || "-", edit: (
+<TextArea label="Notes" value={source.notes} rows={1} onChange={(v) => patchDraft({ notes: v })} />
+) }
+] }
+]}
                       actions={
                         <ConfirmRemoveButton
                           label="Remove"

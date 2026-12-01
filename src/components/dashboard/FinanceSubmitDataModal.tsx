@@ -1,3 +1,4 @@
+import { formatMoney } from "../../data/format";
 import { useDataNote } from "../../data/useDataNote";
 import { useCloseKeepingDraft } from "./useCloseKeepingDraft";
 import { useMemo, useState } from "react";
@@ -739,7 +740,7 @@ function ReviewPanel({
                       {s.value !== null && (
                         <span className="font-semibold text-ink">
                           {s.kpi.unit === "currency"
-                            ? `${currencySymbol}${s.value.toLocaleString("en-ZA", { maximumFractionDigits: 0 })}`
+                            ? formatMoney(s.value, currencySymbol)
                             : s.kpi.unit === "days"
                               ? `${s.value.toFixed(0)}d`
                               : s.kpi.unit === "percent"

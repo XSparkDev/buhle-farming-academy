@@ -1,3 +1,4 @@
+import { formatDate } from "../../../data/format";
 import { SectionControlsContext } from "../sectionChromeContext";
 import { EditableSummary } from "../EditableSummary";
 import { useSectionChange } from "../useSectionChange";
@@ -180,13 +181,13 @@ export function ProgrammeSection({ report, data, onChange, kpis, config }: Secti
 {summary && summary.lapsed.length > 0 && (
         <NoDataNote
           what="Lapsed accreditation"
-          reason={`${summary.lapsed.map((l) => `${l.name} (expired ${l.expiry})`).join(", ")} - marked Accredited but past expiry, so not counted as accredited.`}
+          reason={`${summary.lapsed.map((l) => `${l.name} (expired ${formatDate(l.expiry)})`).join(", ")} - marked Accredited but past expiry, so not counted as accredited.`}
         />
       )}
 
 {summary && summary.expiringSoon.length > 0 && (
         <p className="rounded-xl bg-butter/20 px-3 py-2 text-[11px] text-ink-soft/70">
-          Expiring within 90 days: {summary.expiringSoon.map((l) => `${l.name} (${l.expiry})`).join(", ")}.
+          Expiring within 90 days: {summary.expiringSoon.map((l) => `${l.name} (${formatDate(l.expiry)})`).join(", ")}.
         </p>
       )}
 
@@ -207,6 +208,7 @@ export function ProgrammeSection({ report, data, onChange, kpis, config }: Secti
             )
           }
           rows={data.records}
+          groups={[{ title: "Details", keys: ["name", "nqfLevel", "status"] }, { title: "Accreditation", keys: ["accreditingBody", "accreditationStatus", "accreditationExpiry", "notes"] }]}
           addLabel="Add programme"
           emptyText="No programmes recorded yet."
           columns={[
@@ -357,6 +359,7 @@ export function IntakeSection({ report, data, onChange, kpis, config }: SectionP
             )
           }
           rows={data.records}
+          groups={[{ title: "Details", keys: ["programme", "intake", "startDate"] }, { title: "Numbers", keys: ["capacity", "applicationsReceived", "applicationsAccepted", "learnersRegistered", "notes"] }]}
           addLabel="Add intake"
           emptyText="No intakes recorded yet."
           columns={[
@@ -522,6 +525,7 @@ export function AssessmentSection({ report, data, onChange, kpis, config }: Sect
             )
           }
           rows={data.records}
+          groups={[{ title: "Details", keys: ["learner", "programme", "module"] }, { title: "Result", keys: ["assessmentDate", "result", "moderated", "reassessment"] }]}
           addLabel="Add assessment"
           emptyText="No assessments recorded yet."
           columns={[
@@ -662,6 +666,7 @@ export function CertificationSection({ report, data, onChange, kpis, config }: S
             )
           }
           rows={data.records}
+          groups={[{ title: "Details", keys: ["learner", "programme", "cohort"] }, { title: "Certification", keys: ["completionDate", "status", "certificateDate", "graduated"] }]}
           addLabel="Add completer"
           emptyText="No completers recorded yet."
           columns={[

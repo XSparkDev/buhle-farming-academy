@@ -1,3 +1,4 @@
+import { formatDate } from "./format";
 import {
   ALUMNI_SECTION_KEYS,
   ALUMNI_SECTION_LABELS,
@@ -397,7 +398,7 @@ function validateBusiness(report: AlumniReport): AlumniValidationIssue[] {
         inconsistent(
           "business",
           `${label} - Start date`,
-          `A start date of ${r.startDate} is after this period's reporting date (${report.dueDate}). It cannot have been trading during this period.`
+          `A start date of ${formatDate(r.startDate)} is after this period's reporting date (${formatDate(report.dueDate)}). It cannot have been trading during this period.`
         )
       );
     }
@@ -792,7 +793,7 @@ function validateLoans(report: AlumniReport, config: AlumniConfig): AlumniValida
         inconsistent(
           "loans",
           `${label} - Last payment date`,
-          `A payment dated ${r.lastPaymentDate} falls after this period's reporting date (${report.dueDate}), so it cannot belong to this period.`
+          `A payment dated ${formatDate(r.lastPaymentDate)} falls after this period's reporting date (${formatDate(report.dueDate)}), so it cannot belong to this period.`
         )
       );
     }
@@ -1050,7 +1051,7 @@ function validateEngagement(report: AlumniReport, config: AlumniConfig): AlumniV
             inconsistent(
               "engagement",
               `${label} - Activity date`,
-              `An activity dated ${r.activityDate} falls outside this reporting period (${report.startDate} to ${report.dueDate}). Engagement is counted in the period it happened, so leaving it here would double-count it.`
+              `An activity dated ${formatDate(r.activityDate)} falls outside this reporting period (${formatDate(report.startDate)} to ${formatDate(report.dueDate)}). Engagement is counted in the period it happened, so leaving it here would double-count it.`
             )
           );
         }

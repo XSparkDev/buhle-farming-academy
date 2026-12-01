@@ -1,3 +1,4 @@
+import { formatMoney } from "../../data/format";
 import { useDataNote } from "../../data/useDataNote";
 import { useCloseKeepingDraft } from "./useCloseKeepingDraft";
 import { useMemo, useState } from "react";
@@ -650,7 +651,7 @@ function ReviewPanel({
 
 function formatValue(unit: string, value: number, currencySymbol: string): string {
   if (unit === "percent") return `${value.toFixed(1)}%`;
-  if (unit === "currency") return `${currencySymbol}${Math.round(value).toLocaleString("en-ZA")}`;
+  if (unit === "currency") return formatMoney(value, currencySymbol);
   if (unit === "months") return `${value.toFixed(1)} months`;
   return value.toLocaleString("en-ZA");
 }

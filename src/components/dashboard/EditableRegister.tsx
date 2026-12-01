@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { ConfirmRemoveButton } from "./ConfirmDialog";
-import { RecordBlock, type SummaryColumn } from "./RecordBlock";
+import { RecordBlock, RecordHeaderRow, type SummaryColumn } from "./RecordBlock";
+import { rowColumns } from "./recordRow";
+import type { RecordGroup } from "./recordLayout";
 import { RegisterFilterBar } from "./RegisterFilterBar";
 import { RegisterGuardNote, useRegisterEditor } from "./useRegisterEditor";
 import { useRegisterDraft } from "./registerDraftStore";
@@ -25,8 +27,7 @@ export function EditableRegister<T extends { id: string; createdAt?: string; upd
   columns,
   nameFor,
   validate,
-  editFields,
-  readOnly,
+  layout,
   derived,
   searchKeys,
   searchLabel = "Search records",
@@ -51,8 +52,8 @@ export function EditableRegister<T extends { id: string; createdAt?: string; upd
   columns: SummaryColumn<T>[];
   nameFor: (row: T) => string;
   validate: (draft: T, others: T[]) => string[];
-  editFields: (draft: T, patch: (patch: Partial<T>) => void) => ReactNode;
-  readOnly: (row: T) => ReactNode;
+  /** One record's fields in titled groups, for viewing and for editing. */
+  layout: (record: T, patch: (patch: Partial<T>) => void) => RecordGroup[];
   derived?: (row: T) => ReactNode;
   searchKeys: string[];
   searchLabel?: string;
@@ -79,6 +80,8 @@ export function EditableRegister<T extends { id: string; createdAt?: string; upd
     commit: (id, draft) => onChange(rows.map((row) => (row.id === id ? draft : row))),
     dropRow: (id) => onChange(rows.filter((row) => row.id !== id)),
   });
+
+  const shownColumns = rowColumns(columns, statusKey);
 
   return (
     <div className={embedded ? "" : "rounded-2xl border border-ink/10 bg-white/50 p-5 sm:p-6"}>
@@ -117,6 +120,12 @@ export function EditableRegister<T extends { id: string; createdAt?: string; upd
         showDates={Boolean(dateKey)}
       />
       <div className="mt-3 flex flex-col gap-2">
+        {filter.filtered.length > 0 && (
+          <RecordHeaderRow
+            columns={shownColumns}
+            statusLabel={statusKey ? columns.find((c) => c.key === statusKey)?.label ?? "Status" : undefined}
+          />
+        )}
         {filter.filtered.length === 0 ? (
           <p className="rounded-xl bg-ink/[0.03] px-3 py-3 text-xs text-ink-soft/50">
             {rows.length === 0 ? emptyText : "No records match these filters."}
@@ -132,7 +141,7 @@ export function EditableRegister<T extends { id: string; createdAt?: string; upd
                 row={source}
                 index={index}
                 name={nameFor(source)}
-                summaryColumns={columns}
+                summaryColumns={shownColumns}
                 status={status}
                 highlight={editor.highlightId === row.id}
                 expanded={editor.expanded.includes(row.id) || isEditing}
@@ -144,8 +153,7 @@ export function EditableRegister<T extends { id: string; createdAt?: string; upd
                 onCancel={editor.discardEdit}
                 createdAt={row.createdAt}
                 updatedAt={row.updatedAt}
-                editFields={editFields(source, editor.patchDraft)}
-                readOnly={readOnly(source)}
+                layout={layout(source, editor.patchDraft)}
                 actions={
                   <ConfirmRemoveButton
                     label="Remove"

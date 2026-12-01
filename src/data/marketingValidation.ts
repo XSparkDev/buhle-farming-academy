@@ -1,3 +1,4 @@
+import { formatDate } from "./format";
 import { inPeriod } from "./marketingPeriod";
 import {
   MARKETING_SECTION_KEYS,
@@ -99,9 +100,7 @@ function note(section: MarketingSectionKey, field: string, message: string): Mar
   return { section, field, message, kind: "inconsistent", severity: "note" };
 }
 
-/** "25 November 2026". */
-const longDate = (date: string) =>
-  new Date(`${date}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+const longDate = (date: string) => formatDate(date);
 
 /**
  * The approved vocabulary has drifted from the record. Named rather than

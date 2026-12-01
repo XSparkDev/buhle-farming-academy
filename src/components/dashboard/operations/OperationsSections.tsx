@@ -1,3 +1,4 @@
+import { formatMoney } from "../../../data/format";
 import { EditableSummary } from "../EditableSummary";
 import { useSectionChange } from "../useSectionChange";
 import { SectionPanel } from "../SectionPanel";
@@ -211,6 +212,7 @@ export function EnrolmentSection({
                 )
               }
               rows={data.records}
+              groups={[{ title: "Details", keys: ["learner", "course", "cohort", "fundingSource"] }, { title: "Progress", keys: ["registrationDate", "status", "facilitator", "isNewThisPeriod"] }]}
               addLabel="Add registration"
               emptyText="No registrations yet. Every KPI in this section is derived from this table."
               columns={[
@@ -420,6 +422,7 @@ export function AttendanceSection({
                 )
               }
               rows={data.records}
+              groups={[{ title: "Details", keys: ["course", "cohort", "sessionDate", "facilitator", "venue"] }, { title: "Attendance", keys: ["registered", "attended", "excusedAbsences", "notes"] }]}
               addLabel="Add session"
               emptyText="No sessions recorded. Attendance rate and sessions delivered both come from this table."
               columns={[
@@ -605,6 +608,7 @@ export function TrainingSection({
                 )
               }
               rows={data.records}
+              groups={[{ title: "Details", keys: ["course", "deliveryMode", "facilitator"] }, { title: "Delivery", keys: ["startDate", "endDate", "hours", "capacity", "learnersStarted"] }]}
               addLabel="Add delivery record"
               emptyText="No deliveries recorded. Training hours and fill rate both come from this table."
               columns={[
@@ -780,6 +784,7 @@ export function CompletionSection({
                 )
               }
               rows={data.records}
+              groups={[{ title: "Details", keys: ["learner", "course", "cohort"] }, { title: "Result", keys: ["completionDate", "outcome", "assessmentResult", "certified"] }]}
               addLabel="Add outcome"
               emptyText="No outcomes recorded. Completion rate comes from this table."
               columns={[
@@ -988,6 +993,7 @@ export function DropoutsSection({
                 )
               }
               rows={data.records}
+              groups={[{ title: "Details", keys: ["learner", "course", "cohort"] }, { title: "Withdrawal", keys: ["withdrawalDate", "reason", "weeksCompleted", "reEnrolled", "reasonDetail"] }]}
               addLabel="Add dropout"
               emptyText="No dropouts recorded. This is not the same as a zero dropout rate until the register exists."
               columns={[
@@ -1195,6 +1201,7 @@ export function ProjectsSection({
                 )
               }
               rows={data.records}
+              groups={[{ title: "Details", keys: ["projectName", "type", "lead", "linkedCourse", "beneficiaries"] }, { title: "Progress", keys: ["status", "startDate", "plannedEndDate", "actualEndDate", "lastReviewed"] }]}
               addLabel="Add project"
               emptyText="No projects recorded. Active projects and on-schedule share come from this table."
               columns={[
@@ -1391,7 +1398,7 @@ export function AssetsSection({
                 hint={
                   summary?.idleValue === null || summary?.idleValue === undefined
                     ? "No values recorded"
-                    : `${config.currencySymbol}${Math.round(summary.idleValue).toLocaleString("en-ZA")} of capital`
+                    : `${formatMoney(summary.idleValue, config.currencySymbol)} of capital`
                 }
               />
               <OpsReadout label="Not yet in service" value={count(summary?.notYetInService ?? null)} />
@@ -1427,6 +1434,7 @@ export function AssetsSection({
                 )
               }
               rows={data.records}
+              groups={[{ title: "Details", keys: ["assetName", "assetTag", "category", "location"] }, { title: "Custody", keys: ["custodian", "condition", "status"] }, { title: "Value and dates", keys: ["acquisitionDate", "replacementValue", "disposalDate"] }]}
               addLabel="Add asset"
               emptyText="No assets recorded. In-service rate and idle value come from this table."
               columns={[

@@ -1,3 +1,4 @@
+import { formatDate } from "../data/format";
 import { FilteredTable } from "../components/dashboard/FilteredTable";
 import type { ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -297,8 +298,8 @@ export function Reports() {
                           <td className="py-2 pr-3 font-medium text-ink">{r.project}</td>
                           <td className="py-2 pr-3 text-ink-soft/60">{r.client}</td>
                           <td className="py-2 pr-3 text-ink-soft/60">{r.frequency}</td>
-                          <td className="py-2 pr-3 text-ink-soft/70">{r.dueDate}</td>
-                          <td className="py-2 pr-3 text-ink-soft/70">{r.submittedDate ?? "-"}</td>
+                          <td className="py-2 pr-3 text-ink-soft/70">{formatDate(r.dueDate)}</td>
+                          <td className="py-2 pr-3 text-ink-soft/70">{formatDate(r.submittedDate)}</td>
                           <td className="py-2">
                             <span
                               className={`font-medium ${

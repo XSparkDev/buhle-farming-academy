@@ -1,3 +1,4 @@
+import { formatDate } from "./format";
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import type { Kpi, DataCollectionCycle, Risk, CorrectiveAction, ActionStatus, CorrectiveActionDraft, AppUser } from "../types";
 import type { AuditAction, AuditEntry, Employee, HrConfig, HrReport } from "../types/hr";
@@ -845,7 +846,7 @@ export function DataStoreProvider({
         if (cycle) {
           setAuditLog((prev) => [
             ...prev,
-            auditEntry("Authorised user", "cycle_due_date_overridden", cycle.department, `Due date for "${cycle.dataset}" moved to ${newDueDate}.`, {
+            auditEntry("Authorised user", "cycle_due_date_overridden", cycle.department, `Due date for "${cycle.dataset}" moved to ${formatDate(newDueDate)}.`, {
               cycleId,
               previousDueDate: cycle.dueDate,
               newDueDate,

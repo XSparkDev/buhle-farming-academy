@@ -1,3 +1,5 @@
+import { formatDate } from "./format";
+import { formatMoney } from "./format";
 import { getStatusForValue } from "./kpiEngine";
 import { blankLead, blankOpportunity, DEFAULT_BD_CONFIG, LEAD_STATUS_CONVERTED } from "./businessDevelopmentSeed";
 import {
@@ -46,7 +48,7 @@ const round1 = (v: number) => Math.round(v * 10) / 10;
 const dayMs = 86_400_000;
 
 /** Rands, spaced thousands, no cents. Used in the client history lines. */
-const currency = (value: number) => `R${Math.round(value).toLocaleString("en-ZA").replace(/,/g, " ")}`;
+const currency = (value: number) => formatMoney(value);
 
 /** Statuses in which a third meeting really does mean the lead is stuck.
  *  Named so the warning and any future rule use exactly the same set. */
@@ -588,7 +590,7 @@ export function buildClientHistory(
         push(
           atFrom(submission.submittedDate),
           late ? "alert" : "project",
-          late ? `Report submitted late (due ${dueDate})` : "Report submitted on time",
+          late ? `Report submitted late (due ${formatDate(dueDate)})` : "Report submitted on time",
           record,
           project.owner
         );
@@ -635,7 +637,7 @@ export function generateBdSectionCommentary(
       .join(", ");
     const proposals = summariseProposals(report);
     const proposalText = proposals
-      ? ` ${proposals.total} proposal${proposals.total === 1 ? "" : "s"} sent worth R${(proposals.submittedValue ?? 0).toLocaleString("en-ZA")}: ${proposals.won} won, ${proposals.lost} lost, ${proposals.undecided} awaiting a decision.`
+      ? ` ${proposals.total} proposal${proposals.total === 1 ? "" : "s"} sent worth ${formatMoney(proposals.submittedValue ?? 0)}: ${proposals.won} won, ${proposals.lost} lost, ${proposals.undecided} awaiting a decision.`
       : "";
     return `${rows.length} leads recorded (${sources}). Next actions: ${actions}. ${converted} converted by stage reached: ${byStageText}.${proposalText}${warning}`;
   }
@@ -651,9 +653,9 @@ export function generateBdSectionCommentary(
   const overdue = active.reduce((sum, r) => sum + overdueReports(r, today), 0);
   const won = summariseNewBusiness(report);
   const wonText = won
-    ? ` ${won.total} won from converted leads this period worth R${won.totalValue.toLocaleString("en-ZA")}.`
+    ? ` ${won.total} won from converted leads this period worth ${formatMoney(won.totalValue)}.`
     : "";
-  return `${rows.length} projects (${stages}) worth R${totalValue.toLocaleString("en-ZA")}. ${belowContact} below minimum funder contact; ${awaiting} awaiting funding too long; ${overdue} project reports overdue.${wonText}`;
+  return `${rows.length} projects (${stages}) worth ${formatMoney(totalValue)}. ${belowContact} below minimum funder contact; ${awaiting} awaiting funding too long; ${overdue} project reports overdue.${wonText}`;
 }
 
 /** Fills empty commentary on registers that hold rows. A manager's edit is

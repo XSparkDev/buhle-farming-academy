@@ -90,8 +90,8 @@ describe("funder contact log", () => {
     await user.type(screen.getByLabelText(/^Notes/), "Rang the funder");
     await user.click(screen.getByRole("button", { name: "Add contact" }));
 
-    expect(history()[0].textContent).toContain("2026-10-02 · 14:30 · Phone callRang the funder");
-    expect(history()[1].textContent).toContain("2026-09-01 · 00:00 · Email");
+    expect(history()[0].textContent).toContain("2026/10/02 14:30 · Phone callRang the funder");
+    expect(history()[1].textContent).toContain("2026/09/01 00:00 · Email");
   });
 
   it("filters by channel, showing a count on each chip", async () => {

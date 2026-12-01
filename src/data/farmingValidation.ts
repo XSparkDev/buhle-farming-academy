@@ -1,3 +1,4 @@
+import { formatDate } from "./format";
 import {
   FARMING_SECTION_KEYS,
   FARMING_SECTION_LABELS,
@@ -457,7 +458,7 @@ function validateCrossSection(report: FarmingReport, options: ValidateFarmingOpt
         inconsistent(
           "mortality",
           `Mortality ${i + 1} - Date`,
-          `Death dated ${r.date}, before the earliest livestock count on ${earliestCount}. Check which animal this was.`
+          `Death dated ${formatDate(r.date)}, before the earliest livestock count on ${formatDate(earliestCount)}. Check which animal this was.`
         )
       );
     }
@@ -550,7 +551,7 @@ function validateCrossSection(report: FarmingReport, options: ValidateFarmingOpt
         inconsistent(
           section,
           `${label} ${index} - Date`,
-          `${date} falls outside this reporting period (${report.startDate} to ${report.dueDate}). Move it to the period it belongs to, or the season totals will double-count it.`
+          `${formatDate(date)} falls outside this reporting period (${formatDate(report.startDate)} to ${formatDate(report.dueDate)}). Move it to the period it belongs to, or the season totals will double-count it.`
         )
       );
     }

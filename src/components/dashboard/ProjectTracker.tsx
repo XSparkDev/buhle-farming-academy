@@ -1,3 +1,4 @@
+import { formatDate } from "../../data/format";
 import { FilteredTable } from "./FilteredTable";
 import { projectTrackerFlag, type TrackedProject } from "../../data/projectTracker";
 
@@ -41,8 +42,8 @@ export function ProjectTracker({ projects }: { projects: TrackedProject[] }) {
                   <td className="px-4 py-3 text-ink-soft/70">{project.recruited}</td>
                   <td className="px-4 py-3 text-ink-soft/70">{project.droppedOut}</td>
                   <td className="px-4 py-3 text-ink-soft/70">{project.replaced}</td>
-                  <td className="px-4 py-3 text-ink-soft/60">{project.startDate}</td>
-                  <td className="px-4 py-3 text-ink-soft/60">{project.endDate}</td>
+                  <td className="px-4 py-3 text-ink-soft/60">{formatDate(project.startDate)}</td>
+                  <td className="px-4 py-3 text-ink-soft/60">{formatDate(project.endDate)}</td>
                   <td className="px-4 py-3 text-ink-soft/70">{project.status}</td>
                   <td className="px-4 py-3 text-xs">
                     {flag ? (

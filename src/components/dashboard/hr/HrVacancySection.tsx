@@ -1,3 +1,4 @@
+import { formatDate, formatMoney } from "../../../data/format";
 import { EditableSummary } from "../EditableSummary";
 import { useSectionChange } from "../useSectionChange";
 import { departmentDisplayName } from "../../../data/masterData";
@@ -13,7 +14,7 @@ import {
   HrTextField,
 } from "./HrFields";
 import { EditableRegister } from "../EditableRegister";
-import { ReadOnlyField, type SummaryColumn } from "../RecordBlock";
+import type { SummaryColumn } from "../RecordBlock";
 import { formatTimestamp } from "../../../data/format";
 import type { EmploymentType, HrVacancyData, Vacancy, VacancyPriority, VacancyStatus } from "../../../types/hr";
 import { HR_KPI_IDS, summariseRecruitment } from "../../../data/hrEngine";
@@ -193,74 +194,96 @@ export function HrVacancySection({
           { key: "priority", label: "Priority", options: PRIORITIES },
           { key: "employmentType", label: "Employment type", options: EMPLOYMENT_TYPES },
         ]}
-        editFields={(source, patch) => (
-          <>
-            <HrFieldset title="Vacancy record">
-              <HrTextField label="Vacancy ID" value={source.vacancyId} onChange={(v) => patch({ vacancyId: v })} required />
-              <HrTextField label="Position" value={source.position} onChange={(v) => patch({ position: v })} required />
-              <HrSelectField label="Department" value={source.department} options={DEPARTMENT_OPTIONS} onChange={(v) => patch({ department: v })} required />
-              <HrTextField label="Location" value={source.location} onChange={(v) => patch({ location: v })} />
-              <HrTextField label="Hiring manager" value={source.hiringManager} onChange={(v) => patch({ hiringManager: v })} required />
-              <HrTextField label="Date opened" type="date" value={source.dateOpened} onChange={(v) => patch({ dateOpened: v })} required />
-              <HrTextField label="Required start date" type="date" value={source.requiredStartDate} onChange={(v) => patch({ requiredStartDate: v })} />
-              <HrSelectField label="Employment type" value={source.employmentType} options={EMPLOYMENT_TYPES} onChange={(v) => patch({ employmentType: v })} />
-              <HrSelectField label="Vacancy status" value={source.status} options={STATUSES} onChange={(v) => patch({ status: v })} required />
-              <HrSelectField label="Priority" value={source.priority} options={PRIORITIES} onChange={(v) => patch({ priority: v })} />
-              <div className="sm:col-span-2">
-                <HrTextField label="Reason for vacancy" value={source.reasonForVacancy} onChange={(v) => patch({ reasonForVacancy: v })} />
-              </div>
-              <HrNumberField label="Budgeted salary" value={source.budgetedSalary} onChange={(v) => patch({ budgetedSalary: v })} prefix="R" />
-            </HrFieldset>
-
-            <HrFieldset title="Recruitment pipeline">
-              <HrNumberField label="Applications received" value={source.applicationsReceived} onChange={(v) => patch({ applicationsReceived: v })} />
-              <HrNumberField label="Candidates shortlisted" value={source.candidatesShortlisted} onChange={(v) => patch({ candidatesShortlisted: v })} />
-              <HrNumberField label="Interviews conducted" value={source.interviewsConducted} onChange={(v) => patch({ interviewsConducted: v })} />
-              <HrNumberField label="Offers made" value={source.offersMade} onChange={(v) => patch({ offersMade: v })} />
-              <HrNumberField label="Offers accepted" value={source.offersAccepted} onChange={(v) => patch({ offersAccepted: v })} />
-              <HrNumberField label="Offers declined" value={source.offersDeclined} onChange={(v) => patch({ offersDeclined: v })} />
-            </HrFieldset>
-
-            <HrFieldset title="Recruitment dates">
-              <HrTextField label="Shortlisting date" type="date" value={source.shortlistingDate} onChange={(v) => patch({ shortlistingDate: v })} />
-              <HrTextField label="Interview date" type="date" value={source.interviewDate} onChange={(v) => patch({ interviewDate: v })} />
-              <HrTextField label="Offer date" type="date" value={source.offerDate} onChange={(v) => patch({ offerDate: v })} />
-              <HrTextField label="Acceptance date" type="date" value={source.acceptanceDate} onChange={(v) => patch({ acceptanceDate: v })} />
-              <HrTextField label="Filled date" type="date" value={source.filledDate} onChange={(v) => patch({ filledDate: v })} hint="Required for Time to Fill when the vacancy is filled or closed." />
-            </HrFieldset>
-
-            <HrFieldset title="Recruitment cost">
-              <HrNumberField label="Recruitment cost" value={source.recruitmentCost} onChange={(v) => patch({ recruitmentCost: v })} prefix="R" />
-              <HrNumberField label="Other hiring-related costs" value={source.hiringRelatedCosts} onChange={(v) => patch({ hiringRelatedCosts: v })} prefix="R" />
-              <p className="col-span-full text-[11px] text-ink-soft/40">
-                Cost per Hire = (recruitment cost + hiring-related costs) ÷ filled vacancies. If no costs are captured the
-                KPI reports &quot;Data not available&quot; rather than R0.
-              </p>
-            </HrFieldset>
-          </>
-        )}
-        readOnly={(source) => (
-          <>
-            <ReadOnlyField label="Department" value={departmentDisplayName(source.department)} />
-            <ReadOnlyField label="Location" value={source.location || "-"} />
-            <ReadOnlyField label="Hiring manager" value={source.hiringManager || "-"} />
-            <ReadOnlyField label="Date opened" value={source.dateOpened || "-"} />
-            <ReadOnlyField label="Required start date" value={source.requiredStartDate || "-"} />
-            <ReadOnlyField label="Employment type" value={source.employmentType} />
-            <ReadOnlyField label="Priority" value={source.priority} />
-            <ReadOnlyField label="Reason for vacancy" value={source.reasonForVacancy || "-"} />
-            <ReadOnlyField label="Budgeted salary" value={source.budgetedSalary === null ? "-" : `R${source.budgetedSalary}`} />
-            <ReadOnlyField label="Applications received" value={source.applicationsReceived ?? "-"} />
-            <ReadOnlyField label="Candidates shortlisted" value={source.candidatesShortlisted ?? "-"} />
-            <ReadOnlyField label="Interviews conducted" value={source.interviewsConducted ?? "-"} />
-            <ReadOnlyField label="Offers made" value={source.offersMade ?? "-"} />
-            <ReadOnlyField label="Offers accepted" value={source.offersAccepted ?? "-"} />
-            <ReadOnlyField label="Offers declined" value={source.offersDeclined ?? "-"} />
-            <ReadOnlyField label="Filled date" value={source.filledDate || "-"} />
-            <ReadOnlyField label="Recruitment cost" value={source.recruitmentCost === null ? "-" : `R${source.recruitmentCost}`} />
-            <ReadOnlyField label="Other hiring-related costs" value={source.hiringRelatedCosts === null ? "-" : `R${source.hiringRelatedCosts}`} />
-          </>
-        )}
+        layout={(source, patch) => [
+{ title: "Vacancy record", fields: [
+{ label: "Vacancy ID", view: source.vacancyId || "-", edit: (
+<HrTextField label="Vacancy ID" value={source.vacancyId} onChange={(v) => patch({ vacancyId: v })} required />
+) },
+{ label: "Position", view: source.position || "-", edit: (
+<HrTextField label="Position" value={source.position} onChange={(v) => patch({ position: v })} required />
+) },
+{ label: "Department", view: departmentDisplayName(source.department), edit: (
+<HrSelectField label="Department" value={source.department} options={DEPARTMENT_OPTIONS} onChange={(v) => patch({ department: v })} required />
+) },
+{ label: "Location", view: source.location || "-", edit: (
+<HrTextField label="Location" value={source.location} onChange={(v) => patch({ location: v })} />
+) },
+{ label: "Hiring manager", view: source.hiringManager || "-", edit: (
+<HrTextField label="Hiring manager" value={source.hiringManager} onChange={(v) => patch({ hiringManager: v })} required />
+) },
+{ label: "Date opened", view: formatDate(source.dateOpened), edit: (
+<HrTextField label="Date opened" type="date" value={source.dateOpened} onChange={(v) => patch({ dateOpened: v })} required />
+) },
+{ label: "Required start date", view: formatDate(source.requiredStartDate), edit: (
+<HrTextField label="Required start date" type="date" value={source.requiredStartDate} onChange={(v) => patch({ requiredStartDate: v })} />
+) },
+{ label: "Employment type", view: source.employmentType, edit: (
+<HrSelectField label="Employment type" value={source.employmentType} options={EMPLOYMENT_TYPES} onChange={(v) => patch({ employmentType: v })} />
+) },
+{ label: "Status", view: source.status, edit: (
+<HrSelectField label="Vacancy status" value={source.status} options={STATUSES} onChange={(v) => patch({ status: v })} required />
+) },
+{ label: "Priority", view: source.priority, edit: (
+<HrSelectField label="Priority" value={source.priority} options={PRIORITIES} onChange={(v) => patch({ priority: v })} />
+) },
+{ label: "Reason for vacancy", view: source.reasonForVacancy || "-", edit: (
+<HrTextField label="Reason for vacancy" value={source.reasonForVacancy} onChange={(v) => patch({ reasonForVacancy: v })} />
+) },
+{ label: "Budgeted salary", view: formatMoney(source.budgetedSalary), edit: (
+<HrNumberField label="Budgeted salary" value={source.budgetedSalary} onChange={(v) => patch({ budgetedSalary: v })} prefix="R" />
+) }
+] },
+{ title: "Recruitment pipeline", fields: [
+{ label: "Applications received", view: source.applicationsReceived ?? "-", edit: (
+<HrNumberField label="Applications received" value={source.applicationsReceived} onChange={(v) => patch({ applicationsReceived: v })} />
+) },
+{ label: "Candidates shortlisted", view: source.candidatesShortlisted ?? "-", edit: (
+<HrNumberField label="Candidates shortlisted" value={source.candidatesShortlisted} onChange={(v) => patch({ candidatesShortlisted: v })} />
+) },
+{ label: "Interviews conducted", view: source.interviewsConducted ?? "-", edit: (
+<HrNumberField label="Interviews conducted" value={source.interviewsConducted} onChange={(v) => patch({ interviewsConducted: v })} />
+) },
+{ label: "Offers made", view: source.offersMade ?? "-", edit: (
+<HrNumberField label="Offers made" value={source.offersMade} onChange={(v) => patch({ offersMade: v })} />
+) },
+{ label: "Offers accepted", view: source.offersAccepted ?? "-", edit: (
+<HrNumberField label="Offers accepted" value={source.offersAccepted} onChange={(v) => patch({ offersAccepted: v })} />
+) },
+{ label: "Offers declined", view: source.offersDeclined ?? "-", edit: (
+<HrNumberField label="Offers declined" value={source.offersDeclined} onChange={(v) => patch({ offersDeclined: v })} />
+) }
+] },
+{ title: "Recruitment dates", fields: [
+{ label: "Shortlisting date", view: formatDate(source.shortlistingDate), edit: (
+<HrTextField label="Shortlisting date" type="date" value={source.shortlistingDate} onChange={(v) => patch({ shortlistingDate: v })} />
+) },
+{ label: "Interview date", view: formatDate(source.interviewDate), edit: (
+<HrTextField label="Interview date" type="date" value={source.interviewDate} onChange={(v) => patch({ interviewDate: v })} />
+) },
+{ label: "Offer date", view: formatDate(source.offerDate), edit: (
+<HrTextField label="Offer date" type="date" value={source.offerDate} onChange={(v) => patch({ offerDate: v })} />
+) },
+{ label: "Acceptance date", view: formatDate(source.acceptanceDate), edit: (
+<HrTextField label="Acceptance date" type="date" value={source.acceptanceDate} onChange={(v) => patch({ acceptanceDate: v })} />
+) },
+{ label: "Filled date", view: formatDate(source.filledDate), edit: (
+<HrTextField label="Filled date" type="date" value={source.filledDate} onChange={(v) => patch({ filledDate: v })} hint="Required for Time to Fill when the vacancy is filled or closed." />
+) }
+] },
+{ title: "Recruitment cost", editExtra: (
+<p className="text-[11px] text-ink-soft/40">
+  Cost per Hire = (recruitment cost + hiring-related costs) ÷ filled vacancies. If no costs are captured the KPI
+  reports &quot;Data not available&quot; rather than R&nbsp;0.
+</p>
+), fields: [
+{ label: "Recruitment cost", view: formatMoney(source.recruitmentCost), edit: (
+<HrNumberField label="Recruitment cost" value={source.recruitmentCost} onChange={(v) => patch({ recruitmentCost: v })} prefix="R" />
+) },
+{ label: "Other hiring-related costs", view: formatMoney(source.hiringRelatedCosts), edit: (
+<HrNumberField label="Other hiring-related costs" value={source.hiringRelatedCosts} onChange={(v) => patch({ hiringRelatedCosts: v })} prefix="R" />
+) }
+] }
+]}
         derived={(source) => {
           const days = source.filledDate && source.dateOpened
             ? Math.round((new Date(source.filledDate).getTime() - new Date(source.dateOpened).getTime()) / 86400000)

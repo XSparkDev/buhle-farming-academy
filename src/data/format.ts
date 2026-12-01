@@ -24,3 +24,19 @@ export function formatTimestamp(iso: string | null | undefined): string {
     hour12: false,
   })}`;
 }
+
+/**
+ * The one way money is written: R 250 000, in whole rand. The spaces do not
+ * break, so an amount is never split across two lines.
+ */
+export function formatMoney(value: number | null | undefined, symbol = "R"): string {
+  if (value === null || value === undefined || Number.isNaN(value)) return "-";
+  return `${symbol}\u00a0${Math.round(value).toLocaleString("en-ZA").replace(/,/g, "\u00a0")}`;
+}
+
+/** Re-punctuates a stored date or timestamp; any other text is left alone. */
+export function formatIfDate(text: string): string {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return formatDate(text);
+  if (/^\d{4}-\d{2}-\d{2}T/.test(text)) return formatTimestamp(text);
+  return text;
+}

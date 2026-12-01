@@ -1,17 +1,56 @@
-import { createContext, isValidElement, useContext, useEffect, useId, useRef, type ReactNode } from "react";
+import { isValidElement, useEffect, useId, useRef, type ReactNode } from "react";
+import { EditFieldGrid, ReadOnlyFieldGrid } from "./ReadOnlyFieldGrid";
+import { isEmpty, withRecordDates, type RecordGroup } from "./recordLayout";
+import { MAX_COLUMNS, ROW } from "./recordRow";
 import { PencilIcon } from "./PencilIcon";
 import { StatusChip, type ChipTone } from "./StatusChip";
 import { useEscape } from "../common/useEscape";
 import { formatTimestamp } from "../../data/format";
 
-/** Labels the expanded view has already printed, so no field appears twice. */
-const ShownFieldsContext = createContext<ReadonlySet<string>>(new Set());
-
 export interface SummaryColumn<T> {
   key: string;
   label: string;
   render: (row: T) => ReactNode;
+  /** Numbers and money line up on the right. */
+  align?: "right";
 }
+
+/** Column headings above a register, on the same widths as its rows. */
+export function RecordHeaderRow<T>({
+  columns,
+  badgeLabel,
+  statusLabel,
+}: {
+  columns: SummaryColumn<T>[];
+  badgeLabel?: string;
+  statusLabel?: string;
+}) {
+  return (
+    <div
+      aria-hidden="true"
+      data-testid="record-header"
+      className={`${ROW.frame} sticky top-0 z-10 hidden rounded-xl border border-ink/10 bg-white py-2 text-[10px] font-semibold uppercase tracking-wide text-ink-soft/50 sm:flex`}
+    >
+      <span className={ROW.main}>
+        <span className={ROW.chevron} />
+        {columns.map((column, index) => (
+          <span
+            key={column.key}
+            className={`truncate ${index === 0 ? ROW.first : ROW.column(index - 1)} ${column.align === "right" ? ROW.right : ""}`}
+          >
+            {column.label}
+          </span>
+        ))}
+      </span>
+      {badgeLabel !== undefined && <span className={ROW.badge}>{badgeLabel}</span>}
+      {statusLabel !== undefined && <span className={ROW.status}>{statusLabel}</span>}
+      <span className={ROW.pencil} />
+    </div>
+  );
+}
+
+/** An empty value looks the same everywhere. Zero is a value. */
+const shown = (value: ReactNode) => (isEmpty(value) ? "-" : value);
 
 /** The words inside a rendered column, so a control can be named after its record. */
 function textOf(node: ReactNode): string {
@@ -56,8 +95,8 @@ export function RecordBlock<T extends { id: string }>({
   onSave,
   onCancel,
   errors = [],
-  editFields,
-  readOnly,
+  layout,
+  extras,
   actions,
   children,
   card,
@@ -82,8 +121,10 @@ export function RecordBlock<T extends { id: string }>({
   onSave: () => void;
   onCancel: () => void;
   errors?: string[];
-  editFields: ReactNode;
-  readOnly: ReactNode;
+  /** The record's fields, in titled groups. Drives both view and edit. */
+  layout: RecordGroup[];
+  /** Full-width material under the fields in the expanded view. */
+  extras?: ReactNode;
   actions?: ReactNode;
   children?: ReactNode;
   createdAt?: string | null;
@@ -92,6 +133,7 @@ export function RecordBlock<T extends { id: string }>({
   const bodyId = useId();
 
   useEscape(editing, onCancel);
+  const groups = withRecordDates(layout, formatTimestamp(createdAt), formatTimestamp(updatedAt));
   const recordName = (name || textOf(summaryColumns[0]?.render(row))).trim() || `Record ${index + 1}`;
 
   // After Save or Cancel the keyboard goes back to this record's pencil.
@@ -109,39 +151,39 @@ export function RecordBlock<T extends { id: string }>({
         highlight ? "border-butter-dark ring-2 ring-butter-dark/40" : "border-ink/10"
       }`}
     >
-      <div className="flex items-center gap-2 px-3 py-2 hover:bg-ink/[0.02]">
+      <div className={`${ROW.frame} ${ROW.wrap} py-2 hover:bg-ink/[0.02]`}>
         <button
           type="button"
           aria-label={`${expanded ? "Collapse" : "Expand"} record: ${recordName}`}
           aria-expanded={expanded}
           aria-controls={bodyId}
           onClick={onToggle}
-          className="flex min-w-0 flex-1 items-center gap-3 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-butter-dark"
+          className={`${ROW.main} rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-butter-dark`}
         >
           <ChevronIcon open={expanded} />
-          <span className="min-w-0 flex-[1.4] truncate text-xs font-semibold text-ink">
-            {summaryColumns[0] ? summaryColumns[0].render(row) : `Record ${index + 1}`}
+          <span className={`${ROW.first} truncate text-xs font-semibold text-ink`}>
+            {summaryColumns[0] ? shown(summaryColumns[0].render(row)) : `Record ${index + 1}`}
           </span>
           {/* The remaining key columns, dropped one group at a time as the
               screen narrows: at phone width only the name is left, and every
               field is still readable in the expanded record below. */}
-          {summaryColumns.slice(1, 6).map((column, position) => (
+          {summaryColumns.slice(1, MAX_COLUMNS).map((column, position) => (
             <span
               key={column.key}
-              className={`min-w-0 flex-1 truncate text-[11px] text-ink-soft/60 ${
-                position < 2 ? "hidden sm:block" : "hidden lg:block"
+              className={`${ROW.column(position)} truncate text-[11px] text-ink-soft/60 ${
+                column.align === "right" ? ROW.right : ""
               }`}
             >
-              {column.render(row) || "-"}
+              {shown(column.render(row))}
             </span>
           ))}
         </button>
         {/* Fixed-width slots: chips differ in length, and without these the
             columns before them would start at a different place on every row. */}
-        {badge !== undefined && <span className="flex w-24 shrink-0 justify-start overflow-hidden">{badge}</span>}
+        {badge !== undefined && <span className={ROW.badge}>{badge}</span>}
         {status !== undefined && (
-          <span className="flex w-28 shrink-0 justify-start overflow-hidden sm:w-40" title={status || undefined}>
-            {status && <StatusChip status={status} tone={statusTone} compact />}
+          <span className={ROW.status} title={status || undefined}>
+            {status ? <StatusChip status={status} tone={statusTone} compact /> : <span className="text-[11px] text-ink-soft/60">-</span>}
           </span>
         )}
         <button
@@ -149,30 +191,12 @@ export function RecordBlock<T extends { id: string }>({
           type="button"
           aria-label={`Edit record: ${recordName}`}
           onClick={onEdit}
-          className="rounded-lg p-1.5 text-ink-soft/50 outline-none hover:bg-ink/5 hover:text-ink focus-visible:ring-2 focus-visible:ring-butter-dark"
+          className={`${ROW.pencil} rounded-lg py-1.5 text-ink-soft/50 outline-none hover:bg-ink/5 hover:text-ink focus-visible:ring-2 focus-visible:ring-butter-dark`}
         >
           <PencilIcon />
         </button>
       </div>
       {card}
-      {expanded && !editing && (
-        <div className="grid grid-cols-2 gap-x-6 gap-y-5 border-t border-ink/5 px-5 py-4 sm:grid-cols-3 lg:grid-cols-4">
-          {summaryColumns.filter((column) => column.key !== "createdAt").map((column) => (
-            <div key={column.key} className="min-w-0">
-              <div className="text-[10px] uppercase tracking-wide text-ink-soft/40">{column.label}</div>
-              <div className="truncate text-xs text-ink-soft/80">{column.render(row) || "-"}</div>
-            </div>
-          ))}
-          <div>
-            <div className="text-[10px] uppercase tracking-wide text-ink-soft/40">Created</div>
-            <div className="text-xs text-ink-soft/60">{formatTimestamp(createdAt)}</div>
-          </div>
-          <div>
-            <div className="text-[10px] uppercase tracking-wide text-ink-soft/40">Updated</div>
-            <div className="text-xs text-ink-soft/60">{formatTimestamp(updatedAt)}</div>
-          </div>
-        </div>
-      )}
       {/* Always present, so the toggle's aria-controls has something to point at. */}
       <div id={bodyId} hidden={!expanded}>
       {expanded && (
@@ -186,7 +210,7 @@ export function RecordBlock<T extends { id: string }>({
                   ))}
                 </ul>
               )}
-              <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">{editFields}</div>
+              <EditFieldGrid groups={groups} />
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
@@ -205,14 +229,9 @@ export function RecordBlock<T extends { id: string }>({
               </div>
             </div>
           ) : (
-            <div className="flex flex-col gap-3">
-              <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
-                <ShownFieldsContext.Provider
-                  value={new Set([...summaryColumns.map((column) => column.label), ...(status ? ["Status"] : []), "Created", "Updated"])}
-                >
-                  {readOnly}
-                </ShownFieldsContext.Provider>
-              </div>
+            <div className="flex flex-col gap-4">
+              <ReadOnlyFieldGrid groups={groups} />
+              {extras}
               {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
             </div>
           )}
@@ -224,12 +243,3 @@ export function RecordBlock<T extends { id: string }>({
   );
 }
 
-export function ReadOnlyField({ label, value }: { label: string; value: ReactNode }) {
-  if (useContext(ShownFieldsContext).has(label)) return null;
-  return (
-    <div className="min-w-0">
-      <div className="text-[10px] uppercase tracking-wide text-ink-soft/40">{label}</div>
-      <div className="text-xs text-ink-soft/80">{value || "-"}</div>
-    </div>
-  );
-}

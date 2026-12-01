@@ -1,3 +1,4 @@
+import { formatMoney } from "../../data/format";
 import { EarlyWarningPanel } from "./EarlyWarningPanel";
 import { StatusBadge } from "../kpi/StatusBadge";
 import type { Kpi, RagStatus } from "../../types";
@@ -91,7 +92,7 @@ export function WarningPreview({
 function formatPreviewValue(kpi: Kpi, value: number, symbol: string): string {
   switch (kpi.unit) {
     case "currency":
-      return `${symbol}${Math.round(value).toLocaleString("en-ZA")}`;
+      return formatMoney(value, symbol);
     case "percent":
       return `${value.toFixed(1)}%`;
     case "days":

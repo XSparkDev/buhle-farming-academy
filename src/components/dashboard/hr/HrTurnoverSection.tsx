@@ -1,3 +1,4 @@
+import { formatDate } from "../../../data/format";
 import { EditableSummary } from "../EditableSummary";
 import { useSectionChange } from "../useSectionChange";
 import { departmentDisplayName } from "../../../data/masterData";
@@ -14,7 +15,7 @@ import {
   HrTextField,
 } from "./HrFields";
 import { EditableRegister } from "../EditableRegister";
-import { ReadOnlyField, type SummaryColumn } from "../RecordBlock";
+import type { SummaryColumn } from "../RecordBlock";
 import { formatTimestamp } from "../../../data/format";
 import { EXIT_REASONS, type EmploymentType, type ExitRecord, type HrTurnoverData, type NewHire } from "../../../types/hr";
 import { calculateTurnoverRate, HR_KPI_IDS, summariseExits } from "../../../data/hrEngine";
@@ -48,7 +49,7 @@ export function HrTurnoverSection({
     { key: "employeeCode", label: "Employee code", render: (row) => row.employeeCode || "New employee" },
     { key: "position", label: "Position", render: (row) => row.position || "-" },
     { key: "department", label: "Department", render: (row) => departmentDisplayName(row.department) },
-    { key: "startDate", label: "Start date", render: (row) => row.startDate || "-" },
+    { key: "startDate", label: "Start date", render: (row) => formatDate(row.startDate) },
     { key: "employmentType", label: "Type", render: (row) => row.employmentType },
     { key: "createdAt", label: "Created", render: (row) => formatTimestamp(row.createdAt) },
   ];
@@ -57,7 +58,7 @@ export function HrTurnoverSection({
     { key: "employeeCode", label: "Employee code", render: (row) => row.employeeCode || "New exit" },
     { key: "position", label: "Position", render: (row) => row.position || "-" },
     { key: "department", label: "Department", render: (row) => departmentDisplayName(row.department) },
-    { key: "exitDate", label: "Exit date", render: (row) => row.exitDate || "-" },
+    { key: "exitDate", label: "Exit date", render: (row) => formatDate(row.exitDate) },
     { key: "reason", label: "Reason", render: (row) => row.reason },
     { key: "createdAt", label: "Created", render: (row) => formatTimestamp(row.createdAt) },
   ];
@@ -154,26 +155,25 @@ export function HrTurnoverSection({
           { key: "department", label: "Department", options: DEPARTMENT_OPTIONS },
           { key: "employmentType", label: "Employment type", options: EMPLOYMENT_TYPES },
         ]}
-        editFields={(source, patch) => (
-          <div className="sm:col-span-3 flex flex-col gap-2">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">New employee</p>
-            <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
-              <HrTextField label="Employee code" value={source.employeeCode} onChange={(v) => patch({ employeeCode: v })} required />
-              <HrSelectField label="Department" value={source.department} options={DEPARTMENT_OPTIONS} onChange={(v) => patch({ department: v })} />
-              <HrTextField label="Position" value={source.position} onChange={(v) => patch({ position: v })} />
-              <HrTextField label="Start date" type="date" value={source.startDate} onChange={(v) => patch({ startDate: v })} required />
-              <HrSelectField label="Employment type" value={source.employmentType} options={EMPLOYMENT_TYPES} onChange={(v) => patch({ employmentType: v })} />
-            </div>
-          </div>
-        )}
-        readOnly={(source) => (
-          <>
-            <ReadOnlyField label="Position" value={source.position || "-"} />
-            <ReadOnlyField label="Department" value={departmentDisplayName(source.department)} />
-            <ReadOnlyField label="Start date" value={source.startDate || "-"} />
-            <ReadOnlyField label="Employment type" value={source.employmentType} />
-          </>
-        )}
+        layout={(source, patch) => [
+{ title: "New employee", fields: [
+{ label: "Employee code", view: source.employeeCode || "-", edit: (
+<HrTextField label="Employee code" value={source.employeeCode} onChange={(v) => patch({ employeeCode: v })} required />
+) },
+{ label: "Department", view: departmentDisplayName(source.department), edit: (
+<HrSelectField label="Department" value={source.department} options={DEPARTMENT_OPTIONS} onChange={(v) => patch({ department: v })} />
+) },
+{ label: "Position", view: source.position || "-", edit: (
+<HrTextField label="Position" value={source.position} onChange={(v) => patch({ position: v })} />
+) },
+{ label: "Start date", view: formatDate(source.startDate), edit: (
+<HrTextField label="Start date" type="date" value={source.startDate} onChange={(v) => patch({ startDate: v })} required />
+) },
+{ label: "Employment type", view: source.employmentType, edit: (
+<HrSelectField label="Employment type" value={source.employmentType} options={EMPLOYMENT_TYPES} onChange={(v) => patch({ employmentType: v })} />
+) }
+] }
+]}
       />
 
 <EditableRegister<ExitRecord>
@@ -212,36 +212,36 @@ export function HrTurnoverSection({
           { key: "department", label: "Department", options: DEPARTMENT_OPTIONS },
           { key: "reason", label: "Reason", options: EXIT_REASONS },
         ]}
-        editFields={(source, patch) => (
-          <div className="sm:col-span-3 flex flex-col gap-2">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">Exit record</p>
-            <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
-              <HrTextField label="Employee code" value={source.employeeCode} onChange={(v) => patch({ employeeCode: v })} required />
-              <HrSelectField label="Department" value={source.department} options={DEPARTMENT_OPTIONS} onChange={(v) => patch({ department: v })} />
-              <HrTextField label="Position" value={source.position} onChange={(v) => patch({ position: v })} />
-              <HrTextField label="Exit date" type="date" value={source.exitDate} onChange={(v) => patch({ exitDate: v })} required />
-              <HrSelectField label="Exit reason" value={source.reason} options={EXIT_REASONS} onChange={(v) => patch({ reason: v })} />
-              <label className="flex items-center gap-2 pb-2">
-                <input
-                  type="checkbox"
-                  checked={source.exitInterviewCompleted}
-                  onChange={(e) => patch({ exitInterviewCompleted: e.target.checked })}
-                  className="h-4 w-4 rounded border-ink/20 accent-ink"
-                />
-                <span className="text-xs text-ink-soft/60">Exit interview done</span>
-              </label>
-            </div>
-          </div>
-        )}
-        readOnly={(source) => (
-          <>
-            <ReadOnlyField label="Position" value={source.position || "-"} />
-            <ReadOnlyField label="Department" value={departmentDisplayName(source.department)} />
-            <ReadOnlyField label="Exit date" value={source.exitDate || "-"} />
-            <ReadOnlyField label="Exit reason" value={source.reason} />
-            <ReadOnlyField label="Exit interview" value={source.exitInterviewCompleted ? "Completed" : "Not completed"} />
-          </>
-        )}
+        layout={(source, patch) => [
+{ title: "Exit record", fields: [
+{ label: "Employee code", view: source.employeeCode || "-", edit: (
+<HrTextField label="Employee code" value={source.employeeCode} onChange={(v) => patch({ employeeCode: v })} required />
+) },
+{ label: "Department", view: departmentDisplayName(source.department), edit: (
+<HrSelectField label="Department" value={source.department} options={DEPARTMENT_OPTIONS} onChange={(v) => patch({ department: v })} />
+) },
+{ label: "Position", view: source.position || "-", edit: (
+<HrTextField label="Position" value={source.position} onChange={(v) => patch({ position: v })} />
+) },
+{ label: "Exit date", view: formatDate(source.exitDate), edit: (
+<HrTextField label="Exit date" type="date" value={source.exitDate} onChange={(v) => patch({ exitDate: v })} required />
+) },
+{ label: "Exit reason", view: source.reason, edit: (
+<HrSelectField label="Exit reason" value={source.reason} options={EXIT_REASONS} onChange={(v) => patch({ reason: v })} />
+) },
+{ label: "Exit interview", view: source.exitInterviewCompleted ? "Completed" : "Not completed", edit: (
+<label className="flex items-center gap-2 pt-5">
+  <input
+    type="checkbox"
+    checked={source.exitInterviewCompleted}
+    onChange={(e) => patch({ exitInterviewCompleted: e.target.checked })}
+    className="h-4 w-4 rounded border-ink/20 accent-ink"
+  />
+  <span className="text-xs text-ink-soft/60">Exit interview done</span>
+</label>
+) }
+] }
+]}
       />
     </div>
   );

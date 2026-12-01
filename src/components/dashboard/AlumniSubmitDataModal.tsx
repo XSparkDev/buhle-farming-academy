@@ -1,3 +1,4 @@
+import { formatMoney } from "../../data/format";
 import { useDataNote } from "../../data/useDataNote";
 import { useCloseKeepingDraft } from "./useCloseKeepingDraft";
 import { useMemo, useState } from "react";
@@ -748,7 +749,7 @@ function ReviewPanel({
               </div>
               <div className="whitespace-nowrap text-right">
                 <p className="font-semibold tabular-nums text-ink">
-                  {kpi.unit === "currency" ? `${currencySymbol}${Math.round(value).toLocaleString("en-ZA")}` : `${Math.round(value * 100) / 100}${kpi.unit === "percent" ? "%" : ""}`}
+                  {kpi.unit === "currency" ? formatMoney(value, currencySymbol) : `${Math.round(value * 100) / 100}${kpi.unit === "percent" ? "%" : ""}`}
                 </p>
                 <StatusBadge status={status} compact />
               </div>

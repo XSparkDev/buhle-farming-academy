@@ -1,3 +1,4 @@
+import { formatMoney } from "../../../data/format";
 import { useId, useState } from "react";
 import { groupProjectsByClient, projectPercent } from "../../../data/businessDevelopmentEngine";
 import type { BdReport } from "../../../types/businessDevelopment";
@@ -6,7 +7,7 @@ import { StatusChip } from "../StatusChip";
 import { ClientHistoryList } from "./ClientHistory";
 
 const rand = (value: number | null) =>
-  value === null ? "-" : `R ${Math.round(value).toLocaleString("en-ZA").replace(/,/g, " ")}`;
+  formatMoney(value);
 
 /** Clients, each opening to its projects. One client is open at a time. */
 export function ClientGroupList({ report, onJump }: { report: BdReport; onJump: (projectId: string) => void }) {

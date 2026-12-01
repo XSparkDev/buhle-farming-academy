@@ -1,6 +1,13 @@
 import type { ReactNode } from "react";
 import { EditableRegister } from "./EditableRegister";
-import { ReadOnlyField, type SummaryColumn } from "./RecordBlock";
+import type { SummaryColumn } from "./RecordBlock";
+import type { RecordField } from "./recordLayout";
+import { formatIfDate, formatMoney } from "../../data/format";
+
+export interface RecordGroupKeys {
+  title: string;
+  keys: string[];
+}
 
 export interface BlockColumn<T> {
   key: string;
@@ -33,6 +40,7 @@ export function BlockRecordTable<T extends { id: string; createdAt?: string; upd
   money = [],
   display = {},
   validate,
+  groups,
 }: {
   rows: T[];
   columns: BlockColumn<T>[];
@@ -51,6 +59,8 @@ export function BlockRecordTable<T extends { id: string; createdAt?: string; upd
   /** Read-view text for columns that are not a plain field. */
   display?: Record<string, (row: T) => ReactNode>;
   validate: (draft: T, others: T[]) => string[];
+  /** The record's titled groups, as lists of column keys in display order. */
+  groups: RecordGroupKeys[];
 }) {
   const raw = (row: T, key: string) => (row as Record<string, unknown>)[key];
 
@@ -61,18 +71,21 @@ export function BlockRecordTable<T extends { id: string; createdAt?: string; upd
     if (typeof value === "boolean") return value ? "Yes" : "No";
     if (typeof value === "number") {
       const text = value.toLocaleString("en-ZA");
-      return money.includes(key) ? `R ${text}` : text;
+      return money.includes(key) ? formatMoney(value) : text;
     }
-    return String(value);
+    return formatIfDate(String(value));
   }
 
   const labelFor = (key: string) => columns.find((column) => column.key === key)?.label ?? key;
   const distinct = (key: string) =>
     Array.from(new Set(rows.map((row) => String(raw(row, key) ?? "")).filter(Boolean))).sort();
 
+  // A column is numeric if it is money or holds numbers.
+  const isNumeric = (key: string) => money.includes(key) || rows.some((row) => typeof raw(row, key) === "number");
   const summaryColumns: SummaryColumn<T>[] = summary.map((key) => ({
     key,
     label: labelFor(key),
+    align: isNumeric(key) ? "right" : undefined,
     render: (row) => show(row, key),
   }));
 
@@ -95,24 +108,24 @@ export function BlockRecordTable<T extends { id: string; createdAt?: string; upd
       owners={ownerKey ? distinct(ownerKey) : []}
       dateKey={dateKey}
       extraFields={filterKeys.map((key) => ({ key, label: labelFor(key), options: distinct(key) }))}
-      editFields={(draft, patch) => (
-        <div className="grid grid-cols-1 items-start gap-x-6 gap-y-5 sm:col-span-2 sm:grid-cols-2 lg:col-span-3 lg:grid-cols-3">
-          {columns.map((column) => (
-            <div key={column.key} className={column.wide ? "sm:col-span-2 lg:col-span-3" : ""}>
-              {column.render(draft, (value) => patch(value as Partial<T>))}
-            </div>
-          ))}
-        </div>
-      )}
-      readOnly={(row) => (
-        <>
-          {columns
-            .filter((column) => !summary.includes(column.key) && column.key !== statusKey)
-            .map((column) => (
-              <ReadOnlyField key={column.key} label={column.label} value={show(row, column.key)} />
-            ))}
-        </>
-      )}
+      layout={(record, patch) => {
+        const field = (key: string): RecordField => {
+          const column = columns.find((c) => c.key === key)!;
+          return {
+            label: column.label,
+            view: show(record, key),
+            edit: column.render(record, (value) => patch(value as Partial<T>)),
+            wide: column.wide,
+          };
+        };
+        // A column left out of the groups is still shown, never lost.
+        const listed = new Set(groups.flatMap((group) => group.keys));
+        const rest = columns.filter((c) => !listed.has(c.key)).map((c) => c.key);
+        return [...groups, ...(rest.length ? [{ title: "More", keys: rest }] : [])].map((group) => ({
+          title: group.title,
+          fields: group.keys.filter((key) => columns.some((c) => c.key === key)).map(field),
+        }));
+      }}
     />
   );
 }

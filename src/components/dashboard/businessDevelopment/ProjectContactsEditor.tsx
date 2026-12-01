@@ -1,3 +1,4 @@
+import { formatDate } from "../../../data/format";
 import { useId, useState } from "react";
 import { localDate } from "../../../data/businessDevelopmentEngine";
 import type { ProjectContact } from "../../../types/businessDevelopment";
@@ -59,7 +60,7 @@ export function ContactHistory({
             <li key={contact.id ?? index} className="flex items-start gap-3 rounded-xl border border-ink/10 bg-white p-3">
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-semibold text-ink">
-                  {contact.date} · {contact.time ?? "00:00"} · {contact.channel}
+                  {formatDate(contact.date)} {contact.time ?? "00:00"} · {contact.channel}
                 </p>
                 <p className="whitespace-pre-wrap break-words text-xs text-ink-soft/70">{contact.note || "No notes."}</p>
               </div>
@@ -73,8 +74,8 @@ export function ContactHistory({
               {onRemove && (
                 <ConfirmRemoveButton
                   label="Remove"
-                  ariaLabel={`Remove ${contact.channel} contact of ${contact.date} ${contact.time ?? "00:00"}`}
-                  name={`the ${contact.channel} contact of ${contact.date}`}
+                  ariaLabel={`Remove ${contact.channel} contact of ${formatDate(contact.date)} ${contact.time ?? "00:00"}`}
+                  name={`the ${contact.channel} contact of ${formatDate(contact.date)}`}
                   onConfirm={() => onRemove(contact)}
                 />
               )}

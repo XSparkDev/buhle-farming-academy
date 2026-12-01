@@ -1,3 +1,5 @@
+import { formatDate } from "../../../data/format";
+import { formatMoney } from "../../../data/format";
 import { panelValue } from "../panelContext";
 import { EditableSummary } from "../EditableSummary";
 import { useSectionChange } from "../useSectionChange";
@@ -101,7 +103,7 @@ const pct = (v: number | null | undefined) =>
 const count = (v: number | null | undefined) =>
   v === null || v === undefined ? "None recorded" : v.toLocaleString("en-ZA");
 const money = (v: number | null | undefined, symbol: string) =>
-  v === null || v === undefined ? "Not derivable yet" : `${symbol}${Math.round(v).toLocaleString("en-ZA")}`;
+  v === null || v === undefined ? "Not derivable yet" : formatMoney(v, symbol);
 
 function Commentary({
   storageKey,
@@ -437,6 +439,7 @@ export function EmploymentSection({
                 )
               }
               rows={data.records}
+              groups={[{ title: "Details", keys: ["graduateId", "status", "employer", "monthlyIncome"] }, { title: "Confirmation", keys: ["verified", "dateConfirmed"] }]}
               addLabel="Add a graduate"
               emptyText="No graduates traced yet. Add one row per graduate you spoke to."
               columns={[
@@ -665,6 +668,7 @@ export function BusinessSection({
                 )
               }
               rows={data.records}
+              groups={[{ title: "Details", keys: ["businessName", "graduateId", "sector", "startDate"] }, { title: "Performance", keys: ["stillTrading", "monthlyRevenue", "reasonClosed"] }]}
               addLabel="Add a business"
               emptyText="No businesses recorded."
               columns={[
@@ -896,6 +900,7 @@ export function FarmSection({
                 )
               }
               rows={data.records}
+              groups={[{ title: "Details", keys: ["graduateId", "crop", "livestockCategory"] }, { title: "Production", keys: ["areaHa", "totalHarvest", "harvestUnit", "livestockHead", "derivedYield"] }]}
               addLabel="Add a farm line"
               emptyText="No farms recorded."
               columns={[
@@ -1163,6 +1168,7 @@ export function LoanSection({
                 )
               }
               rows={data.records}
+              groups={[{ title: "Details", keys: ["loanReference", "borrower", "status"] }, { title: "Amounts", keys: ["principal", "balanceOutstanding", "instalmentAmount", "arrearsMonths"] }, { title: "Follow-up", keys: ["instalmentDueDate"] }]}
               addLabel="Add a loan"
               emptyText="No loans recorded."
               columns={[
@@ -1420,6 +1426,7 @@ export function ReferralSection({
                 )
               }
               rows={data.records}
+              groups={[{ title: "Details", keys: ["referrerName", "referredPersonName", "programmeReferred", "channel"] }, { title: "Outcome", keys: ["dateReferred", "outcome", "outcomeDate"] }]}
               addLabel="Add a referral"
               emptyText="No referrals recorded."
               columns={[
@@ -1637,6 +1644,7 @@ export function MarketSection({
                 )
               }
               rows={data.records}
+              groups={[{ title: "Details", keys: ["graduateId", "marketName", "marketType", "productCategory"] }, { title: "Sales", keys: ["frequencyOfSale", "averageMonthlyRevenue", "hasFormalSpace"] }]}
               addLabel="Add a market"
               emptyText="No markets recorded."
               columns={[
@@ -1860,6 +1868,7 @@ export function EngagementSection({
                 )
               }
               rows={data.records}
+              groups={[{ title: "Details", keys: ["graduateId", "activity", "activityDate"] }, { title: "Contribution", keys: ["hoursContributed", "othersReached"] }]}
               addLabel="Add an activity"
               emptyText="No engagement recorded."
               columns={[
@@ -1902,7 +1911,7 @@ export function EngagementSection({
                       value={r.activityDate}
                       onChange={(v) => patch({ activityDate: v } as never)}
                       required
-                      hint={`Must fall between ${report.startDate} and ${report.dueDate}.`}
+                      hint={`Must fall between ${formatDate(report.startDate)} and ${formatDate(report.dueDate)}.`}
                     />
                   ),
                 },

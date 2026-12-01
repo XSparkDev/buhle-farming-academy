@@ -1,3 +1,4 @@
+import { formatMoney } from "../../../data/format";
 import { EditableSummary } from "../EditableSummary";
 import { useSectionChange } from "../useSectionChange";
 import { SectionPanel } from "../SectionPanel";
@@ -89,7 +90,7 @@ const pct = (v: number | null | undefined) =>
 const count = (v: number | null | undefined) =>
   v === null || v === undefined ? "None recorded" : v.toLocaleString("en-ZA");
 const money = (v: number | null | undefined, symbol: string) =>
-  v === null || v === undefined ? "Not derivable yet" : `${symbol}${Math.round(v).toLocaleString("en-ZA")}`;
+  v === null || v === undefined ? "Not derivable yet" : formatMoney(v, symbol);
 /** A quantity is only shown with its unit, because a bare number is not a
  *  measurement. Where units differ, the reader is told so rather than shown a
  *  total that does not exist. */
@@ -292,6 +293,7 @@ export function ProductionSection({
                 )
               }
               rows={data.records}
+              groups={[{ title: "Details", keys: ["crop", "plot", "plantingDate", "areaHa"] }, { title: "Harvest", keys: ["harvestDate", "yieldQuantity", "yieldUnit"] }, { title: "Losses and notes", keys: ["lossQuantity", "lossReason", "notes"] }]}
               addLabel="Add crop record"
               emptyText="No crops recorded. Harvest volume and area under production come from this table."
               columns={[
@@ -536,6 +538,7 @@ export function LivestockSection({
                 )
               }
               rows={data.records}
+              groups={[{ title: "Details", keys: ["category", "breed", "location", "countDate"] }, { title: "Numbers", keys: ["headCount", "breedingFemales", "additions", "soldOrRemoved", "notes"] }]}
               addLabel="Add livestock count"
               emptyText="No livestock recorded. Mortality rate and disease incidence both need this table before they can be calculated at all."
               columns={[
@@ -772,6 +775,7 @@ export function MortalitySection({
                 )
               }
               rows={data.records}
+              groups={[{ title: "Details", keys: ["category", "date", "headCount", "reportedBy"] }, { title: "Cause and handling", keys: ["cause", "causeDetail", "postMortemDone", "countedInRate", "disposalMethod"] }]}
               addLabel="Add mortality record"
               emptyText="No deaths recorded. That is a good season, not missing data - but say so here rather than leaving the section empty."
               columns={[
@@ -998,6 +1002,7 @@ export function DiseaseSection({
                 )
               }
               rows={data.records}
+              groups={[{ title: "Details", keys: ["disease", "category", "onsetDate", "headCount"] }, { title: "Treatment", keys: ["diagnosisConfirmed", "treatmentGiven", "treatmentEndDate", "outcome"] }, { title: "Veterinary", keys: ["vetConsulted", "reportedToStateVet"] }]}
               addLabel="Add disease case"
               emptyText="No disease cases recorded. No outbreaks this season is worth stating here."
               columns={[
@@ -1252,6 +1257,7 @@ export function WaterSection({
                 )
               }
               rows={data.records}
+              groups={[{ title: "Details", keys: ["source", "readingDate", "volumeUsed", "volumeUnit"] }, { title: "Use and licence", keys: ["use", "meterPoint", "licenceReference", "licenceExpiry", "notes"] }]}
               addLabel="Add water reading"
               emptyText="No water readings recorded. Abstraction volume comes from this table."
               columns={[
@@ -1495,6 +1501,7 @@ export function SalesSection({
                 )
               }
               rows={data.records}
+              groups={[{ title: "Details", keys: ["saleDate", "product", "channel", "buyer"] }, { title: "Amounts", keys: ["quantity", "unit", "unitPrice", "paymentStatus"] }]}
               addLabel="Add sale"
               emptyText="No sales recorded. Farm revenue comes from this table."
               columns={[
@@ -1718,6 +1725,7 @@ export function CostsSection({
                 )
               }
               rows={data.records}
+              groups={[{ title: "Details", keys: ["date", "category", "costCentre", "supplier"] }, { title: "Payment", keys: ["amount", "reference", "paid", "notes"] }]}
               addLabel="Add cost"
               emptyText="No costs recorded. Total cost and feed ratio come from this table."
               columns={[

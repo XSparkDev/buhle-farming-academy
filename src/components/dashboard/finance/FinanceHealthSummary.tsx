@@ -1,3 +1,4 @@
+import { formatDate } from "../../../data/format";
 import { useMemo } from "react";
 import { useDataStore } from "../../../data/DataStoreContext";
 import { FINANCE_KPI_IDS } from "../../../data/financeEngine";
@@ -238,5 +239,5 @@ function formatDay(iso: string | undefined): string {
   if (!iso) return "Never";
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleDateString("en-ZA", { year: "numeric", month: "short", day: "numeric" });
+  return formatDate(date.toISOString().slice(0, 10));
 }

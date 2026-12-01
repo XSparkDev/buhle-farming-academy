@@ -1,3 +1,4 @@
+import { formatTimestamp } from "../data/format";
 import { lazy, Suspense } from "react";
 import { useAuth } from "../auth/AuthContext";
 import { UsersAccess } from "../components/admin/UsersAccess";
@@ -1583,7 +1584,7 @@ export function Administration() {
                   {visible.map((a) => (
                     <tr key={a.id} className="border-b border-ink/5 last:border-0">
                       <td className="px-4 py-2 text-xs text-ink-soft/50">
-                        {new Date(a.timestamp).toLocaleString("en-ZA")}
+                        {formatTimestamp(a.timestamp)}
                       </td>
                       <td className="px-4 py-2 text-ink-soft/70">{a.actor}</td>
                       <td className="px-4 py-2 text-ink-soft/70">{departmentDisplayName(a.department)}</td>

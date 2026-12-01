@@ -1,3 +1,4 @@
+import { formatMoney } from "./format";
 import { withinPeriod } from "./marketingPeriod";
 import { getStatusForValue } from "./kpiEngine";
 import {
@@ -659,8 +660,8 @@ export function generateMarketingSectionCommentary(report: MarketingReport, sect
     );
   }
   if (summary.totalSpend !== null) {
-    const budget = summary.totalBudget !== null ? ` against a budget of R${summary.totalBudget.toLocaleString("en-ZA")}` : "";
-    parts.push(`Spend R${summary.totalSpend.toLocaleString("en-ZA")}${budget}`);
+    const budget = summary.totalBudget !== null ? ` against a budget of ${formatMoney(summary.totalBudget)}` : "";
+    parts.push(`Spend ${formatMoney(summary.totalSpend)}${budget}`);
   }
   if (summary.overBudget.length > 0) {
     parts.push(`Over budget: ${summary.overBudget.map((c) => c.name).join(", ")}`);

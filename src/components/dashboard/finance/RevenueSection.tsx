@@ -1,3 +1,4 @@
+import { formatMoney } from "../../../data/format";
 import { EditableSummary } from "../EditableSummary";
 import { useSectionChange } from "../useSectionChange";
 import { SectionPanel } from "../SectionPanel";
@@ -10,7 +11,7 @@ import {
   FinTextField,
 } from "./FinanceFields";
 import { EditableRegister } from "../EditableRegister";
-import { ReadOnlyField, type SummaryColumn } from "../RecordBlock";
+import type { SummaryColumn } from "../RecordBlock";
 import { formatTimestamp } from "../../../data/format";
 import {
   FinanceNotApplicableToggle,
@@ -58,8 +59,8 @@ export function RevenueSection({
     },
     { key: "category", label: "Category", render: (row) => categoryLabel(row.categoryId) },
     { key: "counterparty", label: "Customer / funder", render: (row) => row.counterparty || "-" },
-    { key: "budget", label: "Budget", render: (row) => (row.budget === null ? "-" : formatCurrency(row.budget, config.currencySymbol)) },
-    { key: "actual", label: "Actual", render: (row) => (row.actual === null ? "-" : formatCurrency(row.actual, config.currencySymbol)) },
+    { key: "budget", align: "right", label: "Budget", render: (row) => (row.budget === null ? "-" : formatCurrency(row.budget, config.currencySymbol)) },
+    { key: "actual", align: "right", label: "Actual", render: (row) => (row.actual === null ? "-" : formatCurrency(row.actual, config.currencySymbol)) },
     { key: "createdAt", label: "Created", render: (row) => formatTimestamp(row.createdAt) },
   ];
 
@@ -155,65 +156,66 @@ export function RevenueSection({
               }
               return issues;
             }}
-            editFields={(source, patch) => (
-              <>
-                <div className="sm:col-span-3 flex flex-col gap-2">
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">Line</p>
-                  <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
-                    <FinSelectField
+            layout={(source, patch) => [
+{ title: "Line", fields: [
+{ label: "Category", view: categoryLabel(source.categoryId), edit: (
+<FinSelectField
                       label="Category"
                       value={source.categoryId}
                       options={config.revenueCategories.map((c) => ({ value: c.id, label: c.label }))}
                       onChange={(categoryId) => patch({ categoryId })}
                       required
                     />
-                    <FinTextField label="Description" value={source.description} onChange={(description) => patch({ description })} required />
-                    <FinTextField label="Customer / funder" value={source.counterparty} onChange={(counterparty) => patch({ counterparty })} />
-                    <FinTextField label="Cost centre" value={source.costCentre} onChange={(costCentre) => patch({ costCentre })} />
-                    <FinTextField label="Project" value={source.project} onChange={(project) => patch({ project })} />
-                    <FinTextField label="Programme / course" value={source.programme} onChange={(programme) => patch({ programme })} hint="Optional" />
-                  </div>
-                </div>
-                <div className="sm:col-span-3 flex flex-col gap-2">
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">Figures</p>
-                  <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
-                    <FinNumberField label="Budget" value={source.budget} onChange={(budget) => patch({ budget })} prefix={config.currencySymbol} required />
-                    <FinNumberField label="Actual" value={source.actual} onChange={(actual) => patch({ actual })} prefix={config.currencySymbol} required />
-                    <FinNumberField label="Previous period" value={source.previousPeriod} onChange={(previousPeriod) => patch({ previousPeriod })} prefix={config.currencySymbol} />
-                    <FinNumberField label="YTD budget" value={source.ytdBudget} onChange={(ytdBudget) => patch({ ytdBudget })} prefix={config.currencySymbol} />
-                    <FinNumberField label="YTD actual" value={source.ytdActual} onChange={(ytdActual) => patch({ ytdActual })} prefix={config.currencySymbol} />
-                  </div>
-                </div>
-                <div className="sm:col-span-3 flex flex-col gap-2">
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">Treatment and notes</p>
-                  <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
-                    <FinCheckbox
+) },
+{ label: "Description", view: source.description || "-", edit: (
+<FinTextField label="Description" value={source.description} onChange={(description) => patch({ description })} required />
+) },
+{ label: "Customer / funder", view: source.counterparty || "-", edit: (
+<FinTextField label="Customer / funder" value={source.counterparty} onChange={(counterparty) => patch({ counterparty })} />
+) },
+{ label: "Cost centre", view: source.costCentre || "-", edit: (
+<FinTextField label="Cost centre" value={source.costCentre} onChange={(costCentre) => patch({ costCentre })} />
+) },
+{ label: "Project", view: source.project || "-", edit: (
+<FinTextField label="Project" value={source.project} onChange={(project) => patch({ project })} />
+) },
+{ label: "Programme / course", view: source.programme || "-", edit: (
+<FinTextField label="Programme / course" value={source.programme} onChange={(programme) => patch({ programme })} hint="Optional" />
+) }
+] },
+{ title: "Figures", fields: [
+{ label: "Budget", view: formatMoney(source.budget, config.currencySymbol), edit: (
+<FinNumberField label="Budget" value={source.budget} onChange={(budget) => patch({ budget })} prefix={config.currencySymbol} required />
+) },
+{ label: "Actual", view: formatMoney(source.actual, config.currencySymbol), edit: (
+<FinNumberField label="Actual" value={source.actual} onChange={(actual) => patch({ actual })} prefix={config.currencySymbol} required />
+) },
+{ label: "Previous period", view: formatMoney(source.previousPeriod, config.currencySymbol), edit: (
+<FinNumberField label="Previous period" value={source.previousPeriod} onChange={(previousPeriod) => patch({ previousPeriod })} prefix={config.currencySymbol} />
+) },
+{ label: "YTD budget", view: formatMoney(source.ytdBudget, config.currencySymbol), edit: (
+<FinNumberField label="YTD budget" value={source.ytdBudget} onChange={(ytdBudget) => patch({ ytdBudget })} prefix={config.currencySymbol} />
+) },
+{ label: "YTD actual", view: formatMoney(source.ytdActual, config.currencySymbol), edit: (
+<FinNumberField label="YTD actual" value={source.ytdActual} onChange={(ytdActual) => patch({ ytdActual })} prefix={config.currencySymbol} />
+) }
+] },
+{ title: "Treatment", fields: [
+{ label: "Internal transfer", view: source.isTransfer ? "Yes" : "No", edit: (
+<FinCheckbox
                       label="Internal transfer"
                       checked={source.isTransfer}
                       onChange={(isTransfer) => patch({ isTransfer })}
                       hint="Excluded from the core operations surplus and from external revenue."
                     />
-                    <FinTextField label="Notes" value={source.notes} onChange={(notes) => patch({ notes })} />
-                  </div>
-                </div>
-              </>
-            )}
-            readOnly={(source) => (
-              <>
-                <ReadOnlyField label="Category" value={categoryLabel(source.categoryId)} />
-                <ReadOnlyField label="Customer / funder" value={source.counterparty || "-"} />
-                <ReadOnlyField label="Cost centre" value={source.costCentre || "-"} />
-                <ReadOnlyField label="Project" value={source.project || "-"} />
-                <ReadOnlyField label="Programme / course" value={source.programme || "-"} />
-                <ReadOnlyField label="Budget" value={source.budget === null ? "-" : formatCurrency(source.budget, config.currencySymbol)} />
-                <ReadOnlyField label="Actual" value={source.actual === null ? "-" : formatCurrency(source.actual, config.currencySymbol)} />
-                <ReadOnlyField label="Previous period" value={source.previousPeriod === null ? "-" : formatCurrency(source.previousPeriod, config.currencySymbol)} />
-                <ReadOnlyField label="YTD budget" value={source.ytdBudget === null ? "-" : formatCurrency(source.ytdBudget, config.currencySymbol)} />
-                <ReadOnlyField label="YTD actual" value={source.ytdActual === null ? "-" : formatCurrency(source.ytdActual, config.currencySymbol)} />
-                <ReadOnlyField label="Internal transfer" value={source.isTransfer ? "Yes" : "No"} />
-                <ReadOnlyField label="Notes" value={source.notes || "-"} />
-              </>
-            )}
+) }
+] },
+{ title: "Record", fields: [
+{ label: "Notes", view: source.notes || "-", edit: (
+<FinTextField label="Notes" value={source.notes} onChange={(notes) => patch({ notes })} />
+) }
+] }
+]}
             derived={(source) => (
               <div className="sm:col-span-3">
                 <LineReadout

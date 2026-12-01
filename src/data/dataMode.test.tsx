@@ -113,7 +113,7 @@ describe("real data mode", () => {
     renderPage(<ExecutiveOverview />);
     expect(screen.getAllByText("No data yet").length).toBeGreaterThan(0);
     expect(screen.queryByText("Critical - Act Now")).toBeNull();
-    expect(screen.queryByText(/R4\.82m/)).toBeNull();
+    expect(screen.queryByText(/R\s?4\.82m/)).toBeNull();
     expect(screen.getByText(/not saved yet/)).not.toBeNull();
   });
 

@@ -288,7 +288,7 @@ export const DEMO_RISKS: Risk[] = [
     category: "Financial",
     department: "Finance",
     name: "Operating deficit",
-    description: "Operating position has moved from surplus to a R180,000 deficit this month.",
+    description: "Operating position has moved from surplus to a R\u00a0180\u00a0000 deficit this month.",
     kpiId: "kpi-surplus",
     currentValue: -180000,
     target: 300000,

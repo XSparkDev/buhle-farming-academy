@@ -247,7 +247,7 @@ export function ExecutiveOverview() {
                 }
               >
                 <p className="mt-1 text-2xl font-bold text-ink">
-                  {hasRevenue ? `R${(revenueKpi.currentValue / 1000000).toFixed(2)}m` : "No data"}
+                  {hasRevenue ? `R\u00a0${(revenueKpi.currentValue / 1000000).toFixed(2)}m` : "No data"}
                 </p>
               </Tooltip>
             </div>

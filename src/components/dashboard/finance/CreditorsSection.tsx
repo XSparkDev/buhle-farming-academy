@@ -1,3 +1,4 @@
+import { formatDate, formatMoney } from "../../../data/format";
 import { EditableSummary } from "../EditableSummary";
 import { useSectionChange } from "../useSectionChange";
 import { departmentDisplayName } from "../../../data/masterData";
@@ -9,7 +10,7 @@ import {
   FinTextField,
 } from "./FinanceFields";
 import { EditableRegister } from "../EditableRegister";
-import { ReadOnlyField, type SummaryColumn } from "../RecordBlock";
+import type { SummaryColumn } from "../RecordBlock";
 import { formatTimestamp } from "../../../data/format";
 import {
   FinanceNotApplicableToggle,
@@ -51,14 +52,14 @@ export function CreditorsSection({
   const columns: SummaryColumn<CreditorRecord>[] = [
     { key: "supplier", label: "Supplier", render: (row) => row.supplier || row.invoiceNumber || "New creditor" },
     { key: "invoiceNumber", label: "Invoice", render: (row) => row.invoiceNumber || "-" },
-    { key: "dueDate", label: "Due", render: (row) => row.dueDate || "-" },
+    { key: "dueDate", label: "Due", render: (row) => formatDate(row.dueDate) },
     {
-      key: "invoiceAmount",
+      key: "invoiceAmount", align: "right",
       label: "Invoice amount",
       render: (row) => (row.invoiceAmount === null ? "-" : formatCurrency(row.invoiceAmount, config.currencySymbol)),
     },
     {
-      key: "outstanding",
+      key: "outstanding", align: "right",
       label: "Outstanding",
       render: (row) =>
         row.invoiceAmount === null ? "-" : formatCurrency(row.invoiceAmount - (row.amountPaid ?? 0), config.currencySymbol),
@@ -151,50 +152,56 @@ export function CreditorsSection({
               }
               return issues;
             }}
-            editFields={(source, patch) => (
-              <>
-                <div className="sm:col-span-3 flex flex-col gap-2">
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">Invoice</p>
-                  <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
-                    <FinTextField label="Supplier" value={source.supplier} onChange={(supplier) => patch({ supplier })} required />
-                    <FinTextField label="Invoice number" value={source.invoiceNumber} onChange={(invoiceNumber) => patch({ invoiceNumber })} required />
-                    <FinTextField label="Invoice date" type="date" value={source.invoiceDate} onChange={(invoiceDate) => patch({ invoiceDate })} />
-                    <FinTextField label="Due date" type="date" value={source.dueDate} onChange={(dueDate) => patch({ dueDate })} required />
-                    <FinSelectField label="Department" value={source.department} options={departmentOptions} onChange={(department) => patch({ department })} />
-                    <FinTextField label="Cost centre" value={source.costCentre} onChange={(costCentre) => patch({ costCentre })} />
-                    <FinTextField label="Project" value={source.project} onChange={(project) => patch({ project })} />
-                  </div>
-                </div>
-                <div className="sm:col-span-3 flex flex-col gap-2">
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">Amounts and payment</p>
-                  <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
-                    <FinNumberField label="Invoice amount" value={source.invoiceAmount} onChange={(invoiceAmount) => patch({ invoiceAmount })} prefix={config.currencySymbol} required />
-                    <FinNumberField label="Amount paid" value={source.amountPaid} onChange={(amountPaid) => patch({ amountPaid })} prefix={config.currencySymbol} hint="0 if nothing paid." />
-                    <FinNumberField label="Previous period outstanding" value={source.previousPeriodOutstanding} onChange={(previousPeriodOutstanding) => patch({ previousPeriodOutstanding })} prefix={config.currencySymbol} />
-                    <FinSelectField label="Status" value={source.status} options={RECEIVABLE_STATUSES.map((s) => ({ value: s, label: s }))} onChange={(status) => patch({ status })} placeholder="Not stated" />
-                    <FinTextField label="Payment date" type="date" value={source.paymentDate} onChange={(paymentDate) => patch({ paymentDate })} />
-                    <FinTextField label="Responsible owner" value={source.responsibleOwner} onChange={(responsibleOwner) => patch({ responsibleOwner })} />
-                    <FinTextField label="Notes" value={source.notes} onChange={(notes) => patch({ notes })} />
-                  </div>
-                </div>
-              </>
-            )}
-            readOnly={(source) => (
-              <>
-                <ReadOnlyField label="Invoice number" value={source.invoiceNumber || "-"} />
-                <ReadOnlyField label="Invoice date" value={source.invoiceDate || "-"} />
-                <ReadOnlyField label="Due date" value={source.dueDate || "-"} />
-                <ReadOnlyField label="Department" value={departmentDisplayName(source.department) || "-"} />
-                <ReadOnlyField label="Cost centre" value={source.costCentre || "-"} />
-                <ReadOnlyField label="Project" value={source.project || "-"} />
-                <ReadOnlyField label="Invoice amount" value={source.invoiceAmount === null ? "-" : formatCurrency(source.invoiceAmount, config.currencySymbol)} />
-                <ReadOnlyField label="Amount paid" value={source.amountPaid === null ? "-" : formatCurrency(source.amountPaid, config.currencySymbol)} />
-                <ReadOnlyField label="Previous period outstanding" value={source.previousPeriodOutstanding === null ? "-" : formatCurrency(source.previousPeriodOutstanding, config.currencySymbol)} />
-                <ReadOnlyField label="Payment date" value={source.paymentDate || "-"} />
-                <ReadOnlyField label="Responsible owner" value={source.responsibleOwner || "-"} />
-                <ReadOnlyField label="Notes" value={source.notes || "-"} />
-              </>
-            )}
+            layout={(source, patch) => [
+{ title: "Invoice", fields: [
+{ label: "Supplier", view: source.supplier || "-", edit: (
+<FinTextField label="Supplier" value={source.supplier} onChange={(supplier) => patch({ supplier })} required />
+) },
+{ label: "Invoice number", view: source.invoiceNumber || "-", edit: (
+<FinTextField label="Invoice number" value={source.invoiceNumber} onChange={(invoiceNumber) => patch({ invoiceNumber })} required />
+) },
+{ label: "Invoice date", view: formatDate(source.invoiceDate), edit: (
+<FinTextField label="Invoice date" type="date" value={source.invoiceDate} onChange={(invoiceDate) => patch({ invoiceDate })} />
+) },
+{ label: "Due date", view: formatDate(source.dueDate), edit: (
+<FinTextField label="Due date" type="date" value={source.dueDate} onChange={(dueDate) => patch({ dueDate })} required />
+) },
+{ label: "Department", view: departmentDisplayName(source.department) || "-", edit: (
+<FinSelectField label="Department" value={source.department} options={departmentOptions} onChange={(department) => patch({ department })} />
+) },
+{ label: "Cost centre", view: source.costCentre || "-", edit: (
+<FinTextField label="Cost centre" value={source.costCentre} onChange={(costCentre) => patch({ costCentre })} />
+) },
+{ label: "Project", view: source.project || "-", edit: (
+<FinTextField label="Project" value={source.project} onChange={(project) => patch({ project })} />
+) }
+] },
+{ title: "Amounts and payment", fields: [
+{ label: "Invoice amount", view: formatMoney(source.invoiceAmount, config.currencySymbol), edit: (
+<FinNumberField label="Invoice amount" value={source.invoiceAmount} onChange={(invoiceAmount) => patch({ invoiceAmount })} prefix={config.currencySymbol} required />
+) },
+{ label: "Amount paid", view: formatMoney(source.amountPaid, config.currencySymbol), edit: (
+<FinNumberField label="Amount paid" value={source.amountPaid} onChange={(amountPaid) => patch({ amountPaid })} prefix={config.currencySymbol} hint="0 if nothing paid." />
+) },
+{ label: "Previous period outstanding", view: formatMoney(source.previousPeriodOutstanding, config.currencySymbol), edit: (
+<FinNumberField label="Previous period outstanding" value={source.previousPeriodOutstanding} onChange={(previousPeriodOutstanding) => patch({ previousPeriodOutstanding })} prefix={config.currencySymbol} />
+) },
+{ label: "Status", view: source.status || "-", edit: (
+<FinSelectField label="Status" value={source.status} options={RECEIVABLE_STATUSES.map((s) => ({ value: s, label: s }))} onChange={(status) => patch({ status })} placeholder="Not stated" />
+) },
+{ label: "Payment date", view: formatDate(source.paymentDate), edit: (
+<FinTextField label="Payment date" type="date" value={source.paymentDate} onChange={(paymentDate) => patch({ paymentDate })} />
+) },
+{ label: "Responsible owner", view: source.responsibleOwner || "-", edit: (
+<FinTextField label="Responsible owner" value={source.responsibleOwner} onChange={(responsibleOwner) => patch({ responsibleOwner })} />
+) }
+] },
+{ title: "Record", fields: [
+{ label: "Notes", view: source.notes || "-", edit: (
+<FinTextField label="Notes" value={source.notes} onChange={(notes) => patch({ notes })} />
+) }
+] }
+]}
             derived={(source) => {
               const outstanding = source.invoiceAmount === null ? null : source.invoiceAmount - (source.amountPaid ?? 0);
               const days = daysOverdue(source.dueDate);

@@ -1,3 +1,4 @@
+import { formatDate, formatMoney } from "../../../data/format";
 import { enteredReportDates, type ReportAuditEvent } from "../../../data/reportSubmission";
 import { useOptionalDataStore } from "../../../data/DataStoreContext";
 import { formatTimestamp } from "../../../data/format";
@@ -7,7 +8,7 @@ import { useSectionChange } from "../useSectionChange";
 import { panelValue } from "../panelContext";
 import { SectionPanel } from "../SectionPanel";
 import { useEffect, useState, type Dispatch, type ReactNode, type MutableRefObject, type SetStateAction } from "react";
-import { RecordBlock, ReadOnlyField, type SummaryColumn } from "../RecordBlock";
+import { RecordBlock, RecordHeaderRow, type SummaryColumn } from "../RecordBlock";
 import { ConfirmDialog, ConfirmRemoveButton } from "../ConfirmDialog";
 import { RegisterFilterBar } from "../RegisterFilterBar";
 import { useRegisterFilter } from "../useRegisterFilter";
@@ -99,7 +100,7 @@ function uid(): string {
 const money = (v: number | null | undefined) =>
   v === null || v === undefined
     ? "Not derived yet"
-    : `R ${Math.round(v).toLocaleString("en-ZA").replace(/,/g, " ")}`;
+    : formatMoney(v);
 
 const num = (v: number | null | undefined) =>
   v === null || v === undefined ? "Not derived yet" : v.toLocaleString("en-ZA");
@@ -370,7 +371,7 @@ export function LeadSection({
     },
     { key: "source", label: "Source", render: (row) => row.source || "-" },
     { key: "nextAction", label: "Next action", render: (row) => row.nextAction || "-" },
-    { key: "estimatedValue", label: "Estimated value", render: (row) => panelValue(money(row.estimatedValue)).text },
+    { key: "estimatedValue", align: "right", label: "Estimated value", render: (row) => panelValue(money(row.estimatedValue)).text },
     { key: "owner", label: "Owner", render: (row) => row.owner || "-" },
   ];
 
@@ -491,6 +492,7 @@ export function LeadSection({
           }}
         />
         <div className="flex flex-col gap-2">
+          {filter.filtered.length > 0 && <RecordHeaderRow columns={summaryColumns} badgeLabel="Proposal" statusLabel="Status" />}
           {filter.filtered.length === 0 ? (
             <p className="rounded-xl bg-ink/[0.03] px-3 py-3 text-xs text-ink-soft/50">
               No leads recorded yet. Adjust the filters or add a lead.
@@ -520,16 +522,38 @@ export function LeadSection({
                   onCancel={editor.discardEdit}
                   createdAt={row.createdAt}
                   updatedAt={row.updatedAt}
-                  editFields={
-                    <>
-                      <TextField label="Date received" type="date" value={source.dateReceived} required onChange={(v) => patchDraft({ dateReceived: v })} />
-                      <TextField label="Organisation" value={source.organisation} required onChange={(v) => patchDraft({ organisation: v })} />
-                      <TextField label="Contact person" value={source.contact} onChange={(v) => patchDraft({ contact: v })} />
-                      <SelectField label="Source" value={source.source} options={config.leadSources as string[]} required onChange={(v) => patchDraft({ source: v } as never)} />
-                      <SelectField label="Status" value={source.status} options={config.leadStatuses} required onChange={(v) => patchDraft({ status: v })} />
-                      {source.status === LEAD_STATUS_PROPOSAL && (
-                        <div data-testid="proposal-fields" className="grid grid-cols-1 gap-x-6 gap-y-5 rounded-2xl border border-indigo-200 bg-indigo-50 p-4 sm:col-span-2 sm:grid-cols-2 lg:col-span-3 lg:grid-cols-3">
-                          <SelectField
+                  layout={[
+{ title: "Details", fields: [
+{ label: "Organisation", view: source.organisation || "-", edit: (
+<TextField label="Organisation" value={source.organisation} required onChange={(v) => patchDraft({ organisation: v })} />
+) },
+{ label: "Contact person", view: source.contact || "-", edit: (
+<TextField label="Contact person" value={source.contact} onChange={(v) => patchDraft({ contact: v })} />
+) },
+{ label: "Source", view: source.source || "-", edit: (
+<SelectField label="Source" value={source.source} options={config.leadSources as string[]} required onChange={(v) => patchDraft({ source: v } as never)} />
+) },
+{ label: "Estimated value", view: formatMoney(source.estimatedValue), edit: (
+<NumberField label="Estimated value" prefix="R" value={source.estimatedValue ?? null} onChange={(v) => patchDraft({ estimatedValue: v })} />
+) }
+] },
+{ title: "Follow-up", fields: [
+{ label: "Status", view: <StatusChip status={source.status} compact />, edit: (
+<SelectField label="Status" value={source.status} options={config.leadStatuses} required onChange={(v) => patchDraft({ status: v })} />
+) },
+{ label: "Next action", view: source.nextAction || "-", edit: (
+<SelectField label="Next action" value={source.nextAction ?? ""} options={config.nextActions} onChange={(v) => patchDraft({ nextAction: v })} />
+) },
+{ label: "Next action date", view: formatDate(source.nextActionDate), edit: (
+<TextField label="Next action date" type="date" value={source.nextActionDate ?? ""} onChange={(v) => patchDraft({ nextActionDate: v })} />
+) },
+{ label: "Owner", view: source.owner || "-", edit: (
+<OwnerField value={source.owner} suggestions={ownerSuggestions} onChange={(v) => patchDraft({ owner: v })} />
+) }
+] },
+...((isEditing ? source.status === LEAD_STATUS_PROPOSAL : Boolean(source.proposalStage)) ? [{ title: "Proposal", highlight: true, testId: isEditing ? "proposal-fields" : undefined, editExtra: source.proposalStage === "Won" ? <p className="text-xs font-medium text-indigo-900">Proposal won. Set the status to Converted to create the project.</p> : undefined, viewExtra: source.status === LEAD_STATUS_PROPOSAL && source.proposalStage === "Won" ? <p className="text-xs font-medium text-indigo-900">Proposal won. Set the status to Converted to create the project.</p> : undefined, fields: [
+{ label: "Proposal stage", view: source.proposalStage ? stageChip(source.proposalStage) : "-", edit: (
+<SelectField
                             label="Proposal stage"
                             value={source.proposalStage ?? ""}
                             options={config.proposalStages}
@@ -538,54 +562,36 @@ export function LeadSection({
                             blankDisabled
                             onChange={(v) => patchDraft({ proposalStage: v })}
                           />
-                          <NumberField label="Proposal value" prefix="R" value={source.proposalValue ?? null} onChange={(v) => patchDraft({ proposalValue: v })} />
-                          <TextField label="Date submitted" type="date" value={source.proposalDateSubmitted ?? ""} onChange={(v) => patchDraft({ proposalDateSubmitted: v })} />
-                          <TextField label="Expected decision" type="date" value={source.expectedDecisionDate ?? ""} onChange={(v) => patchDraft({ expectedDecisionDate: v })} />
-                          {source.proposalStage === "Won" && (
-                            <TextField label="What was won" value={source.whatWasWon ?? ""} onChange={(v) => patchDraft({ whatWasWon: v })} />
-                          )}
-                          {source.proposalStage === "Lost" && (
-                            <TextField label="Lost reason (optional)" value={source.lostReason ?? ""} onChange={(v) => patchDraft({ lostReason: v })} />
-                          )}
-                          {source.proposalStage === "Won" && (
-                            <p className="text-xs font-medium text-indigo-900 sm:col-span-2 lg:col-span-3">
-                              Proposal won. Set the status to Converted to create the project.
-                            </p>
-                          )}
-                        </div>
-                      )}
-                      <NumberField label="Estimated value" prefix="R" value={source.estimatedValue ?? null} onChange={(v) => patchDraft({ estimatedValue: v })} />
-                      <OwnerField value={source.owner} suggestions={ownerSuggestions} onChange={(v) => patchDraft({ owner: v })} />
-                      <SelectField label="Next action" value={source.nextAction ?? ""} options={config.nextActions} onChange={(v) => patchDraft({ nextAction: v })} />
-                      <TextField label="Next action date" type="date" value={source.nextActionDate ?? ""} onChange={(v) => patchDraft({ nextActionDate: v })} />
-                      <TextArea label="Note" value={source.notes ?? ""} rows={1} onChange={(v) => patchDraft({ notes: v })} />
-                    </>
-                  }
-                  readOnly={
+) },
+{ label: "Proposal value", view: formatMoney(source.proposalValue), edit: (
+<NumberField label="Proposal value" prefix="R" value={source.proposalValue ?? null} onChange={(v) => patchDraft({ proposalValue: v })} />
+) },
+{ label: "Date submitted", view: formatDate(source.proposalDateSubmitted), edit: (
+<TextField label="Date submitted" type="date" value={source.proposalDateSubmitted ?? ""} onChange={(v) => patchDraft({ proposalDateSubmitted: v })} />
+) },
+{ label: "Expected decision", view: formatDate(source.expectedDecisionDate), edit: (
+<TextField label="Expected decision" type="date" value={source.expectedDecisionDate ?? ""} onChange={(v) => patchDraft({ expectedDecisionDate: v })} />
+) },
+...(source.proposalStage === "Won" ? [{ label: "What was won", view: source.whatWasWon || "-", edit: (
+<TextField label="What was won" value={source.whatWasWon ?? ""} onChange={(v) => patchDraft({ whatWasWon: v })} />
+) }] : []),
+...((isEditing ? source.proposalStage === "Lost" : Boolean(source.lostReason)) ? [{ label: "Lost reason", view: source.lostReason, edit: (
+<TextField label="Lost reason (optional)" value={source.lostReason ?? ""} onChange={(v) => patchDraft({ lostReason: v })} />
+) }] : [])
+] }] : []),
+{ title: "Record", fields: [
+{ label: "Date received", view: formatDate(source.dateReceived), edit: (
+<TextField label="Date received" type="date" value={source.dateReceived} required onChange={(v) => patchDraft({ dateReceived: v })} />
+) },
+{ label: "Note", view: source.notes || "-", edit: (
+<TextArea label="Note" value={source.notes ?? ""} rows={1} onChange={(v) => patchDraft({ notes: v })} />
+) }
+] }
+]}
+                  extras={
                     <>
-                      <ReadOnlyField label="Date received" value={row.dateReceived || "-"} />
-                      <ReadOnlyField label="Contact person" value={row.contact || "-"} />
-                      <ReadOnlyField label="Next action date" value={row.nextActionDate || "-"} />
-                      <ReadOnlyField label="Source" value={row.source || "-"} />
-                      <ReadOnlyField label="Status" value={<StatusChip status={row.status} compact />} />
-                      <ReadOnlyField label="Note" value={row.notes || "-"} />
-                      {row.proposalStage && (
-                        <>
-                          <ReadOnlyField label="Proposal stage" value={stageChip(row.proposalStage)} />
-                          <ReadOnlyField label="Proposal value" value={panelValue(money(row.proposalValue)).text} />
-                          <ReadOnlyField label="Date submitted" value={row.proposalDateSubmitted || "-"} />
-                          <ReadOnlyField label="Expected decision" value={row.expectedDecisionDate || "-"} />
-                          {row.proposalStage === "Won" && <ReadOnlyField label="What was won" value={row.whatWasWon || "-"} />}
-                          {row.lostReason && <ReadOnlyField label="Lost reason" value={row.lostReason} />}
-                          {row.status === LEAD_STATUS_PROPOSAL && row.proposalStage === "Won" && (
-                            <p className="text-xs font-medium text-indigo-900 sm:col-span-2 lg:col-span-3">
-                              Proposal won. Set the status to Converted to create the project.
-                            </p>
-                          )}
-                        </>
-                      )}
                       <LeadHistory lead={row} />
-                      {note && <p className="sm:col-span-3 rounded-xl border border-butter-dark/50 bg-butter/20 px-2 py-1.5 text-[11px] font-medium text-ink">{note}</p>}
+                      {note && <p className="rounded-xl border border-butter-dark/50 bg-butter/20 px-2 py-1.5 text-[11px] font-medium text-ink">{note}</p>}
                     </>
                   }
                   actions={
@@ -748,7 +754,7 @@ export function OpportunitySection({
         </span>
       ),
     },
-    { key: "estimatedValue", label: "Project value", render: (row) => panelValue(money(row.estimatedValue)).text },
+    { key: "estimatedValue", align: "right", label: "Project value", render: (row) => panelValue(money(row.estimatedValue)).text },
     { key: "percentComplete", label: "Progress", render: (row) => <PercentBar percent={projectPercent(row)} /> },
     {
       key: "reporting",
@@ -946,6 +952,7 @@ export function OpportunitySection({
           }}
         />
         <div className="flex flex-col gap-2">
+          {filter.filtered.length > 0 && <RecordHeaderRow columns={summaryColumns} badgeLabel="Project status" statusLabel="Stage" />}
           {filter.filtered.length === 0 ? (
             <p className="rounded-xl bg-ink/[0.03] px-3 py-3 text-xs text-ink-soft/50">
               No projects recorded yet. Adjust the filters or add a project.
@@ -976,84 +983,94 @@ export function OpportunitySection({
                   onCancel={editor.discardEdit}
                   createdAt={row.createdAt}
                   updatedAt={row.updatedAt}
-                  editFields={
-                    <>
-                      <TextField label="Project name" value={source.opportunityName} required onChange={(v) => patchDraft({ opportunityName: v })} />
-                      <TextField label="Client" value={source.client} required onChange={(v) => patchDraft({ client: v })} />
-                      <TextField label="Start date" type="date" value={source.dateCreated} required onChange={(v) => patchDraft({ dateCreated: v })} />
-                      <SelectField label="Stage" value={source.stage} options={config.opportunityStages as string[]} required onChange={(v) => patchDraft({ stage: v as Opportunity["stage"], percentComplete: STAGE_PERCENT[v as Opportunity["stage"]] })} />
-                      <div className="sm:col-span-2 lg:col-span-3">
-                        <PercentSlider
-                          percent={projectPercent(source)}
-                          onChange={(percentComplete) => patchDraft({ percentComplete, stage: stageForPercent(percentComplete) })}
-                        />
-                      </div>
-                      <SelectField
+                  layout={[
+{ title: "Details", fields: [
+{ label: "Project name", view: source.opportunityName || "-", edit: (
+<TextField label="Project name" value={source.opportunityName} required onChange={(v) => patchDraft({ opportunityName: v })} />
+) },
+{ label: "Client", view: source.client || "-", edit: (
+<TextField label="Client" value={source.client} required onChange={(v) => patchDraft({ client: v })} />
+) },
+{ label: "Category", view: source.businessCategory || "-", edit: (
+<SelectField label="Category" value={source.businessCategory ?? ""} options={config.businessCategories} onChange={(v) => patchDraft({ businessCategory: v })} />
+) },
+{ label: "Owner", view: source.owner || "-", edit: (
+<OwnerField value={source.owner} required suggestions={ownerSuggestions} onChange={(v) => patchDraft({ owner: v })} />
+) }
+] },
+{ title: "Status and funding", editExtra: (
+<PercentSlider
+  percent={projectPercent(source)}
+  onChange={(percentComplete) => patchDraft({ percentComplete, stage: stageForPercent(percentComplete) })}
+/>
+), fields: [
+{ label: "Stage", view: <StatusChip status={source.stage} compact />, edit: (
+<SelectField label="Stage" value={source.stage} options={config.opportunityStages as string[]} required onChange={(v) => patchDraft({ stage: v as Opportunity["stage"], percentComplete: STAGE_PERCENT[v as Opportunity["stage"]] })} />
+) },
+{ label: "Project status", view: source.projectStatus ? <StatusChip status={source.projectStatus} compact /> : "-", edit: (
+<SelectField
                         label="Project status"
                         value={source.projectStatus ?? ""}
                         options={config.projectStatuses}
                         onChange={(v) => patchDraft({ projectStatus: v })}
                         hint="Where the project itself stands. Separate from the funding stage."
                       />
-                      <NumberField
+) },
+{ label: "Project value", view: panelValue(money(source.estimatedValue)).text, edit: (
+<NumberField
                         label="Project value"
                         prefix="R"
                         value={source.estimatedValue}
                         required={source.stage !== "Project close-out"}
                         onChange={(v) => patchDraft({ estimatedValue: v })}
                       />
-                      <OwnerField value={source.owner} required suggestions={ownerSuggestions} onChange={(v) => patchDraft({ owner: v })} />
-                      <SelectField label="Category" value={source.businessCategory ?? ""} options={config.businessCategories} onChange={(v) => patchDraft({ businessCategory: v })} />
-                      <TextField label="Award date" type="date" value={source.awardDate ?? ""} onChange={(v) => patchDraft({ awardDate: v })} hint="When the work was won" />
-                      <TextField
+) },
+{ label: "Percent complete", view: `${projectPercent(source)}%` }
+] },
+{ title: "Dates and reporting", editExtra: (
+<div className="flex flex-col gap-4">
+  <ProjectReportingEditor
+    reporting={source.reporting ?? { frequency: config.reportFrequencies[0] ?? "Monthly", dueDates: [], submissions: [] }}
+    frequencies={config.reportFrequencies}
+    reportTypes={config.reportTypes}
+    closeOutDate={source.closeOutDate}
+    onChange={(reporting) => patchDraft({ reporting })}
+  />
+  <ProjectContactsEditor
+    contacts={source.contacts ?? []}
+    channels={config.contactChannels}
+    onChange={(contacts) => patchDraft({ contacts })}
+  />
+</div>
+), fields: [
+{ label: "Start date", view: formatDate(source.dateCreated), edit: (
+<TextField label="Start date" type="date" value={source.dateCreated} required onChange={(v) => patchDraft({ dateCreated: v })} />
+) },
+{ label: "Award date", view: formatDate(source.awardDate), edit: (
+<TextField label="Award date" type="date" value={source.awardDate ?? ""} onChange={(v) => patchDraft({ awardDate: v })} hint="When the work was won" />
+) },
+{ label: "Close-out date", view: formatDate(source.closeOutDate), edit: (
+<TextField
                         label="Close-out date"
                         type="date"
                         value={source.closeOutDate ?? ""}
                         onChange={(v) => patchDraft({ closeOutDate: v })}
                         hint="Optional. Once the project has reached its end."
                       />
-                      <TextArea label="Notes" value={source.notes ?? ""} rows={1} onChange={(v) => patchDraft({ notes: v })} />
-                      <div className="sm:col-span-2 lg:col-span-3">
-                        <ProjectReportingEditor
-                          reporting={
-                            source.reporting ?? { frequency: config.reportFrequencies[0] ?? "Monthly", dueDates: [], submissions: [] }
-                          }
-                          frequencies={config.reportFrequencies}
-                          reportTypes={config.reportTypes}
-                          closeOutDate={source.closeOutDate}
-                          onChange={(reporting) => patchDraft({ reporting })}
-                        />
-                      </div>
-                      <div className="sm:col-span-2 lg:col-span-3">
-                        <ProjectContactsEditor
-                          contacts={source.contacts ?? []}
-                          channels={config.contactChannels}
-                          onChange={(contacts) => patchDraft({ contacts })}
-                        />
-                      </div>
-                    </>
-                  }
-                  readOnly={
+) },
+{ label: "Reporting frequency", view: source.reporting?.frequency || "-" }
+] },
+{ title: "Record", fields: [
+{ label: "Contacts logged", view: `${(source.contacts ?? []).length} in total` },
+{ label: "Notes", view: source.notes || "-", edit: (
+<TextArea label="Notes" value={source.notes ?? ""} rows={1} onChange={(v) => patchDraft({ notes: v })} />
+) }
+] }
+]}
+                  extras={
                     <>
-                      <ReadOnlyField label="Client" value={row.client || "-"} />
-                      <ReadOnlyField label="Start date" value={row.dateCreated || "-"} />
-                      <ReadOnlyField label="Stage" value={<StatusChip status={row.stage} compact />} />
-                      <ReadOnlyField
-                        label="Project status"
-                        value={row.projectStatus ? <StatusChip status={row.projectStatus} compact /> : "-"}
-                      />
-                      <ReadOnlyField label="Project value" value={panelValue(money(row.estimatedValue)).text} />
-                      <ReadOnlyField label="Close-out date" value={row.closeOutDate || "-"} />
-                      <ReadOnlyField label="Category" value={row.businessCategory || "-"} />
-                      <ReadOnlyField label="Award date" value={row.awardDate || "-"} />
-                      <ReadOnlyField label="Reporting frequency" value={row.reporting?.frequency || "-"} />
-                      <ReadOnlyField label="Contacts logged" value={`${(row.contacts ?? []).length} in total`} />
-                      <div className="sm:col-span-2 lg:col-span-3">
-                        <ContactHistory contacts={row.contacts ?? []} channels={config.contactChannels} />
-                      </div>
-                      <ReadOnlyField label="Notes" value={row.notes || "-"} />
-                      <div className="sm:col-span-2 lg:col-span-3">
-                        <ProgressBarSegmented
+                      <ContactHistory contacts={row.contacts ?? []} channels={config.contactChannels} />
+                      <ProgressBarSegmented
                           text={projectReportProgressText(progress)}
                           segments={[
                             { label: "Submitted on time", value: progress.onTime, tone: "green" },
@@ -1062,8 +1079,7 @@ export function OpportunitySection({
                             { label: "Upcoming", value: progress.upcoming, tone: "grey" },
                           ]}
                         />
-                      </div>
-                      <div className="flex flex-col gap-1 rounded-xl bg-ink/[0.03] px-2 py-1.5 sm:col-span-2 lg:col-span-3">
+                      <div className="flex flex-col gap-1 rounded-xl bg-ink/[0.03] px-2 py-1.5">
                         <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft/50">
                           Value history
                         </span>
@@ -1072,14 +1088,14 @@ export function OpportunitySection({
                         ) : (
                           (row.valueHistory ?? []).map((change, i) => (
                             <span key={i} className="text-[11px] text-ink-soft/70">
-                              R{change.value.toLocaleString("en-ZA")} · {change.changedBy} · {change.date}
+                              {formatMoney(change.value)} · {change.changedBy} · {formatDate(change.date)}
                             </span>
                           ))
                         )}
                         <span className="text-[10px] text-ink-soft/40">Kept for this demo session only.</span>
                       </div>
                       {overdue > 0 && (
-                        <p className="rounded-xl border border-butter-dark/50 bg-butter/20 px-2 py-1 text-[11px] font-medium text-ink sm:col-span-2 lg:col-span-3">
+                        <p className="rounded-xl border border-butter-dark/50 bg-butter/20 px-2 py-1 text-[11px] font-medium text-ink">
                           {overdue} report{overdue === 1 ? "" : "s"} overdue: past due date with no submission date.
                         </p>
                       )}

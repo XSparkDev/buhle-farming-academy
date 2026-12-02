@@ -207,7 +207,7 @@ describe("Business Development dashboard", () => {
     await user.type(field, "900000");
 
     expect(screen.getAllByText(/R ?900 ?000/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Kept for this demo session only/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Kept until the page is refreshed/).length).toBeGreaterThan(0);
   });
 
   const projectCount = () => document.querySelectorAll("[data-record-id]").length;

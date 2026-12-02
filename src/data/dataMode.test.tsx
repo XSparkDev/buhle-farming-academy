@@ -1,18 +1,15 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { useEffect, type ReactNode } from "react";
 import { AuthProvider, useAuth } from "../auth/AuthContext";
 import { ToastProvider } from "../components/common/ToastContext";
-import { DataModeProvider } from "./DataModeProvider";
-import { useDataStore, type DataStoreValue } from "./DataStoreContext";
-import { currentPeriod, readDataMode, realCycles } from "./dataMode";
+import { DataStoreProvider, useDataStore, type DataStoreValue } from "./DataStoreContext";
+import { currentPeriod, realCycles } from "./dataMode";
 import { DEMO_CYCLES } from "./cyclesData";
 import { getEffectiveStatus } from "./cycleEngine";
-import { createDemoMarketingDraft } from "./marketingDemo";
 import { ExecutiveOverview } from "../pages/ExecutiveOverview";
-import { Administration } from "../pages/Administration";
 import { Finance } from "../pages/Finance";
 import { Operations } from "../pages/Operations";
 import { Farming } from "../pages/Farming";
@@ -50,12 +47,12 @@ function renderPage(page: ReactNode, path = "/") {
       <ToastProvider>
         <AuthProvider>
           <SignedIn>
-            <DataModeProvider sampleMarketingReports={[createDemoMarketingDraft()]}>
+            <DataStoreProvider mode="real">
               <Probe />
               <Routes>
                 <Route path="*" element={page} />
               </Routes>
-            </DataModeProvider>
+            </DataStoreProvider>
           </SignedIn>
         </AuthProvider>
       </ToastProvider>
@@ -63,11 +60,7 @@ function renderPage(page: ReactNode, path = "/") {
   );
 }
 
-beforeEach(() => localStorage.clear());
-afterEach(() => {
-  cleanup();
-  localStorage.clear();
-});
+afterEach(cleanup);
 
 describe("reporting periods for real data", () => {
   const today = new Date(2026, 10, 30, 14, 0);
@@ -95,8 +88,6 @@ describe("reporting periods for real data", () => {
 });
 
 describe("real data mode", () => {
-  beforeEach(() => localStorage.setItem("buhle.dataMode", "real"));
-
   it("holds definitions only: no sample figures, risks, actions or drafts", () => {
     renderPage(<ExecutiveOverview />);
     const { store } = latest;
@@ -157,38 +148,5 @@ describe("real data mode", () => {
     expect(screen.getByRole("heading", { level: 1 })).not.toBeNull();
     expect(screen.queryByText("Operating deficit")).toBeNull();
     if (name === "Board Pack") expect(screen.getByText("No data yet")).not.toBeNull();
-  });
-});
-
-describe("the toggle in Settings", () => {
-  const toggle = (name: string) => screen.getByRole("button", { name });
-
-  it("starts on sample data and changes only after confirming", async () => {
-    const user = userEvent.setup();
-    renderPage(<Administration />);
-    expect(toggle("Sample data").getAttribute("aria-pressed")).toBe("true");
-    expect(latest.store.risks.length).toBeGreaterThan(0);
-
-    await user.click(toggle("Real data"));
-    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Cancel" }));
-    expect(latest.store.dataMode).toBe("sample");
-
-    await user.click(toggle("Real data"));
-    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Switch" }));
-    expect(latest.store.dataMode).toBe("real");
-    expect(latest.store.risks).toEqual([]);
-    expect(toggle("Real data").getAttribute("aria-pressed")).toBe("true");
-    expect(readDataMode()).toBe("real");
-  });
-
-  it("brings the sample data back when switched back", async () => {
-    localStorage.setItem("buhle.dataMode", "real");
-    const user = userEvent.setup();
-    renderPage(<Administration />);
-    await user.click(toggle("Sample data"));
-    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Switch" }));
-    expect(latest.store.risks.length).toBeGreaterThan(0);
-    expect(latest.store.marketingReports.length).toBe(1);
-    expect(readDataMode()).toBe("sample");
   });
 });

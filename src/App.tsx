@@ -1,11 +1,11 @@
-import { Suspense, lazy } from "react";
+import { Suspense, lazy, useEffect } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "./auth/AuthContext";
 import { SupabaseAuthProvider } from "./auth/SupabaseAuthProvider";
 import { ChoosePassword } from "./pages/ChoosePassword";
 import { SignIn } from "./pages/SignIn";
-import { DataModeProvider } from "./data/DataModeProvider";
-import { createDemoMarketingDraft } from "./data/marketingDemo";
+import { DataStoreProvider } from "./data/DataStoreContext";
+import { installCopyProtection } from "./lib/copyProtection";
 import { ToastProvider } from "./components/common/ToastContext";
 import { userCanAccess, userHomePath } from "./auth/permissions";
 import { AppShell } from "./components/layout/AppShell";
@@ -95,15 +95,15 @@ function AppRoutes() {
   );
 }
 
-const SAMPLE_MARKETING = [createDemoMarketingDraft()];
-
 export default function App() {
+  useEffect(() => installCopyProtection(document), []);
   return (
     <ToastProvider>
       <SupabaseAuthProvider>
-        <DataModeProvider sampleMarketingReports={SAMPLE_MARKETING}>
+        {/* The application only ever runs on real data: no sample figures or records. */}
+        <DataStoreProvider mode="real">
           <AppRoutes />
-        </DataModeProvider>
+        </DataStoreProvider>
       </SupabaseAuthProvider>
     </ToastProvider>
   );

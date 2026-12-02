@@ -18,6 +18,22 @@ body {
   background-color: #f2ece0;
 }
 
+/* Text copy protection, with src/lib/copyProtection.ts. */
+body {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+input,
+textarea,
+[contenteditable]:not([contenteditable="false"]),
+[data-allow-copy] {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
 .app-gradient-bg {
   /* Hidden tooltips near the right edge must not widen the page. */
   overflow-x: clip;

@@ -92,7 +92,7 @@ function TempPasswordNotice({ credential, onDone }: { credential: Credential; on
       </p>
       <p className="mt-1">
         Temporary password:{" "}
-        <code className="rounded bg-white px-2 py-0.5 font-mono text-base tracking-wide text-ink" data-testid="temp-password">
+        <code data-allow-copy className="rounded bg-white px-2 py-0.5 font-mono text-base tracking-wide text-ink" data-testid="temp-password">
           {credential.password}
         </code>{" "}
         <button

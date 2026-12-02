@@ -323,11 +323,11 @@ export function Reports() {
               )}
             </Panel>
             {showFarming && (
-<Panel title="Farmer Support projects (demo tracker)">
+<Panel title="Farmer Support projects">
               <p className="text-sm text-ink-soft/70">
                 {trackedProjects.length} projects · {trackedProjects.filter((p) => projectTrackerFlag(p)).length} flagged
               </p>
-              <p className="mt-1 text-xs text-ink-soft/40">Demo - requirements to be confirmed with the client.</p>
+              <p className="mt-1 text-xs text-ink-soft/40">Requirements to be confirmed with the client.</p>
             </Panel>
 )}
           </div>
@@ -390,7 +390,7 @@ export function Reports() {
                 <p className="text-sm text-ink-soft/70">
                   {trackedProjects.length} projects · {trackedProjects.filter((p) => projectTrackerFlag(p)).length} flagged
                 </p>
-                <p className="mt-1 text-xs text-ink-soft/40">Demo tracker - requirements to be confirmed with the client.</p>
+                <p className="mt-1 text-xs text-ink-soft/40">Requirements to be confirmed with the client.</p>
               </Panel>
 )}
             </div>

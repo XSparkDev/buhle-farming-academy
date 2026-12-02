@@ -341,7 +341,7 @@ export function EnquirySection({
           </span>
         ))
       )}
-      <span className="text-[10px] text-ink-soft/40">Kept for this demo session only.</span>
+      <span className="text-[10px] text-ink-soft/40">Kept until the page is refreshed.</span>
     </div>
   );
 

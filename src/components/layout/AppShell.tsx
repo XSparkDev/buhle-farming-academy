@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import { TopNav } from "./TopNav";
-import { DemoBanner } from "../common/DemoBanner";
 import { BuiltByBadge } from "../common/BuiltByBadge";
 
 // Action-confirmation toasts render globally from ToastProvider (App.tsx),
@@ -8,7 +7,6 @@ import { BuiltByBadge } from "../common/BuiltByBadge";
 export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="app-gradient-bg min-h-screen">
-      <DemoBanner />
       <TopNav />
       <main className="mx-auto max-w-[1400px] px-4 py-8 sm:px-8">{children}</main>
       <BuiltByBadge />

@@ -67,7 +67,7 @@ describe("Reports tabs", () => {
       expect(screen.getByRole("columnheader", { name: column })).toBeTruthy();
     }
     expect(screen.getAllByText("Overdue").length).toBeGreaterThan(0);
-    expect(screen.getByText(/Demo - requirements to be confirmed with the client/)).toBeTruthy();
+    expect(screen.getByText(/Requirements to be confirmed with the client/)).toBeTruthy();
   });
 
   it("renders the Monthly Executive KPI table and counts", async () => {

@@ -3,7 +3,6 @@ import { lazy, Suspense } from "react";
 import { useAuth } from "../auth/AuthContext";
 import { UsersAccess } from "../components/admin/UsersAccess";
 import { AdminSection } from "../components/admin/AdminSection";
-import { DataModeSwitch } from "../components/admin/DataModeSwitch";
 import { LEAD_STATUS_CONVERTED, LEAD_STATUS_PROPOSAL, REQUIRED_PROPOSAL_STAGES } from "../data/businessDevelopmentSeed";
 import { FilteredTable } from "../components/dashboard/FilteredTable";
 import { ConfirmRemoveButton } from "../components/dashboard/ConfirmDialog";
@@ -348,8 +347,6 @@ export function Administration() {
           {allOpen ? "Collapse all" : "Expand all"}
         </button>
       </div>
-
-      <DataModeSwitch />
 
       <div className="flex flex-col gap-3">
         <AdminSection
@@ -832,8 +829,7 @@ export function Administration() {
               <p className="mt-1 text-xs leading-relaxed text-ink-soft/50">
                 Only <span className="font-medium text-ink-soft/70">Student (Training) Enquiries</span> and{" "}
                 <span className="font-medium text-ink-soft/70">Enquiry to Enrolment Conversion</span> carry approved
-                limits, because those two were already on the dashboard before this submission existed and the demo data
-                already depends on the enquiry KPI. The six new figures report{" "}
+                limits, because those two were already on the dashboard before this submission existed. The six new figures report{" "}
                 <span className="font-medium text-ink-soft/70">Threshold not configured</span> rather than a
                 Green/Amber/Red verdict, because no limit has been approved for a marketing figure yet. Approving one in
                 the KPI threshold table above switches the Early Warning System on for that figure immediately, with no
@@ -1561,7 +1557,7 @@ export function Administration() {
           {...panel("audit")}
         >
           <p className="mb-3 text-xs text-ink-soft/40">
-            Kept for this demo session only. Status and stage changes are recorded here, not only on the row.
+            Kept until the page is refreshed. Status and stage changes are recorded here, not only on the row.
           </p>
           <div className="card-surface overflow-hidden rounded-3xl border border-ink/10 shadow-sm">
             {auditLog.length === 0 ? (
@@ -1607,8 +1603,7 @@ export function Administration() {
           <div className="card-surface rounded-3xl border border-ink/10 p-6 shadow-sm">
             <p className="text-sm text-ink-soft/70">Green → Monitor. Amber → Department Manager + Corrective Action. Red → Executive Management → Board → Immediate Intervention.</p>
             <p className="mt-2 text-xs text-ink-soft/40">
-              Escalation recipients are configurable per department in a production build; this demo uses fixed
-              role-based routing shown above.
+              Recipients cannot yet be set per department: the fixed role-based routing shown above applies.
             </p>
           </div>
         </AdminSection>

@@ -178,7 +178,7 @@ export function ProjectContactsEditor({
         </div>
       </div>
       <ContactHistory contacts={contacts} channels={channels} onRemove={(gone) => onChange(contacts.filter((c) => c !== gone))} />
-      <span className="text-[10px] text-ink-soft/40">Kept for this demo session only, screenshots included.</span>
+      <span className="text-[10px] text-ink-soft/40">Kept until the page is refreshed, screenshots included.</span>
     </div>
   );
 }

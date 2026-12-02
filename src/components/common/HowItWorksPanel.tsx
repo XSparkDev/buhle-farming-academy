@@ -13,7 +13,7 @@ const BD_POINTS = [
   "Complete means the section has enough rows and no warning. Attention required means a figure in that section is red or amber and will raise a warning when you submit.",
   "Section commentary is written from the rows you enter. You can edit it, or use Regenerate summary to write it again.",
   "Set a lead to Proposal to record its proposal stage. Saving a lead as Converted creates its Active Project and takes you to it. Return to Leads is offered for projects stuck in Awaiting funding.",
-  "This is a demo. Data and history reset when you refresh the page.",
+  "Data and history are not saved to the database yet: refreshing the page clears them.",
 ];
 
 const MARKETING_POINTS = [
@@ -21,7 +21,7 @@ const MARKETING_POINTS = [
   "Complete means the section has enough rows and no warning. Attention required means a figure in that section is red or amber and will raise a warning when you submit.",
   "Each section has its own summary. Enquiries and campaigns are summarised from the records until you write your own; Regenerate summary brings that back.",
   "Status history records each change on an enquiry, so the time from New to Contacted can be reported as an average.",
-  "This is a demo. Data and history reset when you refresh the page.",
+  "Data and history are not saved to the database yet: refreshing the page clears them.",
 ];
 
 export function HowItWorksPanel({ area }: { area: "bd" | "marketing" }) {

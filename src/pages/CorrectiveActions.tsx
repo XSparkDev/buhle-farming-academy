@@ -130,8 +130,7 @@ export function CorrectiveActions() {
         </table>
       </div>
       <p className="text-xs text-ink-soft/40">
-        MVP note: status changes here are in-memory for demonstration. Production build persists to the database
-        with a full audit trail (who changed what, when).
+        Status changes are not saved to the database yet: refreshing the page clears them.
       </p>
     </div>
   );

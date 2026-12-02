@@ -258,7 +258,7 @@ function LeadHistory({ lead }: { lead: Lead }) {
           ))}
         </ul>
       )}
-      <span className="text-[10px] text-ink-soft/40">Kept for this demo session only.</span>
+      <span className="text-[10px] text-ink-soft/40">Kept until the page is refreshed.</span>
     </div>
   );
 }
@@ -1092,7 +1092,7 @@ export function OpportunitySection({
                             </span>
                           ))
                         )}
-                        <span className="text-[10px] text-ink-soft/40">Kept for this demo session only.</span>
+                        <span className="text-[10px] text-ink-soft/40">Kept until the page is refreshed.</span>
                       </div>
                       {overdue > 0 && (
                         <p className="rounded-xl border border-butter-dark/50 bg-butter/20 px-2 py-1 text-[11px] font-medium text-ink">

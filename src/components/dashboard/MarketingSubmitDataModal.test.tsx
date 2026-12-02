@@ -131,7 +131,7 @@ describe("Marketing submission modal", () => {
     expect(summary.closest("details")?.hasAttribute("open")).toBe(false);
     await user.click(summary);
     expect(screen.getByText(/Status history records each change on an enquiry/)).toBeTruthy();
-    expect(screen.getByText(/This is a demo. Data and history reset/)).toBeTruthy();
+    expect(screen.getByText(/Data and history are not saved to the database yet/)).toBeTruthy();
   });
 
   it("offers all four reporting areas", async () => {
@@ -270,7 +270,7 @@ describe("Marketing submission modal", () => {
 
     expect(within(block).getAllByText(/→ New/).length).toBeGreaterThan(0);
     expect(within(block).getAllByText(/→ Contacted/).length).toBeGreaterThan(0);
-    expect(within(block).getByText(/Kept for this demo session only/)).toBeTruthy();
+    expect(within(block).getByText(/Kept until the page is refreshed/)).toBeTruthy();
     expect(screen.getAllByText(/Average days to first contact/i).length).toBeGreaterThan(0);
   });
 

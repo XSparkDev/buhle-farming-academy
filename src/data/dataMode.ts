@@ -1,40 +1,14 @@
 /**
- * Sample or real data.
+ * Real or sample data.
  *
- * "Sample" is the made-up figures the dashboard is demonstrated with. "Real"
- * starts with the same KPI definitions (names, owners, targets and limits) and
- * the same datasets to report, but no figures, risks, actions or drafts: only
- * what people enter appears.
+ * The application always runs on "real": the KPI definitions (names, owners,
+ * targets and limits) and the datasets to report, but no figures, risks,
+ * actions or drafts: only what people enter appears. "sample" is the made-up
+ * set the automated tests work against; nothing in the application selects it.
  */
-import { createContext, useContext } from "react";
 import type { DataCollectionCycle, Kpi, ReportingFrequency } from "../types";
 
 export type DataMode = "sample" | "real";
-
-const STORAGE_KEY = "buhle.dataMode";
-
-/** Remembered in this browser. Storage can be unavailable, e.g. when blocked. */
-export function readDataMode(): DataMode {
-  try {
-    return localStorage.getItem(STORAGE_KEY) === "real" ? "real" : "sample";
-  } catch {
-    return "sample";
-  }
-}
-
-export function storeDataMode(mode: DataMode): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, mode);
-  } catch {
-    // The choice then lasts until the page is refreshed.
-  }
-}
-
-/** Absent where the mode cannot be changed, as in most automated tests. */
-export const DataModeContext = createContext<{ mode: DataMode; setMode: (mode: DataMode) => void } | undefined>(
-  undefined
-);
-export const useDataModeSwitch = () => useContext(DataModeContext);
 
 export const NOTHING_SUBMITTED = "Nothing has been submitted yet.";
 

@@ -9,8 +9,8 @@ export function ProjectTracker({ projects }: { projects: TrackedProject[] }) {
       <div className="rounded-2xl border border-dashed border-ink/20 bg-white/40 px-4 py-3">
         <p className="text-sm font-semibold text-ink">Project Tracker</p>
         <p className="mt-1 text-xs leading-relaxed text-ink-soft/50">
-          Demo - requirements to be confirmed with the client. This tracker is kept in this demo session only and is
-          not part of any submission.
+          Requirements to be confirmed with the client. This tracker is not saved to the database yet and is not part
+          of any submission.
         </p>
       </div>
       <div className="card-surface overflow-x-auto rounded-3xl border border-ink/10 shadow-sm">

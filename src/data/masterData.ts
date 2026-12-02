@@ -172,7 +172,7 @@ export const TO_CONFIRM_REGISTER: { item: string; note?: string }[] = [
   { item: "Board approval of threshold register" },
   { item: "Final reporting frequencies" },
   { item: "Finance system of record", note: "Confirmed as Pastel (not Sage) - see Finance questionnaire, 22 Sept 2026." },
-  { item: "Exact hosting/deployment environment", note: "Currently a static demo on GitHub Pages with in-memory demo auth; no backend/database yet." },
+  { item: "Exact hosting/deployment environment", note: "Sign-in, users and access are held in the database; submissions are not saved to it yet." },
   { item: "Final notification provider" },
   { item: "Final historical data availability", note: "HR has 2025 + 2026 data; Finance has 2026 budget monitor only, so far." },
   { item: "Funder/project code tracking", note: "Tshikululu/Exxaro/HCI proposed in the brief but not present as a field in the actual Finance workbook supplied." },

@@ -40,11 +40,18 @@ Anyone given a temporary password (new user or reset) is shown a **Choose your p
 
 A person's access is their main role plus every department in `profiles.departments`; the database rules check both (`private.current_app_roles()`, migration 0007). Departments of existing users can be changed in the same table by clicking the department chips.
 
-### Sample and real data
+### Data
 
-Administrators switch between them in Settings. The choice is kept in that browser (`localStorage`,
-`buhle.dataMode`). "Real" keeps KPI definitions and datasets but no sample figures or records
-(`src/data/dataMode.ts`). Neither mode saves submissions to the database yet.
+The application always runs on real data: the KPI definitions and datasets to report, with no sample figures or
+records (`src/data/dataMode.ts`). **Submissions are not saved to the database yet** - only users and their access
+are. Anything else entered is held in the browser tab and cleared on refresh. The sample set (`mode="sample"`) is
+used by the automated tests only.
+
+### Text copy protection
+
+`src/lib/copyProtection.ts` and `src/index.css` stop on-screen text being selected, copied, cut, dragged or
+right-clicked. Form fields and anything marked `data-allow-copy` (the temporary password) are exempt. It deters
+casual copying only; screenshots, printing and browser developer tools still reach the text.
 
 ### Page access
 
